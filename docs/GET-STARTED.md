@@ -213,6 +213,7 @@ Add or update tests with every behavior change:
 | Packages look broken after switching branches | Delete `.local/backend-dependencies` and `.local/frontend-dependencies`, then rerun; packages reinstall |
 | Demo buttons missing | You're in email mode (`npm run dev:email`). Use `npm run dev` |
 | `npm run dev` stops with `Migration checksum mismatch` | Another copy or branch applied a different version of that migration to the shared sample database. Use your own: `ARBOR_DEV_DB=<short-name> npm run dev` |
+| A frontend test fails once, then passes when rerun | A few interface tests are timing-sensitive on a busy computer. Rerun `npm run verify`; if the same test fails twice, treat it as a real failure. Either way, name the test in your report |
 | A check fails that you didn't touch | Run `npm run verify` on `main` to see whether it fails there too, and report it |
 
 More: [LOCAL-DEVELOPMENT.md](LOCAL-DEVELOPMENT.md) and [BACKEND-GUIDE.md §15](BACKEND-GUIDE.md#15-troubleshooting).

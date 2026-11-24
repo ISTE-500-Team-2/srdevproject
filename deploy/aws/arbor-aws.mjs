@@ -17,7 +17,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const templatePath = path.join(root, 'deploy', 'aws', 'arbor.yaml');
 const settingsPath = process.env.ARBOR_AWS_SETTINGS || path.join(root, '.local', 'aws', 'settings.json');
 const pollMs = Number(process.env.ARBOR_AWS_POLL_MS || 15000);
 const awsCli = process.env.ARBOR_AWS_CLI || 'aws';
@@ -94,7 +93,8 @@ function loadSettings() {
 function withSecretFile(value, use) {
   const dir = mkdtempSync(path.join(tmpdir(), 'arbor-aws-'));
   const file = path.join(dir, 'value');
-  try { writeFileSync(file, value, { mode: 0o600 }); return use(pathToFileURL(file).href); }
+  // The AWS CLI takes file://<plain path> (file://C:\\... on Windows), not a file URL.
+  try { writeFileSync(file, value, { mode: 0o600 }); return use(`file://${file}`); }
   finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
@@ -154,8 +154,23 @@ async function waitStack(aws, name, since, success) {
   throw new Failed('Gave up waiting after 3 hours. Check the stack in the CloudFormation console.');
 }
 
-function parameterList(aws, stack, overrides) {
-  const keys = aws(['cloudformation', 'get-template-summary', '--template-body', `file://${templatePath}`]).Parameters.map((p) => p.ParameterKey);
+/**
+ * The stack template travels with the release: deploy uses the copy inside the source package, so
+ * the template always matches the code it runs; a rollback keeps the template already deployed.
+ */
+function templateFrom(pkg) {
+  const text = readZipEntry(pkg, 'deploy/aws/arbor.yaml');
+  if (!text) throw new Failed(`${pkg} has no deploy/aws/arbor.yaml, so it predates AWS hosting. Make a package from a newer commit.`);
+  const dir = mkdtempSync(path.join(tmpdir(), 'arbor-template-'));
+  const file = path.join(dir, 'arbor.yaml');
+  writeFileSync(file, text);
+  process.once('exit', () => rmSync(dir, { recursive: true, force: true }));
+  return { args: ['--template-body', `file://${file}`], summary: ['--template-body', `file://${file}`] };
+}
+const previousTemplate = (settings) => ({ args: ['--use-previous-template'], summary: ['--stack-name', settings.stack] });
+
+function parameterList(aws, stack, overrides, template) {
+  const keys = aws(['cloudformation', 'get-template-summary', ...template.summary]).Parameters.map((p) => p.ParameterKey);
   return keys.flatMap((key) => {
     if (Object.hasOwn(overrides, key)) return [{ ParameterKey: key, ParameterValue: overrides[key] }];
     if (stack && Object.hasOwn(stack.params, key)) return [{ ParameterKey: key, UsePreviousValue: true }];
@@ -163,10 +178,10 @@ function parameterList(aws, stack, overrides) {
   });
 }
 
-async function changeStack(aws, settings, stack, overrides, what) {
+async function changeStack(aws, settings, stack, overrides, what, template) {
   const since = new Date(Date.now() - 5000);
-  const common = ['--stack-name', settings.stack, '--template-body', `file://${templatePath}`,
-    '--parameters', JSON.stringify(parameterList(aws, stack, overrides)),
+  const common = ['--stack-name', settings.stack, ...template.args,
+    '--parameters', JSON.stringify(parameterList(aws, stack, overrides, template)),
     '--capabilities', 'CAPABILITY_IAM', 'CAPABILITY_NAMED_IAM',
     ...(settings.cloudFormationRoleArn ? ['--role-arn', settings.cloudFormationRoleArn] : [])];
   if (!stack) {
@@ -294,8 +309,10 @@ async function cmdSettings() {
   }
   mkdirSync(path.dirname(settingsPath), { recursive: true });
   writeFileSync(settingsPath, `${JSON.stringify(defaultSettings, null, 2)}\n`);
-  say(`Created ${settingsPath}. Fill in, with the studio's answers:
-  - parameters.StudioContactEmail, EmailFrom, EmailReplyTo: the studio's addresses (EmailFrom must be verified in SendGrid)
+  say(`Created ${settingsPath}. Confirm every value under "parameters" with the person, including the ones already filled in. In particular:
+  - parameters.StudioContactEmail, StudioContactPhone, EmailFrom, EmailReplyTo, EmailFromName: the studio's details (EmailFrom must be verified in SendGrid)
+  - parameters.EmailPostalAddress: printed at the foot of every email (pre-filled with The Crafty Studio's address)
+  - parameters.AppTimeZone: the studio's time zone (pre-filled America/New_York)
   - parameters.AlertEmail: who gets health alarms
   - parameters.DomainName (+ HostedZoneId if its DNS is in Route 53, else CertificateArn): or leave blank to use the CloudFront address
   - parameters.DatabaseSetup: "new", or "restore" with RestoreDumpKey to move the RIT records
@@ -330,6 +347,7 @@ async function cmdDeploy(pkg) {
   const settings = loadSettings();
   const aws = makeAws(settings);
   const tag = packageTag(path.resolve(pkg));
+  const template = templateFrom(path.resolve(pkg));
   const who = identity(aws);
   say(`Deploying ${tag} to stack ${settings.stack} in ${settings.region} (account ${who.Account})`);
   const p = settings.parameters;
@@ -340,7 +358,7 @@ async function cmdDeploy(pkg) {
     stack = await waitStack(aws, settings.stack, new Date(), null);
   }
   if (stack && broken(stack.StackStatus)) throw new NeedsPerson(failedStackAdvice(settings, stack));
-  if (!stack) stack = await changeStack(aws, settings, null, { ...p, ImageTag: '' }, 'network, database and build pipeline');
+  if (!stack) stack = await changeStack(aws, settings, null, { ...p, ImageTag: '' }, 'network, database and build pipeline', template);
 
   await build(aws, settings, stack, path.resolve(pkg), tag);
 
@@ -366,25 +384,27 @@ async function cmdDeploy(pkg) {
       if (!migrated.ok) throw new Failed('Applying the database changes failed (output above). Nothing else was changed; the site still runs the old release.');
     }
   }
+  const integrations = JSON.parse(aws(['secretsmanager', 'get-secret-value', '--secret-id', stack.outputs.IntegrationsSecret]).SecretString || '{}');
   if (p.EmailEnabled === 'true') {
-    const integrations = JSON.parse(aws(['secretsmanager', 'get-secret-value', '--secret-id', stack.outputs.IntegrationsSecret]).SecretString || '{}');
     if (!integrations.SENDGRID_API_KEY) throw new NeedsPerson('EmailEnabled is "true" but no SendGrid key is saved. Get a SendGrid API key with Mail Send access (AWS-DEPLOYMENT.md §9), then: npm run aws -- secret SENDGRID_API_KEY < key-file');
   }
 
   stack = await changeStack(aws, settings, stack, { ...p, ImageTag: tag },
-    running ? (running === tag ? 'settings' : `release ${running} → ${tag}`) : 'servers, load balancer and CloudFront (20 to 30 minutes)');
+    running ? (running === tag ? 'settings' : `release ${running} → ${tag}`) : 'servers, load balancer and CloudFront (20 to 30 minutes)', template);
   step('Checking the site answers');
   if (!(await health(stack))) throw new Failed('The stack is up but /api/health doesn\'t answer yet. CloudFront can take a few more minutes; run npm run aws -- status.');
   say(`  Healthy. ARBOR ${tag} is live at ${stack.outputs.SiteUrl}`);
-  printNextSteps(stack, p);
+  printNextSteps(stack, p, integrations);
   return 0;
 }
 
-function printNextSteps(stack, p) {
+function printNextSteps(stack, p, integrations) {
   const steps = [];
   if (p.DomainName && !p.HostedZoneId) steps.push(`DNS: add a CNAME from ${p.DomainName} to ${stack.outputs.CloudFrontDomain} at the domain's DNS provider (a person, unless the agent has access there).`);
-  if (p.EmailEnabled !== 'true') steps.push('Email: set up SendGrid (AWS-DEPLOYMENT.md §9), save the keys with `npm run aws -- secret ...`, set EmailEnabled "true" in settings and deploy again. Sign-up needs email.');
-  if (p.DatabaseSetup === 'new') steps.push('First administrator: the owner signs up and confirms their email, then: npm run aws -- server promote-owner <their email>');
+  if (p.EmailEnabled !== 'true') steps.push('Email (sign-up needs it): a person opens SendGrid and verifies the sender domain (AWS-DEPLOYMENT.md §9); save the key with `npm run aws -- secret SENDGRID_API_KEY < file`, set EmailEnabled "true" in settings and deploy again.');
+  else if (!integrations.SENDGRID_WEBHOOK_PUBLIC_KEY) steps.push(`Email delivery tracking: in SendGrid, add the event webhook ${stack.outputs.SiteUrl}/api/webhooks/sendgrid with signing on (AWS-DEPLOYMENT.md §9 step 3), then save its verification key: npm run aws -- secret SENDGRID_WEBHOOK_PUBLIC_KEY < file`);
+  if (p.EmailEnabled === 'true') steps.push('Check email: sign up with a real address and confirm the email arrives. Until then, don\'t treat email as working.');
+  if (p.DatabaseSetup === 'new') steps.push(`First administrator${p.EmailEnabled === 'true' ? '' : ', once email works'}: the owner signs up and confirms their email, then: npm run aws -- server promote-owner <their email>. They sign out and back in to get staff tools.`);
   if (steps.length) say(`\nStill to do:\n${steps.map((s) => `  - ${s}`).join('\n')}`);
 }
 
@@ -414,7 +434,7 @@ async function cmdRollback(tag) {
   const image = aws(['ecr', 'describe-images', '--repository-name', `${settings.stack}-app`, '--image-ids', `imageTag=${tag}`], { allowFail: true });
   if (image.failed) throw new Failed(`Release ${tag} was never built here.`);
   // Database changes stay: each release runs on the newer schema (AWS-DEPLOYMENT.md §11).
-  const done = await changeStack(aws, settings, stack, { ImageTag: tag }, `back to release ${tag}`);
+  const done = await changeStack(aws, settings, stack, { ImageTag: tag }, `back to release ${tag}`, previousTemplate(settings));
   say(await health(done) ? `Healthy on ${tag}.` : 'Rolled back, but the health check is not answering yet.');
   return 0;
 }

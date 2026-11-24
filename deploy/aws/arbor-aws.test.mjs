@@ -34,10 +34,12 @@ function zip(entries) {
   end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(entries.length, 8); end.writeUInt16LE(entries.length, 10); end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(offset, 16);
   return Buffer.concat([...locals, cd, end]);
 }
-function sourcePackage(name, commit) {
+const template = readFileSync(path.join(here, 'arbor.yaml'), 'utf8');
+function sourcePackage(name, commit, { withTemplate = true } = {}) {
   const file = path.join(dir, name);
   writeFileSync(file, zip([
     { name: 'arbor/README.md', text: 'x'.repeat(500), deflate: true },
+    ...(withTemplate ? [{ name: 'arbor/deploy/aws/arbor.yaml', text: `${template}# template from ${commit.slice(0, 8)}`, deflate: true }] : []),
     { name: 'arbor/VERSION.txt', text: `ARBOR source package\nVersion label: handoff-01\nCommit: ${commit}\nCommit date: 2026-11-24\n`, deflate: true },
   ]));
   return file;
@@ -77,6 +79,7 @@ test('reads the release tag from a package, deflated or stored, the way the buil
   const stored = path.join(dir, 'stored.zip');
   writeFileSync(stored, zip([{ name: 'x/VERSION.txt', text: 'Version label: rc2\nCommit: 0123456789abcdef\n' }]));
   assert.equal(packageTag(stored), 'rc2-01234567');
+  assert.throws(() => packageTag(path.join(dir, 'missing.zip')), /No source package/);
   const github = path.join(dir, 'github.zip');
   writeFileSync(github, zip([{ name: 'x/README.md', text: 'hi' }]));
   assert.throws(() => packageTag(github), /no VERSION.txt/);
@@ -105,6 +108,8 @@ test('first deploy builds everything in order, and rerunning it changes nothing'
   assert.deepEqual([...order].sort((a, b) => a - b), order, s.calls.join('\n'));
   assert.ok(!s.calls.some((c) => c.startsWith('ssm send-command')), 'a first deploy has no running server to migrate');
   assert.match(first.out, /is live at https:\/\/d1\.cloudfront\.net/);
+  assert.equal(s.lastTemplate, '# template from ddd01988', 'the stack template comes from the package being deployed');
+  assert.equal(s.lastRoleArn, null);
   assert.match(first.out, /promote-owner/);
 
   patch({ calls: [] });
@@ -143,6 +148,7 @@ test('rollback needs a release that was built here', async () => {
   assert.equal((await run(['rollback', 'handoff-01-nope'])).code, 1);
   const r = await run(['rollback', 'handoff-01-ddd01988']);
   assert.equal(r.code, 0, r.out);
+  assert.equal(state().lastTemplate, 'previous', 'a rollback keeps the deployed template; the working folder may be newer');
   assert.equal(state().stack.params.ImageTag, 'handoff-01-ddd01988');
   assert.equal(state().stack.params.AlertEmail, '', 'rollback leaves the other parameters as they were');
 });
@@ -226,10 +232,29 @@ test('a broken stack, a failed build and missing credentials say who has to act'
   assert.match(signedOut.out, /credentials/);
 });
 
+test('a package from before AWS hosting is refused before anything changes', async () => {
+  freshAccount(); writeSettings();
+  const old = await run(['deploy', sourcePackage('old.zip', 'aaa00000aaaabbbbcccc', { withTemplate: false })]);
+  assert.equal(old.code, 1, old.out);
+  assert.match(old.out, /predates AWS hosting/);
+  assert.deepEqual(state().calls.filter((c) => !c.startsWith('sts')), []);
+});
+
+test('with agent access, every stack change goes through the CloudFormation role', async () => {
+  freshAccount();
+  writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ ...defaultSettings, cloudFormationRoleArn: 'arn:aws:iam::123456789012:role/arbor-cfn',
+    parameters: { ...defaultSettings.parameters, RolePermissionsBoundary: 'arn:aws:iam::123456789012:policy/arbor-role-boundary' } }));
+  const r = await run(['deploy', path.join(dir, 'arbor-source-handoff-01-ddd01988.zip')]);
+  assert.equal(r.code, 0, r.out);
+  assert.equal(state().lastRoleArn, 'arn:aws:iam::123456789012:role/arbor-cfn');
+  assert.equal(state().stack.params.RolePermissionsBoundary, 'arn:aws:iam::123456789012:policy/arbor-role-boundary');
+});
+
 test('settings: created once with the questions to answer, then validated', async () => {
   rmSync(path.join(dir, 'settings.json'), { force: true });
   const created = await run(['settings']);
   assert.equal(created.code, 0, created.out);
   assert.match(created.out, /StudioContactEmail/);
+  assert.match(created.out, /EmailPostalAddress/);
   assert.match((await run(['settings'])).out, /look valid/);
 });

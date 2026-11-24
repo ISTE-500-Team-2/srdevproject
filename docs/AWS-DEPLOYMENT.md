@@ -109,9 +109,10 @@ This section is for AI agents setting up or running ARBOR on AWS. The rules in [
 
 ### Set up and update
 
-- `npm run aws -- deploy <package.zip>` does the first setup and every later update. Rerun it after each step the person finishes. The package must be one made by `scripts/package-source.sh`.
+- `npm run aws -- deploy <package.zip>` does the first setup and every later update. Rerun it after each step the person finishes. The package must be one made by `scripts/package-source.sh`. The stack template and the code both come from the package, so the folder you run the tool from can be a different version.
 - Steps are slow: creating takes about 15 minutes, a build 10–15, the second pass 20–30. Run the command in the background, save its output to a file, and wait for it to finish. If it's interrupted, run it again; it waits for anything still in progress.
 - **Exit code 3** (`NEEDS A PERSON`): stop and pass the message on in plain words. Continue only after the person says it's done.
+- When the person has already done a step ahead of time (for example, signed up as the owner), check rather than assume: `npm run aws -- status`, and the output of each `server` command.
 - **Exit code 1** (`FAILED`): read the reasons it printed and [§15](#15-troubleshooting). Fix only what's yours (settings, package), and don't retry the same thing more than once.
 
 ### Keys and member data
@@ -369,7 +370,7 @@ More app-level troubleshooting: [BACKEND-GUIDE.md §15](BACKEND-GUIDE.md#15-trou
 | Server tool | Run for real against stand-ins (TLS-only PostgreSQL requiring certificate verification like RDS, a local registry for ECR, a stub `aws` command): new database setup with all migrations, app start and health check, rolling-update boot on an existing database, `migrate` with snapshot, `promote-owner`, and restore from both kinds of dump. This found and fixed two restore problems before handoff |
 | App behind CloudFront | Requests carrying the site's address are accepted, others refused; API responses are never cached; page routing matches the app's own |
 | SendGrid | 168 unit and 742 integration tests pass, including signed webhooks with real ECDSA keys |
-| `npm run aws` | 12 tests against a stand-in AWS command that models the stack, builds, secrets and the app server: first setup in the right order, reruns that change nothing, migrations with a snapshot before a release, rollbacks, every stop for a person, secrets never printed or passed on a command line, and server commands limited and quoted |
+| `npm run aws` | 14 tests against a stand-in AWS command that models the stack, builds, secrets and the app server: first setup in the right order, the template taken from the package, reruns that change nothing, migrations with a snapshot before a release, rollbacks, every stop for a person, secrets never printed or passed on a command line, and server commands limited and quoted |
 | Agent access | `cfn-lint` passes for `agent-access.yaml`; the policy was checked by hand against every AWS call the tool makes |
 | **Not yet done** | **A full deployment into a real AWS account, and live SendGrid delivery.** Do one end-to-end run (an agent with `npm run aws -- deploy`, or §5–§10 by hand) with a test domain or the CloudFront address, then delete the stack before the studio's real launch |
 

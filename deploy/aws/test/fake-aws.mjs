@@ -30,7 +30,7 @@ const event = (logical, status, reason) => state.events.unshift({ EventId: Strin
 switch (`${service} ${action}`) {
   case 'sts get-caller-identity':
     if (state.noCredentials) fail('Unable to locate credentials. You can configure credentials by running "aws configure".', 253);
-    out({ Account: '123456789012', Arn: 'arn:aws:iam::123456789012:user/agent', UserId: 'AIDA' });
+    out({ Account: '123456789012', Arn: 'arn:aws:iam::123456789012:user/arbor-agent', UserId: 'AIDA' });
     break;
   case 'cloudformation get-template-summary':
     out({ Parameters: templateParams().map((ParameterKey) => ({ ParameterKey })) });
@@ -56,6 +56,7 @@ switch (`${service} ${action}`) {
     const params = {};
     for (const p of list) params[p.ParameterKey] = p.UsePreviousValue ? state.stack.params[p.ParameterKey] : p.ParameterValue;
     state.lastRoleArn = flag('--role-arn') ?? null;
+    state.lastTemplate = argv.includes('--use-previous-template') ? 'previous' : readFileSync(flag('--template-body').slice('file://'.length), 'utf8').split('\n').pop();
     if (action === 'create-stack') {
       state.stack = { name: flag('--stack-name'), status: 'CREATE_IN_PROGRESS', next: 'CREATE_COMPLETE', params };
       event('Vpc', 'CREATE_COMPLETE');
@@ -117,7 +118,7 @@ switch (`${service} ${action}`) {
     const source = flag('--secret-string');
     if (!source.startsWith('file://')) fail('test: secrets must arrive through a file, never as an argument');
     const s = state.secrets[flag('--secret-id')];
-    s.value = readFileSync(new URL(source), 'utf8');
+    s.value = readFileSync(source.slice('file://'.length), 'utf8');
     s.changed = new Date(Date.now() + 120000).toISOString();
     out({ VersionId: 'v2' });
     break;
