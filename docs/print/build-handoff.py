@@ -20,6 +20,7 @@ GUIDES = {
     'BACKEND-GUIDE.md': ('ARBOR-Backend-Guide', 'ARBOR Backend and Server Guide'),
     'HARDWARE-GUIDE.md': ('ARBOR-Hardware-Guide', 'ARBOR Hardware Guide'),
     'SOURCE-HANDOFF.md': ('ARBOR-Source-Handoff', 'ARBOR Source Handoff'),
+    'AWS-DEPLOYMENT.md': ('ARBOR-AWS-Deployment', 'ARBOR on AWS'),
 }
 MERMAID = re.compile(r'```mermaid\n(.*?)```', re.S)
 IMG = re.compile(r'<img src="([^"]+)"(?: width="(\d+)")?(?: alt="([^"]*)")?>')

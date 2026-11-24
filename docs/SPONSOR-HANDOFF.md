@@ -2,6 +2,8 @@
 
 **For Steph and the next person responsible for the studio’s website.**
 
+> The studio's planned hosting is **AWS**: follow [AWS-DEPLOYMENT.md](AWS-DEPLOYMENT.md). This guide is the cheaper single-server alternative.
+
 ![ARBOR — a home for your creative community](assets/arbor-banner.svg)
 
 **Read this first:** you do not need AI to follow this guide. You do need access to

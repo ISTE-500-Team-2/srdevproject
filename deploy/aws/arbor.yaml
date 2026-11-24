@@ -9,7 +9,7 @@ Metadata:
   AWS::CloudFormation::Interface:
     ParameterGroups:
       - Label: {default: Release}
-        Parameters: [ImageTag, DatabaseSetup, RestoreDumpKey]
+        Parameters: [ImageTag, DatabaseSetup, RestoreDumpKey, RestoreFromSnapshot]
       - Label: {default: Web address}
         Parameters: [DomainName, HostedZoneId, CertificateArn]
       - Label: {default: Studio settings}
@@ -33,6 +33,11 @@ Parameters:
     Default: ''
     AllowedPattern: '^(transfer/[A-Za-z0-9._/-]+)?$'
     Description: Only for DatabaseSetup=restore. Key of a pg_dump -Fc file uploaded to the stack's source bucket, e.g. transfer/arbor.dump
+  RestoreFromSnapshot:
+    Type: String
+    Default: ''
+    AllowedPattern: '^[A-Za-z0-9:-]*$'
+    Description: Recovery only. Name of an RDS snapshot to rebuild the database from. The current database is snapshotted, then replaced; changes made after the chosen snapshot are lost. Set DeletionProtection to false for this update.
   DomainName:
     Type: String
     Default: ''
@@ -118,6 +123,7 @@ Conditions:
   AppWithZone: !And [!Condition HasImage, !Condition HasZone]
   AppWithAlerts: !And [!Condition HasImage, !Condition HasAlerts]
   IsRestore: !Equals [!Ref DatabaseSetup, restore]
+  FromSnapshot: !Not [!Equals [!Ref RestoreFromSnapshot, '']]
 
 Resources:
   # ---------------------------------------------------------------- Network
@@ -251,16 +257,18 @@ Resources:
     DeletionPolicy: Snapshot
     UpdateReplacePolicy: Snapshot
     Properties:
-      DBInstanceIdentifier: !Sub '${AWS::StackName}-db'
+      DBInstanceIdentifier: !If [FromSnapshot, !Join ['-', [!Ref AWS::StackName, db, !Join ['-', !Split [':', !Ref RestoreFromSnapshot]]]], !Sub '${AWS::StackName}-db']
       Engine: postgres
       EngineVersion: '16'
       DBInstanceClass: !Ref DatabaseInstanceClass
       AllocatedStorage: !Ref DatabaseStorageGiB
       MaxAllocatedStorage: 200
       StorageType: gp3
-      StorageEncrypted: true
-      DBName: arbor
-      MasterUsername: !Sub '{{resolve:secretsmanager:${DatabaseSecret}:SecretString:username}}'
+      DBSnapshotIdentifier: !If [FromSnapshot, !Ref RestoreFromSnapshot, !Ref AWS::NoValue]
+      # A restored database keeps the snapshot's name, owner and encryption.
+      StorageEncrypted: !If [FromSnapshot, !Ref AWS::NoValue, true]
+      DBName: !If [FromSnapshot, !Ref AWS::NoValue, arbor]
+      MasterUsername: !If [FromSnapshot, !Ref AWS::NoValue, !Sub '{{resolve:secretsmanager:${DatabaseSecret}:SecretString:username}}']
       MasterUserPassword: !Sub '{{resolve:secretsmanager:${DatabaseSecret}:SecretString:password}}'
       DBSubnetGroupName: !Ref DatabaseSubnets
       VPCSecurityGroups: [!Ref DatabaseSecurityGroup]
@@ -673,8 +681,9 @@ Resources:
               #!/bin/bash
               set -euo pipefail
               exec > >(tee -a /var/log/arbor-bootstrap.log) 2>&1
-              signal() { /opt/aws/bin/cfn-signal --exit-code "$1" --stack '${AWS::StackName}' --resource AppServers --region '${AWS::Region}' || true; }
-              trap 'signal 1' ERR
+              # On failure the reason (end of this log) appears in the stack's Events tab.
+              signal() { /opt/aws/bin/cfn-signal --exit-code "$1" --reason "$2" --stack '${AWS::StackName}' --resource AppServers --region '${AWS::Region}' || true; }
+              trap 'signal 1 "$(grep -v "^\s" /var/log/arbor-bootstrap.log | tail -n 6 | tr -s "\n" " " | cut -c1-900)"' ERR
               dnf install -y -q docker jq aws-cfn-bootstrap
               systemctl enable --now docker
               install -d -m 0755 /etc/arbor
@@ -709,7 +718,7 @@ Resources:
               docker run --rm --entrypoint cat '${ImageRepository.RepositoryUri}:${ImageTag}' /app/ops/arbor > /usr/local/bin/arbor
               chmod 0755 /usr/local/bin/arbor
               /usr/local/bin/arbor bootstrap
-              signal 0
+              signal 0 'ARBOR is running'
             - Origin: !If [HasCertificate, !Sub 'https://${DomainName}', !Sub 'https://${Distribution.DomainName}']
               RestoreUri: !If [IsRestore, !Sub 's3://${SourceBucket}/${RestoreDumpKey}', '']
               Registry: !Select [0, !Split ['/', !GetAtt ImageRepository.RepositoryUri]]

@@ -21,7 +21,7 @@ The database itself is covered in [ARBOR Database Overview](SPONSOR-DATABASE-OVE
 11. [Stripe](#11-stripe)
 12. [Email (Brevo)](#12-email-brevo)
 13. [Production deployment (RLES server)](#13-production-deployment-rles-server)
-14. [Sponsor hosting](#14-sponsor-hosting)
+14. [Sponsor hosting (AWS)](#14-sponsor-hosting-aws)
 15. [Troubleshooting](#15-troubleshooting)
 16. [Out-of-date documents](#16-out-of-date-documents)
 
@@ -666,22 +666,26 @@ This procedure has not been rehearsed end to end on the RLES server. Restoring a
 - Disk is 69% full (64 of 98 GB). Release dumps, root backups, about 40 stopped rehearsal containers and 13 leftover `arbor_*_mvc_test` scratch databases are never cleaned up.
 - An unexplained MongoDB server runs on 127.0.0.1:27017.
 
-## 14. Sponsor hosting
+## 14. Sponsor hosting (AWS)
 
-The sponsor template in `docs/hosting/` is a separate, simpler setup for a sponsor-owned server. Steps are in [SPONSOR-HANDOFF.md](SPONSOR-HANDOFF.md).
+The studio's hosting is AWS, following the team's original plan. Steps are in [AWS-DEPLOYMENT.md](AWS-DEPLOYMENT.md); the stack is [`deploy/aws/arbor.yaml`](../deploy/aws/arbor.yaml).
 
-| | Sponsor template | RLES production |
+| | AWS (sponsor) | RLES (team, during the project) |
 |---|---|---|
-| Containers | One Compose project: `db`, `app`, Caddy | Several projects, two app slots, custom edge proxy |
-| HTTPS | Caddy, automatic certificates | RIT front proxy |
-| Secrets | `.sponsor-secrets/` (database password, JWT key) and `.env.sponsor` | `/srv/arbor-full/*.env`, `*.jwt.key`, `*.private.json` |
-| Deploy | Manual: `arbor.sh build`, `arbor.sh start` | Automatic after CI, blue/green |
-| Migrations | `arbor.sh migrate` (asks for confirmation, backs up first) | Guarded scripts with a rehearsal |
-| Backups | `arbor.sh backup` on demand; off-site copy is up to the sponsor | Daily timer plus pre-release and pre-migration dumps |
-| Restore | `arbor.sh restore-new` into an empty database; rehearsed in CI | No script |
-| Rollback | Rebuild the previous commit | Previous slot |
+| Website | S3 behind CloudFront | Served by the app |
+| API | EC2 (Docker) behind an internal Application Load Balancer, reached through a CloudFront VPC origin | Two app slots behind a custom edge proxy |
+| Database | RDS PostgreSQL 16, private subnets, encrypted, verified TLS from the app | PostgreSQL containers on the same VM |
+| HTTPS | CloudFront with an ACM certificate | RIT front proxy |
+| Secrets | Secrets Manager, rendered into tmpfs on each start | `/srv/arbor-full/*.env`, `*.jwt.key`, `*.private.json` |
+| Email | SendGrid (`EMAIL_PROVIDER=sendgrid`) | Brevo |
+| Build | CodeBuild from the source package, image in ECR | Built on the VM from `main` |
+| Deploy | Stack update with a new `ImageTag`; the new server must pass setup and health checks before it replaces the old one | Automatic after CI, blue/green |
+| Migrations | `sudo arbor migrate TAG` (snapshot first); a release with unapplied migrations refuses to start | Guarded scripts with a rehearsal |
+| Backups | RDS automatic backups with point-in-time recovery (14 days), snapshots before migrations | Daily dumps on the same VM |
+| Restore | `RestoreFromSnapshot` stack parameter | No script |
+| Admin access | Systems Manager Session Manager, no SSH | SSH through serveo.net |
 
-Not yet proven for the sponsor template ([VALIDATION.md](hosting/VALIDATION.md)): a real sponsor server, DNS and HTTPS, off-server backups, monitoring and load.
+`docs/hosting/` (Docker Compose + Caddy on one Ubuntu server, [SPONSOR-HANDOFF.md](SPONSOR-HANDOFF.md)) remains as a cheaper single-server alternative.
 
 ## 15. Troubleshooting
 

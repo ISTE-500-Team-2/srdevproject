@@ -127,12 +127,20 @@ restore_new() {
   local uri=$1 file=/var/tmp/arbor/restore.dump
   [[ $(table_count) == 0 ]] || die 'the database already has tables; nothing restored'
   install -d -m 0700 /var/tmp/arbor
+  # The dump holds member data: never leave it on disk, even when a step fails.
+  trap 'shred -u /var/tmp/arbor/restore.dump 2>/dev/null; rm -f /var/tmp/arbor/restore.dump /var/tmp/arbor/restore.list' EXIT
   log "Downloading $uri"
   aws s3 cp --only-show-errors "$uri" "$file"
-  pg pg_restore --list /work/restore.dump >/dev/null
   log 'Restoring into the empty database'
-  pg pg_restore --no-owner --no-privileges --exit-on-error -d "$DB_NAME" /work/restore.dump
-  shred -u "$file" 2>/dev/null || rm -f "$file"
+  # A dump made with -n public leaves out extensions; the booking overlap rules need btree_gist.
+  pg psql -v ON_ERROR_STOP=1 -qc 'CREATE EXTENSION IF NOT EXISTS btree_gist' </dev/null
+  # Every new database already has the public schema (owned by the database
+  # owner on RDS), so leave out the dump's own CREATE/COMMENT for it. One
+  # transaction: a failed restore leaves the database empty, ready to retry.
+  pg sh -c 'pg_restore --list /work/restore.dump |
+      grep -vE "^[0-9]+; [0-9]+ [0-9]+ (SCHEMA - public|COMMENT - SCHEMA public) " > /work/restore.list &&
+    pg_restore --use-list=/work/restore.list --no-owner --no-privileges --exit-on-error --single-transaction \
+      -d "$PGDATABASE" /work/restore.dump'
   app_run node backend/dist/scripts/migrate.js
   log 'Restore finished. Check the records before inviting members.'
 }
@@ -184,7 +192,7 @@ bootstrap() { # first boot of every instance (called from user-data)
   # Never start new code on a schema that is missing its migrations: fail the
   # rollout instead, and CloudFormation keeps the previous instance.
   app_run node backend/dist/scripts/verify-migrations.js ||
-    die "this release has migrations that are not applied yet; run 'sudo arbor migrate $IMAGE_TAG' on the running instance first"
+    die "the database is unreachable (see the error above) or this release has migrations that are not applied yet; for migrations run 'sudo arbor migrate $IMAGE_TAG' on the running instance first"
   install_service
   systemctl enable --now arbor
   wait_healthy
