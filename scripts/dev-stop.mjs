@@ -30,7 +30,7 @@ if (!Number.isInteger(pid) || pid <= 0 || !alive(pid)) {
   if (alive(pid)) {
     console.error(`The launcher (process ${pid}) did not stop. Stop it with: kill -9 ${pid}`);
     process.exitCode = 1;
-  } else console.log('Stopped the development site. The local database and its data are kept.');
+  } else console.log(removeDb ? 'Stopped the development site.' : 'Stopped the development site. The local database and its data are kept.');
 }
 
 if (removeDb && !process.exitCode) {

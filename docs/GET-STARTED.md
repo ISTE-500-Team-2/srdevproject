@@ -117,7 +117,7 @@ This section is written for AI coding agents. Follow it exactly.
 ### Set up
 
 1. Check tools: `node -v` must be 24.22.1 or newer and below 25; `docker info` must succeed. If Node is wrong and nvm is available, run `nvm install && nvm use`. If Docker isn't running, tell the user; you can still use `npm run verify -- --quick`.
-2. If you're in your own copy of the project (a git worktree or a second clone), give it its own sample database: put `ARBOR_DEV_DB=<short-name>` (lowercase letters, digits, dashes) in front of every `npm run dev` and `npm run dev:stop`. Otherwise every copy on the computer shares one database, and your branch's new migrations reach the copies other people use. Only one copy's site can run at a time, because they all use ports 8080 and 5173.
+2. Pick a name for your own sample database, such as `agent-` plus your branch name (lowercase letters, digits and dashes), and put `ARBOR_DEV_DB=<that name>` in front of every `npm run dev` and `npm run dev:stop`, as the commands below do. Without it, every copy of the project on the computer shares one database, and your new migrations reach the one people use. Only one copy's site can run at a time, because they all use ports 8080 and 5173.
 3. Run `npm run verify` once before changing anything, so you know which failures (if any) were already there. It always uses its own throwaway database, so it's safe in any copy.
 4. If the copy isn't on a branch (`git status` says "Not currently on any branch"), create one before you commit: `git switch -c <short-name>`.
 
@@ -129,12 +129,16 @@ Don't run `npm ci` or `npm install` yourself unless a check tells you to. `npm r
 
 ```sh
 mkdir -p .local
-npm run dev > .local/dev.log 2>&1 &
+ARBOR_DEV_DB=agent-<name> npm run dev > .local/dev.log 2>&1 &
 for i in $(seq 1 120); do curl -sf http://localhost:5173/api/config >/dev/null && break; sleep 2; done
 curl -sf http://localhost:8080/api/health
 ```
 
-If the loop ends without success, read `.local/dev.log`. Stop the site with `npm run dev:stop` (with the same `ARBOR_DEV_DB=` in front if you used one). When you're finished with your own database, `ARBOR_DEV_DB=<short-name> npm run dev:stop -- --remove-db` deletes it; it never touches the shared one. It shuts down the API and the website and frees ports 8080 and 5173. Don't stop it with `kill` on the npm process: npm doesn't pass the signal on, and the API and website keep running.
+If the loop ends without success, read `.local/dev.log`.
+
+Stop the site with `ARBOR_DEV_DB=agent-<name> npm run dev:stop`. It shuts down the API and the website and frees ports 8080 and 5173; your database keeps its data for next time. When you've finished the task, `ARBOR_DEV_DB=agent-<name> npm run dev:stop -- --remove-db` stops the site and deletes your database (never the shared one). Don't stop the site with `kill` on the npm process: npm doesn't pass the signal on, and the API and website keep running.
+
+Files in `.local/` (logs, saved sign-ins, test output) are ignored by git. Leave them.
 
 In a browser, open http://localhost:5173 and click **Member demo** or **Admin demo**.
 
@@ -173,7 +177,7 @@ Add or update tests with every behavior change:
 
 - **Never connect to anything outside this computer.** No RIT server (RLES, `arbor_email_dev`), no Orange Pi, no AWS, no Stripe or SendGrid with real keys. Development and tests use only the local Docker databases.
 - **Never run the `ddl/` scripts** against any database you didn't just create. They drop and recreate tables.
-- **Never edit an existing file in `database/migrations/`**, not even a comment: the migration runner checks each file's exact contents. To change the schema, add a new file with the next unused number, e.g. `063_short_description.sql`, and a test for it.
+- **Never edit an existing file in `database/migrations/`**, not even a comment: the migration runner checks each file's exact contents. To change the schema, add a new file whose name sorts after every existing one (files run in alphabetical order; some numbers appear twice, which is fine), e.g. `063_short_description.sql`, and a test for it.
 - **Keep the database design.** The members table is `"user"`: singular and quoted. Don't rename tables or columns to fit a naming convention, and change the schema only through a new migration.
 - **Check permissions in the API.** Every new endpoint needs a permission check like its neighbors (`permit(...)` in `routes.ts`; see [BACKEND-GUIDE.md §5](BACKEND-GUIDE.md#5-permissions)). Hiding a button in the website doesn't stop anyone.
 - **Keep the settled design:** PostgreSQL, JWT sign-in, and readers that reach the API only through the Orange Pi gateway. Don't replace any of these unless the project owner asks.
@@ -198,7 +202,7 @@ Add or update tests with every behavior change:
 
 | Problem | Fix |
 |---|---|
-| `Port 8080 is already in use` (or 5173) | An earlier `npm run dev` is still running. Stop it with Ctrl+C or `npm run dev:stop`, then try again |
+| `Port 8080 is already in use` (or 5173) | An earlier `npm run dev` is still running, in this copy of the project or another one. Stop it there with Ctrl+C or `npm run dev:stop`, then try again. An agent should ask before stopping a site it didn't start |
 | `Docker is not running` | Start Docker Desktop and wait until `docker info` works |
 | `Install Node 24.22.1 or newer` | Run `nvm install && nvm use`, or install Node 24 LTS |
 | Test database won't start on port 25436 | Something else uses that port. Run with `ARBOR_TEST_DB_PORT=25499 npm run verify` |
