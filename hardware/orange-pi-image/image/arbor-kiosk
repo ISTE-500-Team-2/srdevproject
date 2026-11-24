@@ -1,0 +1,30 @@
+#!/bin/sh
+set -eu
+
+URL="http://127.0.0.1:8787"
+
+for _attempt in $(seq 1 40); do
+    if /usr/bin/curl --fail --silent --max-time 1 "$URL/api/status" >/dev/null; then
+        break
+    fi
+    sleep 1
+done
+
+/usr/bin/xset s off
+/usr/bin/xset -dpms
+/usr/bin/xset s noblank
+
+CHROMIUM="$(command -v chromium || command -v chromium-browser || true)"
+if [ -z "$CHROMIUM" ]; then
+    /usr/bin/zenity --error --text="The Collaboratory dashboard browser is not installed."
+    exit 1
+fi
+
+exec "$CHROMIUM" \
+    --kiosk \
+    --no-first-run \
+    --disable-infobars \
+    --disable-session-crashed-bubble \
+    --disable-translate \
+    --overscroll-history-navigation=0 \
+    "$URL"

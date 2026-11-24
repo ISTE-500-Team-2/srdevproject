@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Provision the reader's Wi-Fi credentials over its USB serial link.
+
+Opening the port resets the board (the same DTR/RTS auto-reset esptool uses).
+The firmware then boots without waiting for Wi-Fi; this helper asks for the
+Wi-Fi prompt with the explicit ``ARBOR WIFI`` command, sends the SSID and
+password, and waits for the connection result. A board with no saved
+credentials prompts on its own at boot, which this helper also accepts.
+
+``--hostname`` sets the reader's DHCP hostname and mDNS name, and the name its
+admin page answers to as <hostname>.device.rit.edu. On the RIT network the DNS
+record itself comes from the device registration (by MAC), so use the
+registered name. The reader restarts to apply it.
+"""
+
+from __future__ import annotations
+
+import argparse
+import getpass
+import json
+import re
+import sys
+import time
+
+COMMAND = b"ARBOR WIFI\n"
+BOOT_MARKERS = ("PROVISION_AVAILABLE", "READY_FOR_WIFI")
+FAILURES = ("WIFI_FAILED", "WIFI_INPUT_INVALID", "WIFI_INPUT_TIMEOUT")
+
+
+def read_line(connection, deadline: float) -> str | None:
+    data = bytearray()
+    while time.monotonic() < deadline:
+        value = connection.read(1)
+        if not value:
+            continue
+        if value == b"\n":
+            return data.decode("utf-8", errors="replace").rstrip("\r")
+        data.extend(value)
+    return None
+
+
+def wait_for(connection, deadline: float, accept) -> str:
+    while True:
+        line = read_line(connection, deadline)
+        if line is None:
+            raise RuntimeError("Timed out waiting for the reader")
+        print(line, flush=True)
+        if accept(line):
+            return line
+
+
+def validate_ssid(ssid: str) -> None:
+    encoded = ssid.encode("utf-8")
+    if not encoded or len(encoded) > 32:
+        raise ValueError("The SSID must be 1-32 bytes")
+    if "\n" in ssid or "\r" in ssid:
+        raise ValueError("The SSID cannot contain a line break")
+    # The firmware reads these as a command or as controller JSON.
+    if ssid == COMMAND.decode().strip() or ssid.startswith("{"):
+        raise ValueError("This SSID cannot be provisioned over serial")
+
+
+def validate_hostname(hostname: str) -> None:
+    # The firmware's rule (link_protocol.h): one lower-case DNS label.
+    if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?", hostname):
+        raise ValueError("The hostname must be 1-32 of a-z, 0-9 and '-', not starting or ending with '-'")
+
+
+def wait_for_boot(connection) -> None:
+    wait_for(connection, time.monotonic() + 25, lambda line: line.startswith(BOOT_MARKERS))
+
+
+def set_hostname(connection, hostname: str) -> None:
+    connection.write(json.dumps({"type": "set_hostname", "hostname": hostname}).encode() + b"\n")
+    connection.flush()
+    line = wait_for(connection, time.monotonic() + 5, lambda text: '"hostname_configured"' in text)
+    if json.loads(line).get("configured") is not True:
+        raise RuntimeError(f"The reader refused hostname {hostname!r}")
+
+
+def provision(connection, ssid: str, password: bytearray) -> str:
+    # Opening the port reset the board; wait for it to finish booting.
+    marker = wait_for(connection, time.monotonic() + 25,
+                      lambda line: line.startswith(BOOT_MARKERS))
+    if marker != "READY_FOR_WIFI":
+        connection.write(COMMAND)
+        connection.flush()
+        wait_for(connection, time.monotonic() + 5, lambda line: line == "READY_FOR_WIFI")
+
+    connection.write(ssid.encode("utf-8") + b"\n")
+    connection.write(bytes(password) + b"\n")
+    connection.flush()
+
+    deadline = time.monotonic() + 50
+    ip_address = None
+    while True:
+        line = wait_for(connection, deadline, lambda _line: True)
+        if line.startswith(FAILURES):
+            raise RuntimeError(line)
+        if line.startswith("IP="):
+            ip_address = line.removeprefix("IP=")
+        elif line == "NFC_WEB_READY" and ip_address:
+            return ip_address
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--port", default="/dev/cu.usbserial-0001")
+    parser.add_argument("--ssid", default="IoT")
+    parser.add_argument("--hostname", help="hostname, e.g. minireaderarbor (the RIT-registered name); the reader restarts")
+    parser.add_argument("--skip-wifi", action="store_true", help="only set the hostname")
+    args = parser.parse_args()
+    if args.hostname:
+        validate_hostname(args.hostname)
+    if args.skip_wifi and not args.hostname:
+        parser.error("--skip-wifi needs --hostname")
+    if not args.skip_wifi:
+        validate_ssid(args.ssid)
+
+    import serial  # pyserial; imported here so --help works without it.
+
+    if args.skip_wifi:
+        with serial.Serial(args.port, 115200, timeout=0.2, write_timeout=2) as connection:
+            connection.dtr = False
+            connection.rts = False
+            wait_for_boot(connection)
+            set_hostname(connection, args.hostname)
+            print(f"RESULT_HOSTNAME={args.hostname}", flush=True)
+            return 0
+
+    password = bytearray(getpass.getpass("Wi-Fi password: ").encode("utf-8"))
+    try:
+        if len(password) > 64 or b"\n" in password or b"\r" in password:
+            raise ValueError("The password must be at most 64 bytes on one line")
+        with serial.Serial(args.port, 115200, timeout=0.2, write_timeout=2) as connection:
+            # Release both lines: a clean reset into normal (not flash) boot.
+            connection.dtr = False
+            connection.rts = False
+            print(f"RESULT_IP={provision(connection, args.ssid, password)}", flush=True)
+            if args.hostname:
+                set_hostname(connection, args.hostname)
+                print(f"RESULT_HOSTNAME={args.hostname}", flush=True)
+            return 0
+    finally:
+        for index in range(len(password)):
+            password[index] = 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except Exception as error:
+        print(f"ERROR: {error}", file=sys.stderr)
+        raise SystemExit(1)

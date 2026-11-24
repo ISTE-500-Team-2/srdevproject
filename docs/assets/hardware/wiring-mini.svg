@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="660" viewBox="0 0 900 660" font-family="Helvetica, Arial, sans-serif">
+<rect width="900" height="660" fill="#ffffff"/>
+<text x="30" y="40" font-size="20" font-weight="700" fill="#1f2328">Mini reader: ESP32-C3 SuperMini + PN532 V3</text>
+<rect x="40" y="80" width="230" height="500" rx="10" fill="#f6f8fa" stroke="#24292f" stroke-width="2"/>
+<text x="155.0" y="112" font-size="17" font-weight="700" text-anchor="middle" fill="#1f2328">ESP32-C3 SuperMini</text>
+<text x="155.0" y="564" font-size="13" text-anchor="middle" fill="#57606a">USB-C (power + serial)</text>
+<rect x="590" y="80" width="280" height="335" rx="10" fill="#f6f8fa" stroke="#24292f" stroke-width="2"/>
+<text x="730.0" y="112" font-size="17" font-weight="700" text-anchor="middle" fill="#1f2328">PN532 V3 (I²C mode)</text>
+<text x="730.0" y="132" font-size="13" text-anchor="middle" fill="#57606a">Switches: S1 ON, S2 OFF · addr 0x24</text>
+<text x="256" y="165" font-size="15" text-anchor="end" fill="#1f2328">3V3</text>
+<circle cx="270" cy="160" r="5" fill="#cf222e"/>
+<text x="604" y="165" font-size="15" fill="#1f2328">VCC</text>
+<circle cx="590" cy="160" r="5" fill="#cf222e"/>
+<line x1="270" y1="160" x2="590" y2="160" stroke="#cf222e" stroke-width="3"/>
+<text x="256" y="203" font-size="15" text-anchor="end" fill="#1f2328">GND</text>
+<circle cx="270" cy="198" r="5" fill="#24292f"/>
+<text x="604" y="203" font-size="15" fill="#1f2328">GND</text>
+<circle cx="590" cy="198" r="5" fill="#24292f"/>
+<line x1="270" y1="198" x2="590" y2="198" stroke="#24292f" stroke-width="3"/>
+<text x="256" y="241" font-size="15" text-anchor="end" fill="#1f2328">GPIO 0</text>
+<circle cx="270" cy="236" r="5" fill="#0969da"/>
+<text x="604" y="241" font-size="15" fill="#1f2328">SDA</text>
+<circle cx="590" cy="236" r="5" fill="#0969da"/>
+<line x1="270" y1="236" x2="590" y2="236" stroke="#0969da" stroke-width="3"/>
+<text x="256" y="279" font-size="15" text-anchor="end" fill="#1f2328">GPIO 1</text>
+<circle cx="270" cy="274" r="5" fill="#8250df"/>
+<text x="604" y="279" font-size="15" fill="#1f2328">SCL</text>
+<circle cx="590" cy="274" r="5" fill="#8250df"/>
+<line x1="270" y1="274" x2="590" y2="274" stroke="#8250df" stroke-width="3"/>
+<text x="256" y="317" font-size="15" text-anchor="end" fill="#1f2328">GPIO 4</text>
+<circle cx="270" cy="312" r="5" fill="#bf8700"/>
+<text x="604" y="317" font-size="15" fill="#1f2328">RSTPDN</text>
+<circle cx="590" cy="312" r="5" fill="#bf8700"/>
+<line x1="270" y1="312" x2="590" y2="312" stroke="#bf8700" stroke-width="3"/>
+<text x="604" y="336" font-size="12" fill="#57606a">RSTPDN is driven open-drain. Check with a</text>
+<text x="604" y="351" font-size="12" fill="#57606a">meter that the header pin reaches RSTPDN;</text>
+<text x="604" y="366" font-size="12" fill="#57606a">the pin labelled RSTO may not.</text>
+<text x="604" y="381" font-size="12" fill="#57606a">Leave SCK, MISO, MOSI, SS, IRQ and</text>
+<text x="604" y="396" font-size="12" fill="#57606a">RSTO unconnected.</text>
+<text x="256" y="460" font-size="15" text-anchor="end" fill="#1f2328">GPIO 7</text>
+<circle cx="270" cy="455" r="5" fill="#cf222e"/>
+<line x1="270" y1="455" x2="340" y2="455" stroke="#24292f" stroke-width="2"/>
+<polyline points="340,455 348,449 356,461 364,449 372,461 380,449 388,461 396,455" fill="none" stroke="#24292f" stroke-width="2"/>
+<line x1="396" y1="455" x2="440" y2="455" stroke="#24292f" stroke-width="2"/>
+<polygon points="440,445 440,465 460,455" fill="#cf222e" stroke="#24292f" stroke-width="1.5"/>
+<line x1="460" y1="445" x2="460" y2="465" stroke="#24292f" stroke-width="2"/>
+<line x1="460" y1="455" x2="500" y2="455" stroke="#24292f" stroke-width="2"/>
+<text x="508" y="460" font-size="15" fill="#1f2328">GND</text>
+<text x="550" y="460" font-size="14" fill="#57606a">Red LED</text>
+<text x="256" y="498" font-size="15" text-anchor="end" fill="#1f2328">GPIO 6</text>
+<circle cx="270" cy="493" r="5" fill="#d4a72c"/>
+<line x1="270" y1="493" x2="340" y2="493" stroke="#24292f" stroke-width="2"/>
+<polyline points="340,493 348,487 356,499 364,487 372,499 380,487 388,499 396,493" fill="none" stroke="#24292f" stroke-width="2"/>
+<line x1="396" y1="493" x2="440" y2="493" stroke="#24292f" stroke-width="2"/>
+<polygon points="440,483 440,503 460,493" fill="#d4a72c" stroke="#24292f" stroke-width="1.5"/>
+<line x1="460" y1="483" x2="460" y2="503" stroke="#24292f" stroke-width="2"/>
+<line x1="460" y1="493" x2="500" y2="493" stroke="#24292f" stroke-width="2"/>
+<text x="508" y="498" font-size="15" fill="#1f2328">GND</text>
+<text x="550" y="498" font-size="14" fill="#57606a">Yellow LED</text>
+<text x="256" y="536" font-size="15" text-anchor="end" fill="#1f2328">GPIO 5</text>
+<circle cx="270" cy="531" r="5" fill="#1a7f37"/>
+<line x1="270" y1="531" x2="340" y2="531" stroke="#24292f" stroke-width="2"/>
+<polyline points="340,531 348,525 356,537 364,525 372,537 380,525 388,537 396,531" fill="none" stroke="#24292f" stroke-width="2"/>
+<line x1="396" y1="531" x2="440" y2="531" stroke="#24292f" stroke-width="2"/>
+<polygon points="440,521 440,541 460,531" fill="#1a7f37" stroke="#24292f" stroke-width="1.5"/>
+<line x1="460" y1="521" x2="460" y2="541" stroke="#24292f" stroke-width="2"/>
+<line x1="460" y1="531" x2="500" y2="531" stroke="#24292f" stroke-width="2"/>
+<text x="508" y="536" font-size="15" fill="#1f2328">GND</text>
+<text x="550" y="536" font-size="14" fill="#57606a">Green LED</text>
+<text x="360" y="435" font-size="12" fill="#57606a">Series resistor per LED (value not recorded) · LEDs active-high</text>
+<text x="30" y="636" font-size="13" fill="#57606a">Source: firmware/arbor_reader/board_profile.h and README.md (firmware 1.9.1). No relay or door-strike output is wired or defined.</text>
+</svg>

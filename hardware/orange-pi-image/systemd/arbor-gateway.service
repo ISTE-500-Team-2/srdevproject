@@ -1,0 +1,20 @@
+[Unit]
+Description=Collaboratory Access Gateway status service
+After=network.target
+
+[Service]
+Type=simple
+User=arbor-gateway
+Group=arbor-gateway
+WorkingDirectory=/opt/arbor-gateway
+ExecStart=/usr/bin/python3 /opt/arbor-gateway/gateway/server.py --dashboard /opt/arbor-gateway/dashboard --host 127.0.0.1 --port 8787
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/run/arbor-gateway
+
+[Install]
+WantedBy=multi-user.target

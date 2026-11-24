@@ -1,0 +1,15 @@
+[Unit]
+Description=Configure private Tailscale access to the Arbor dashboard
+After=network-online.target tailscaled.service arbor-gateway.service
+Wants=network-online.target
+Requires=tailscaled.service arbor-gateway.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/arbor-remote-configure
+RemainAfterExit=yes
+Restart=on-failure
+RestartSec=60
+
+[Install]
+WantedBy=multi-user.target

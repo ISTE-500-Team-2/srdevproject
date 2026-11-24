@@ -68,6 +68,11 @@ ARBOR works today, but a few launch steps are still open. Check these against th
 
 ## Documentation
 
+- [Source handoff](docs/SOURCE-HANDOFF.md): package contents, moving to sponsor hosting, recovery, known limitations
+- [Backend and server guide](docs/BACKEND-GUIDE.md): architecture, API, sign-in, configuration, testing, Stripe, PostgreSQL, production
+- [Hardware guide](docs/HARDWARE-GUIDE.md): parts, wiring, firmware, Orange Pi gateway, adding readers
+- [Database overview](docs/SPONSOR-DATABASE-OVERVIEW.md)
+
 <details open>
 <summary><strong>Run the studio</strong></summary>
 

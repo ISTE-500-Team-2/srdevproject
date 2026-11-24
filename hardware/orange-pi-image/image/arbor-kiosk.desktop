@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Collaboratory Access Gateway
+Comment=Open the local gateway operator dashboard
+Exec=/usr/local/bin/arbor-kiosk
+Terminal=false
+X-GNOME-Autostart-enabled=true
+Hidden=false

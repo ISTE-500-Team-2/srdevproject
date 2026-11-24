@@ -1,0 +1,373 @@
+# ARBOR Hardware Guide
+
+**For:** whoever maintains the NFC readers and the Orange Pi gateway  
+**Prepared by:** Team ARBOR · RIT Senior Development Project  
+**Describes:** reader firmware 1.9.1 (`firmware/arbor_reader/`), gateway code in `deploy/reader/`, and the installed hardware as checked on November 23, 2026
+
+What the backend expects from readers (request signing, heartbeats, reader setup API) is in the [Backend Guide](BACKEND-GUIDE.md#6-readers-and-the-orange-pi-gateway).
+
+## Contents
+
+1. [System overview](#1-system-overview)
+2. [Parts list](#2-parts-list)
+3. [Wiring](#3-wiring)
+4. [Door strike and relay: tested vs untested](#4-door-strike-and-relay-tested-vs-untested)
+5. [Reader firmware](#5-reader-firmware)
+6. [Orange Pi gateway](#6-orange-pi-gateway)
+7. [Adding another reader](#7-adding-another-reader)
+8. [Verification](#8-verification)
+9. [Troubleshooting](#9-troubleshooting)
+10. [Known gaps](#10-known-gaps)
+
+## 1. System overview
+
+There are two readers and one gateway.
+
+| Device | Hardware | Website name | Network name | Firmware |
+|---|---|---|---|---|
+| Big reader | ESP32 (ESP-WROOM-32) dev board + PN532 | Collaboratory Building Check-in — Big ESP32 (`arbor-pi-01-prod`) | `nfc-reader.device.rit.edu` | 1.9.0 (last reported Nov 19) |
+| Mini reader | ESP32-C3 SuperMini + PN532 | Rachel Equipment Access — C3 Mini | `minireaderarbor.device.rit.edu` | 1.9.1 flashed over USB on Nov 19; it has not reported a version since |
+| Gateway | Orange Pi 4 Pro | — | `arbor.device.rit.edu` (129.21.29.18) | Orange Pi 1.0.6 Bookworm, kernel 5.15 |
+
+The two readers reach the gateway in opposite directions:
+
+```mermaid
+flowchart TB
+    subgraph Big reader
+      B[ESP32 + PN532]
+    end
+    subgraph Mini reader
+      M[ESP32-C3 + PN532]
+    end
+    subgraph Orange Pi gateway
+      C[wifi_controller.py]
+      G[setup_gateway.py<br/>TLS on :18443]
+    end
+    C -->|HTTP, HMAC-signed<br/>/api/controller/*| B
+    M -->|HTTPS poll, HMAC-signed<br/>/v1/poll| G
+    C -->|HMAC-signed| API[ARBOR backend<br/>/api/devices/decision]
+    G -->|HMAC-signed| API
+```
+
+- **Big reader:** the Pi's controller (`wifi_controller.py`) calls the reader over campus Wi-Fi about every second, reads its signed state, forwards taps to the backend, and sends the decision back.
+- **Mini reader:** the reader polls the Pi's TLS gateway at `https://arbor.device.rit.edu:18443/v1/poll` every 650 ms. The Pi's public certificate is compiled into the firmware (`direct_trust.h`); the private key stays on the Pi.
+- **The reader never decides.** It has no allowlist. Every tap goes to the backend, which checks membership, waiver, training and reservation rules. The reader only shows the result on its LEDs.
+- Each link uses its own 32-byte key. Reader ↔ Pi traffic is signed with the reader's link key; Pi ↔ backend traffic is signed with the reader's backend secret. Card UIDs travel sealed to the link key on firmware 1.9.
+
+### State on November 23, 2026
+
+- **Both readers are offline** and have been since November 19, 17:17 UTC.
+- The big reader rebooted repeatedly on November 19 between 14:21 and 15:56 UTC (crash, power-on and watchdog resets, weak signal from -68 to -89 dBm). Since November 20, `nfc-reader.device.rit.edu` no longer resolves, so the controller can't find it. RIT removes the DNS record while a registered device is offline.
+- Neither reader is plugged into the Pi by USB.
+- The Pi itself is up (since November 4) with all its services running.
+
+## 2. Parts list
+
+Photos are the sellers' product images from the team's Amazon orders.
+
+### Reader parts
+
+| | Part | Details |
+|---|---|---|
+| <img src="assets/hardware/parts/esp32-c3-supermini.jpg" width="220" alt="ESP32-C3 SuperMini, front and back"> | **ESP32-C3 SuperMini** (mini reader) | [Amazon B0FQ9VTL9K](https://www.amazon.com/dp/B0FQ9VTL9K), pack of 5. Single-core RISC-V at 160 MHz, Wi-Fi 4 and Bluetooth 5, USB-C for power and programming, 22 × 18 mm. Board labels `GPIO 0`–`10`, `20`, `21`, `5V`, `3.3`, `G` |
+| <img src="assets/hardware/parts/esp32-devkit.jpg" width="220" alt="ESP32 ESP-WROOM-32 30-pin development board"> | **ESP32 development board, ESP-WROOM-32, 30-pin** (big reader) | [Amazon B07WCG1PLV](https://www.amazon.com/dp/B07WCG1PLV). Silkscreen "ESP32 DEVKITV1"; the firmware reports the chip as ESP32-D0WD-V3. Dual-core, Wi-Fi and Bluetooth, micro-USB for power and programming, 52 × 29 mm |
+| <img src="assets/hardware/parts/pn532-v3.jpg" width="220" alt="PN532 V3 module with card and key fob"> | **AITRIP PN532 NFC module V3** (both readers) | [Amazon B09BTH8GGJ](https://www.amazon.com/dp/B09BTH8GGJ), pack of 2, each with a white S50 card, a key fob, headers and jumper wires. Supports I²C, SPI and HSU (set by switches S1/S2); on-board level shifter. Reads MIFARE Classic 1k/4k, Ultralight, DESFire and other ISO 14443 cards |
+| <img src="assets/hardware/parts/prewired-led.jpg" width="220" alt="Pre-wired micro LED"> | **Evemodel pre-wired 0603 SMD LEDs** (status lights) | [Amazon B091BTV34C](https://www.amazon.com/dp/B091BTV34C), 240 pieces in 8 colours. Forward voltage 3 V, 15 mA typical, 20 mA max, 20 cm wires. **Gold wire is the anode (+), silver is the cathode (−).** One red, one yellow, one green per reader, each through its own series resistor (value not recorded) |
+| | Jumper wires | Included with the PN532 kit |
+| | USB cables | Data-capable USB-C (mini) and micro-USB (big) cables. Charge-only cables won't flash |
+| | Case | 3D-printed. Models `esp32_nfc_v25` to `v30` and `esp32_pn532_side_by_side_press_fit_v3` are on Max's MacBook under `Documents/ChatGPT/3D Modeling/`, not in this repository |
+
+Keep USB as power only on the big reader in normal use: opening its serial port resets the board.
+
+### Gateway parts
+
+| | Part | Details |
+|---|---|---|
+| <img src="assets/hardware/parts/orange-pi-4-pro.jpg" width="220" alt="Orange Pi 4 Pro board"> | **Orange Pi 4 Pro, 4 GB** | [Amazon B0GS5BL6Z1](https://www.amazon.com/dp/B0GS5BL6Z1). Allwinner A733 (2 × Cortex-A76 + 6 × Cortex-A55, 2.0 GHz), 4 GB LPDDR5, Gigabit Ethernet, Wi-Fi 6, Bluetooth 5.4, 40-pin header |
+| <img src="assets/hardware/parts/microsd-32gb.jpg" width="140" alt="SanDisk Ultra 32GB microSD"> | **SanDisk Ultra 32 GB microSD** (SDSDQUAN-032G-G4A) | [Amazon B00M55C0NS](https://www.amazon.com/dp/B00M55C0NS). Class 10, UHS-I, up to 48 MB/s read |
+| | Power supply | Dedicated 5 V / 3 A USB-C |
+| | Fan | GDSTIME 40 mm 5 V three-wire fan (ASIN `B07DFWRWM6`): red to header pin 4 (5 V), black to pin 6 (GND), yellow tach wire left unconnected |
+| | Network | Wired Ethernet (end0, 129.21.29.18); the Pi is also on campus Wi-Fi (wlan0) |
+| | First boot | HDMI display and keyboard |
+| | Case | 3D-printed (`orange-pi-4-pro-*`, `orange_pi_4_pro_big_brain_case_v13_refined`, on Max's MacBook) |
+| | Manual | *Orange Pi 4 Pro A733 User Manual v1.4* (on Max's MacBook) |
+
+<img src="assets/hardware/parts/orange-pi-4-pro-ports.jpg" width="560" alt="Orange Pi 4 Pro port and connector layout">
+
+### Cards
+
+Any ISO/IEC 14443A card or tag: the S50 cards and fobs that come with the PN532 kit, other MIFARE Classic-compatible cards, NTAG and Ultralight stickers. Once a reader is in service it reads only the card's UID; nothing is written to the card.
+
+## 3. Wiring
+
+Disconnect USB before changing wiring.
+
+**Set the PN532 to I²C mode: switch S1 ON, S2 OFF.** Power it from **3V3** on both readers. The bus runs at 100 kHz to address `0x24`. Leave SCK, MISO, MOSI, SS, IRQ and RSTO unconnected.
+
+| Signal | Big reader (ESP32) | Mini reader (ESP32-C3) |
+|---|---|---|
+| PN532 VCC | 3V3 | 3V3 |
+| PN532 GND | GND | GND |
+| PN532 SDA | GPIO 17 | GPIO 0 |
+| PN532 SCL | GPIO 22 | GPIO 1 |
+| PN532 RSTPDN (reset) | GPIO 19 | GPIO 4 |
+| Red LED | GPIO 25 | GPIO 7 |
+| Yellow LED | GPIO 26 | GPIO 6 |
+| Green LED | GPIO 27 | GPIO 5 |
+
+LEDs are active-high: GPIO → resistor → LED → GND. These assignments are in `firmware/arbor_reader/board_profile.h`; the build picks them automatically from the chip type.
+
+![Mini reader wiring](assets/hardware/wiring-mini.svg)
+
+![Big reader wiring](assets/hardware/wiring-big.svg)
+
+### Notes
+
+- **Big reader SDA is GPIO 17, not the usual GPIO 21.** GPIO 21 measured LOW on this board.
+- **Reset wire (RSTPDN).** A PN532 that holds the clock line low can only be cleared by a reset or by cutting its power. The firmware drives this pin open-drain and pulls it low for 50 ms when needed. On the V3 board, check with a meter which header pin actually reaches RSTPDN; the pin labelled `RSTO` may be the chip's reset *output*. Both readers passed the reset self-test on November 18, 2026.
+- **Keep the big reader's PN532 on 3V3.** On 5 V, releasing reset caused a current surge that dropped the board off USB and rebooted it.
+- **ESP32-C3 pins to avoid:** 2, 8, 9 (boot straps), 11–17 (flash), 18–19 (USB). The firmware refuses to build if a pin is moved onto one of these. With the current wiring, **GPIO 3 and 10** are the only C3 pins left that pass those rules.
+- **Optional power switch.** The firmware can also switch the PN532's power through a P-MOSFET or load switch (`-DARBOR_PN532_POWER_PIN=<gpio>`). Neither reader has one fitted.
+
+### LED meanings
+
+| LEDs | Meaning |
+|---|---|
+| Red steady | Locked, ready for a card |
+| Red blinking (500 ms) | Card read; waiting for the backend's decision |
+| Green, up to 2 seconds | Backend approved this card for this reader |
+| Red flashes three times, then steady | Backend denied this card |
+| Yellow blinking | Fault: Wi-Fi down, NFC module down or restarting, no heartbeat from the Pi for 3 s, no decision within 5 s, or a firmware update in progress |
+| Red, yellow, green chase, then all on (10 s) | Identify (sent from the Pi) |
+
+A card held on the reader counts once; it must leave the field before it is read again. A green light is never shown just because a UID was read.
+
+## 4. Door strike and relay: tested vs untested
+
+**No door strike, relay, lock or machine-power switch is connected to anything.** The green LED stands in for "unlock". This is the boundary the sponsor and any installer need to know.
+
+| Item | Status | Evidence |
+|---|---|---|
+| Card read → backend decision → LED result | **Works, tested on real hardware** | Real taps on October 16, 2026: an active member got green and a check-in; expired and inactive memberships got red, no check-in ([NFC-ACCEPTANCE-2026-10-16.md](NFC-ACCEPTANCE-2026-10-16.md)) |
+| Recovery after gateway loss, backend loss, reader reset and USB power cycle; no stale green after recovery | **Works, tested on real hardware** | Same acceptance run ([NFC-LED-PROTOTYPE.md](NFC-LED-PROTOTYPE.md)) |
+| PN532 reset wire self-test | **Works, tested on real hardware** | Both readers, November 18, 2026 (`firmware/arbor_reader/README.md`) |
+| Time-limited access, revocation, forced re-certification, relay lease logic | **Software only.** Tested with a simulated relay (`deploy/reader/simulate_relay.py`, `RelayLease` in `deploy/reader/access_client.py`) and automated tests | [TIME-LIMITS-RELAY-ACCEPTANCE.md](TIME-LIMITS-RELAY-ACCEPTANCE.md) |
+| Relay or strike output pin in the firmware | **Does not exist.** Firmware 1.9.1 has no relay, strike or lock output | `firmware/arbor_reader/` |
+| Relay module, strike, power supply, flyback protection, wiring | **Not chosen, not wired, never tested** | — |
+| Output polarity, fail-secure vs fail-safe, state at boot and power loss | **Not designed** | — |
+| Independent watchdog or interlock if the controller hangs | **Not designed** | — |
+| Behaviour on denial, revocation, timeout, network loss, reset and power loss with a real actuator | **Never tested** | — |
+
+### Before connecting any actuator
+
+From [NFC-LED-PROTOTYPE.md](NFC-LED-PROTOTYPE.md), all of these are still open:
+
+1. Choose and document the actuator, the machine or door interface, and the wiring. Door strikes and machine power usually need their own supply and a relay or MOSFET driver; an ESP32 pin cannot drive them directly.
+2. Define output polarity, the safe state, the state at boot, and an independent watchdog or lease so the output turns off if the controller stops.
+3. Show that a valid card enables only the intended door or machine.
+4. Show that denial, revocation, timeout, network or backend loss, controller reset and power loss all remove the enable.
+5. Show that no old approval re-enables anything after recovery. Record the results with the sponsor or installer.
+
+Fire and building codes apply to door hardware. Treat this as an installer's job.
+
+## 5. Reader firmware
+
+One source tree, `firmware/arbor_reader/`, builds both readers. Full details are in [`firmware/arbor_reader/README.md`](../firmware/arbor_reader/README.md); this section is the short version.
+
+| | Big | Mini |
+|---|---|---|
+| Arduino board (FQBN) | `esp32:esp32:esp32` | `esp32:esp32:esp32c3:CDCOnBoot=cdc,FlashMode=dio,PartitionScheme=min_spiffs` |
+| Default hostname | `nfc-reader` | `nfc-reader-mini` (set to `minireaderarbor` on campus) |
+| Transport | Pi calls the reader | Reader polls the Pi |
+| Released image | `dist/1.9.1/arbor-reader-1.9.1-big.bin` | `dist/1.9.1/arbor-reader-1.9.1-mini.bin` |
+
+The prebuilt 1.9.1 images, bootloaders and partition tables are committed in `firmware/arbor_reader/dist/1.9.1/` with a `SHA256SUMS` file.
+
+### Build
+
+```sh
+arduino-cli core install esp32:esp32@3.3.12
+arduino-cli lib install "ArduinoJson@7.4.3" "Adafruit PN532@1.3.4"
+cd firmware/arbor_reader
+python3 tools/embed_web.py   # only after editing web/index.html
+python3 tools/build.py       # builds both boards into dist/<version>/
+```
+
+Use exactly these versions. Host-side tests: `python3 tools/test_firmware.py` (needs ArduinoJson 7 sources), `python3 tools/test_provision.py`, `node tools/test_admin_ui.cjs`, `python3 controller/test_wifi_controller.py`.
+
+### Flash over USB
+
+USB flashing writes only the application and keeps saved Wi-Fi and the link key. **Back up the whole chip first** and keep the backup private: it contains the Wi-Fi password and link key.
+
+```sh
+pip install esptool
+# Big reader (--chip esp32). For the mini use --chip esp32c3 and the -mini image.
+esptool --chip esp32 --port PORT read-flash 0 0x400000 reader-backup.bin
+esptool --chip esp32 --port PORT erase-region 0xe000 0x2000
+esptool --chip esp32 --port PORT write-flash 0x10000 dist/1.9.1/arbor-reader-1.9.1-big.bin
+```
+
+- `PORT` is `/dev/cu.usbserial-0001` (big) or `/dev/cu.usbmodem1101` (mini) on a Mac; `/dev/ttyUSB0` / `/dev/ttyACM0` or `/dev/serial/by-id/...` on Linux.
+- Erasing `0xe000` (otadata) makes the board boot the slot you just wrote. Skip it and a reader that once took an over-the-air update may keep running the old image.
+- A mini still on the default partition layout also needs `mini-partitions.bin` written at `0x8000`, once.
+- Wait about 5 seconds after flashing before opening the serial port.
+
+### Wi-Fi and hostname
+
+```sh
+pip install pyserial
+python3 provision.py --port PORT --ssid "Network name"          # asks for the password
+python3 provision.py --port PORT --skip-wifi --hostname minireaderarbor
+```
+
+- New Wi-Fi details are saved only if they connect; otherwise the reader keeps the old network. It retries every 30 seconds.
+- **The hostname must match the reader's RIT device registration** (registered by MAC address), so that `<hostname>.device.rit.edu` resolves and the reader's admin page accepts the name.
+
+### Over-the-air updates (big reader, from the Pi)
+
+```sh
+python3 reader_admin.py --config wifi-controller.json ota arbor-reader-1.9.1-big.bin
+```
+
+The reader checks the signature, board, chip and checksum, restarts into the new image, and keeps it only if the Pi talks to it within 5 minutes; otherwise it rolls back. Other commands: `state`, `identify`, `restart`, `maintenance <minutes>`.
+
+### Saved settings (NVS namespace `fieldnote`)
+
+| Key | Holds |
+|---|---|
+| `wifi` | Wi-Fi network and password |
+| `ctlkey` | 32-byte link key shared with the Pi |
+| `proto` | Protocol-2 latch |
+| `host`, `domain` | Hostname, DNS domain |
+| `boots`, `crash`, `crashboot` | Boot counter and last crash |
+
+Don't rename the namespace; existing readers would lose their settings.
+
+## 6. Orange Pi gateway
+
+### What runs on it (checked November 23, 2026)
+
+| Service | Kind | Runs | Source |
+|---|---|---|---|
+| `arbor-classic-demo-wifi` | user | `~/arbor-class-demo-20261027/wifi_controller.py`: big-reader controller | `firmware/arbor_reader/controller/wifi_controller.py` |
+| `arbor-reader-network` | user | `~/arbor-reader-setup-20261030/code/setup_gateway.py`: TLS gateway on :18443 for the mini | `deploy/reader/setup_gateway.py` |
+| `arbor-reader-setup` | user | `setup_agent.py`: reader discovery and guided setup for the website | `deploy/reader/setup_agent.py` |
+| `arbor-reader-watch` | user | `~/reader-watch/reader_watch.py`: logs the big reader's status every few seconds | **Not in any repository** |
+| `arbor-console-sampler` | user | `/opt/arbor-console` `gateway_console.sampler` | **Not in this repository** |
+| `arbor-connectivity` | system | `/opt/arbor-gateway/gateway.py` as user `arbor-gateway` | Early gateway; see `hardware/orange-pi-image/` |
+| `arbor-reader-bridge` | system | `gateway.reader_bridge`, config in `/etc/arbor-gateway/` | Early gateway |
+| `arbor-console` | system | Weston kiosk on the Pi's display | Early gateway |
+
+- None of the folders on the Pi record a git commit. Versions are known only from the dated folder names.
+- `hardware/orange-pi-image/` holds the team's Orange Pi image build (`arborctl`, kiosk, Tailscale remote access). **The Pi in service was not built from it**: it runs Orange Pi 1.0.6 Bookworm with kernel 5.15, and `arborctl` is not installed.
+- Private files on the Pi (never copy them into a repository or archive): `gateway.key`, `backend.secret`, `prod-backend.secret`, `reader-link.key`, `classic-reader-link.key`, the TLS key under `arbor-reader-ingest/direct-tls/`, and the reader profiles in `profiles/*.json`.
+
+### Getting in
+
+SSH as `orangepi@129.21.29.18` (`arbor.device.rit.edu`) with the team's Pi key. The Pi must be on the RIT network path you are connecting from.
+
+### Installing the setup gateway (mini-style readers)
+
+From [reader-guided-setup.md](reader-guided-setup.md#one-time-operator-installation-not-a-normal-administrator-task). This is a one-time operator job.
+
+1. Make sure production has migration `029_reader_guided_setup.sql` and the app role can use the `app_reader_setup_*` tables.
+2. Generate a gateway key. Put `{id, name, secret}` in the backend's `ACCESS_SETUP_GATEWAYS_JSON`, and the same secret in the Pi's owner-only `gateway_secret_file`.
+3. On the Pi, as the normal (non-root) user: copy `deploy/reader/`, keep the existing TLS certificate and key, and write a private config based on [`setup-host.example.json`](../deploy/reader/setup-host.example.json):
+
+   ```json
+   {
+     "backend_url": "https://collaboratory.webdev.gccis.rit.edu",
+     "gateway_id": "orange-pi-01",
+     "gateway_secret_file": "/home/orangepi/arbor-reader-setup/gateway.key",
+     "state_dir": "/home/orangepi/arbor-reader-setup/state",
+     "profiles": "/home/orangepi/arbor-reader-setup/profiles",
+     "tls_cert": "/home/orangepi/arbor-reader-ingest/direct-tls/server.crt",
+     "tls_key": "/home/orangepi/arbor-reader-ingest/direct-tls/server.key",
+     "port": 18443
+   }
+   ```
+
+4. `python3 install_setup.py --config /path/to/private-host.json` checks everything without changing services. Then run it again with `--apply`. It creates a virtualenv (pyserial 3.5, esptool 4.12.0, zeroconf 0.148.0), checks the backend accepts the gateway key **before** switching anything, installs `arbor-reader-network` and `arbor-reader-setup` as user services, and puts the old service back if anything fails.
+5. The Pi user's systemd manager must start at boot (`loginctl enable-linger orangepi`).
+
+**Don't change the TLS certificate.** The mini's firmware trusts that exact certificate for `arbor.device.rit.edu`; a new one needs a firmware rebuild with a new `direct_trust.h`.
+
+### Big-reader controller
+
+`wifi_controller.py` runs with `--config <file>`:
+
+| Field | Value |
+|---|---|
+| `reader_url` | `http://nfc-reader.device.rit.edu`. Use the RIT DNS name, not an IP; campus DHCP moves the reader |
+| `reader_link_key_file` | File holding the 32-byte link key as hex (same key as the reader's `ctlkey`) |
+| `backend_url` | `https://collaboratory.webdev.gccis.rit.edu` |
+| `backend_reader_id` | The reader's ID in the website (`arbor-pi-01-prod`) |
+| `backend_reader_secret_file` | File holding that reader's backend secret |
+| `status_file` | Where it writes its status JSON |
+| `require_protocol_2` | Set `true` once every reader runs 1.9 or later |
+
+Update the controller **before** flashing a reader to a new protocol version (see the firmware README's deployment order).
+
+## 7. Adding another reader
+
+### What the website's Add reader flow supports
+
+**Reader access → Add reader** (admins only) pairs a reader plugged into the Pi by USB: it backs up the chip, sets Wi-Fi, creates the reader's keys, and verifies a heartbeat. Steps are in [reader-guided-setup.md](reader-guided-setup.md).
+
+**It only accepts ESP32-C3 readers running firmware `1.7.1-c3-*`** (`deploy/reader/setup_usb.py`). Firmware 1.9.1 doesn't send the startup line that check looks for, so a 1.9.1 reader is refused with `unsupported_firmware`. The 1.7.1 source no longer exists; the only copy of that image is a private flash backup.
+
+Until `setup_usb.py` is updated for 1.9.1, add a reader by hand.
+
+### Manual setup with firmware 1.9.1
+
+This sequence follows the firmware and gateway code. It has not been run end to end on a brand-new reader.
+
+1. **Build the hardware** (sections 2 and 3). Check the PN532 switches and the 3V3 supply.
+2. **Register the device with RIT** by its Wi-Fi MAC address, choosing a hostname. That gives it `<hostname>.device.rit.edu`.
+3. **Flash 1.9.1** for the right board (section 5).
+4. **Set Wi-Fi and the hostname** with `provision.py`.
+5. **Create the link key** (32 random bytes) and load it over USB serial at 115200 baud by sending one line: `{"type":"provision_controller_key","key":"<64 hex characters>"}`. Keep the key in an owner-only file on the Pi.
+6. **Create the reader in the website:** Reader access → Add reader → *Advanced manual setup*. Choose its building, room and machine. Save the backend secret it shows into an owner-only file on the Pi.
+7. **Connect it to the Pi:**
+   - *Big-style (Pi calls the reader):* run another copy of `wifi_controller.py` with its own config (section 6) and its own user service.
+   - *Mini-style (reader polls the Pi):* add a profile to the setup gateway's `profiles/` folder with `deviceId`, `readerId`, `readerSecret`, `linkKey`, `backendUrl` and `activated: true` (the format `install_setup.py` writes), then restart `arbor-reader-network`.
+8. **Verify** (section 8), then tap a real card.
+
+## 8. Verification
+
+| Check | How | Expected |
+|---|---|---|
+| Reader is alive | Open `http://<hostname>.device.rit.edu/` or `/api/status` from the campus network | Admin page; `reader_ready: true` |
+| Reader identifies | `reader_admin.py --config <file> identify` | LEDs chase for 10 s |
+| Pi services | `systemctl --user status arbor-reader-network arbor-reader-setup arbor-classic-demo-wifi` | `active (running)` |
+| Pi sees the reader | Controller status file / `profiles/*.status` | `readerConnected: true`, `backendReachable: true` |
+| Backend sees the reader | Website → Reader access → reader list and Reader health | Online (heard from within 45 s), firmware version shown |
+| Idle state | Look at the reader | Red steady |
+| Allowed card | Tap a card belonging to an active member allowed on that machine | Red blink, then green for up to 2 s; the tap appears under Recent taps |
+| Denied card | Tap an unenrolled card, or one whose membership has expired | Red flashes, no green, no check-in |
+| Fault handling | Stop the Pi service briefly | Yellow blinking within about 3 s; red again after restart; no green without a new tap |
+
+## 9. Troubleshooting
+
+| Symptom | Likely cause | What to do |
+|---|---|---|
+| Yellow blinking | No Wi-Fi, no heartbeat from the Pi, PN532 down, or an update uploading | Check the reader's `/api/status` (`reader_fault`, `wifi_*`), then the Pi service and its status file |
+| `needs_power_cycle` or the PN532 stays down | PN532 holding the clock line low | Unplug the reader for 5 seconds. With the reset wire fitted it should clear itself |
+| `no_power`, `sda_open`, `scl_open` or `i2c_open` | A loose or wrong wire (1.9.1 names it) | Check that wire and the S1/S2 switches |
+| Controller log: `Name or service not known` | The reader's `device.rit.edu` name doesn't resolve: the reader is offline, or its RIT registration lapsed | Power the reader and check it joined Wi-Fi; check the RIT device registration |
+| Repeated restarts (`crash`, `other_watchdog`) and weak signal | Poor Wi-Fi at the mounting spot | Move the reader or add coverage; check `wifi_disconnects` and `wifi_last_disconnect_reason` in `/api/status` |
+| Reader refuses commands with 401 | It has latched to protocol 2 and the tool sent protocol 1 | Use the 1.9 `wifi_controller.py` / `reader_admin.py` |
+| Website Add reader says `unsupported_firmware` | Reader isn't running `1.7.1-c3-*` | Use the manual setup (section 7) |
+| Mini can't reach the gateway | Port 18443 blocked, the Pi's certificate changed, or `arbor.device.rit.edu` doesn't resolve | Check `arbor-reader-network` is running and the certificate is the original |
+| Writing to the serial port reboots the big reader | DTR/RTS auto-reset on the ESP32 dev board | Expected. Use USB as power only in normal operation |
+| Flashed image doesn't run | Board is booting the other OTA slot | Erase `otadata` (`0xe000`, `0x2000`) and flash again |
+
+## 10. Known gaps
+
+- **No actuator design or test** (section 4).
+- **Website setup only supports the old 1.7.1 C3 firmware** (section 7).
+- **The 1.7.1-c3-checkin source is lost.** The only copy is a full-flash backup on Max's MacBook (`Documents/ChatGPT/arbor-reader-backups/`), which also holds that reader's Wi-Fi password and link key.
+- **Some Pi code isn't in any repository:** `reader-watch` and `/opt/arbor-console`. Copy them off the Pi before it is reimaged.
+- **No recorded resistor values, wiring photos or physical bill of materials** beyond the part numbers above.
+- **No acceptance proof files in the repository.** Four proof JSON files are on the Pi (`~/arbor-mini-setup-20261028/*/backup-proof.json`, `~/arbor-reader-setup-20261030/state/*/backup-proof.json`, `~/arbor-reader-ingest/direct-identity-proof.json`); the October reboot-trial files weren't found.
+- **Both readers are offline** as of November 23 (section 1).

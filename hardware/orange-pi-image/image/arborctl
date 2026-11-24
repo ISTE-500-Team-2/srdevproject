@@ -1,0 +1,136 @@
+#!/bin/sh
+set -eu
+
+ADMIN_USER="arbor-admin"
+ESPTOOL="/opt/arbor-tools/bin/esptool"
+
+usage() {
+    cat <<'EOF'
+Usage: arborctl COMMAND [ARGS]
+
+Remote-management commands:
+  status                         Show network and Arbor service state
+  logs [gateway|remote|ssh]      Follow service logs
+  restart                       Restart the gateway and remote proxy
+  enroll                        Enroll this device in Tailscale
+  dashboard                     Show the private dashboard proxy status
+  update-os                     Install available Debian package updates
+  deploy-app SOURCE_DIRECTORY   Install gateway/dashboard files and restart
+  configure-aws                 Configure the arbor-device AWS CLI profile
+  aws-identity                  Verify the configured AWS identity
+  esp32-ports                   List stable USB serial device paths
+  flash-esp32 PORT ADDRESS BIN  Flash an explicit ESP32 image and address
+EOF
+}
+
+require_root() {
+    if [ "$(id -u)" -ne 0 ]; then
+        echo "Run this command with sudo." >&2
+        exit 1
+    fi
+}
+
+service_for_log() {
+    case "${1:-gateway}" in
+        gateway) echo arbor-gateway.service ;;
+        remote) echo arbor-remote-configure.service ;;
+        ssh) echo ssh.service ;;
+        *) echo "Unknown log target: $1" >&2; exit 2 ;;
+    esac
+}
+
+command="${1:-}"
+case "$command" in
+    status)
+        echo "Tailscale:"
+        /usr/bin/tailscale status || true
+        echo
+        /usr/bin/systemctl --no-pager --full status \
+            arbor-gateway.service arbor-remote-configure.service ssh.service || true
+        ;;
+    logs)
+        unit="$(service_for_log "${2:-gateway}")"
+        exec /usr/bin/journalctl --unit "$unit" --follow --lines 100
+        ;;
+    restart)
+        require_root
+        /usr/bin/systemctl restart arbor-gateway.service
+        /usr/bin/systemctl restart arbor-remote-configure.service
+        ;;
+    enroll)
+        require_root
+        /usr/bin/tailscale up --ssh
+        /usr/bin/systemctl enable --now arbor-remote-configure.service
+        echo "Enrollment complete. Use Tailscale SSH remotely; local-network OpenSSH remains available."
+        ;;
+    dashboard)
+        /usr/bin/tailscale serve status
+        ;;
+    update-os)
+        require_root
+        /usr/bin/apt-get update
+        /usr/bin/apt-get -y upgrade
+        ;;
+    deploy-app)
+        require_root
+        source_dir="${2:-}"
+        if [ -z "$source_dir" ] || [ ! -d "$source_dir/gateway" ] || [ ! -d "$source_dir/dashboard" ]; then
+            echo "SOURCE_DIRECTORY must contain gateway/ and dashboard/." >&2
+            exit 2
+        fi
+        /usr/bin/rsync -a --delete "$source_dir/gateway/" /opt/arbor-gateway/gateway/
+        /usr/bin/rsync -a --delete "$source_dir/dashboard/" /opt/arbor-gateway/dashboard/
+        /usr/bin/chown -R root:root /opt/arbor-gateway
+        /usr/bin/systemctl restart arbor-gateway.service
+        ;;
+    configure-aws)
+        require_root
+        echo "Credentials will be stored in /home/$ADMIN_USER/.aws with user-only permissions."
+        /usr/bin/sudo --user "$ADMIN_USER" --set-home \
+            /usr/bin/aws configure --profile arbor-device
+        chmod 0700 "/home/$ADMIN_USER/.aws"
+        chmod 0600 "/home/$ADMIN_USER/.aws/config" "/home/$ADMIN_USER/.aws/credentials"
+        ;;
+    aws-identity)
+        require_root
+        exec /usr/bin/sudo --user "$ADMIN_USER" --set-home \
+            /usr/bin/aws sts get-caller-identity --profile arbor-device
+        ;;
+    esp32-ports)
+        if [ -d /dev/serial/by-id ]; then
+            find /dev/serial/by-id -maxdepth 1 -type l -print | sort
+        else
+            echo "No stable USB serial paths are present."
+        fi
+        ;;
+    flash-esp32)
+        require_root
+        port="${2:-}"
+        address="${3:-}"
+        firmware="${4:-}"
+        case "$port" in
+            /dev/ttyUSB*|/dev/ttyACM*|/dev/serial/by-id/*) ;;
+            *) echo "PORT must be a USB serial path under /dev." >&2; exit 2 ;;
+        esac
+        case "$address" in
+            0x[0-9a-fA-F]*|[0-9]*) ;;
+            *) echo "ADDRESS must be an explicit hexadecimal or decimal flash offset." >&2; exit 2 ;;
+        esac
+        if [ ! -e "$port" ]; then
+            echo "Serial port does not exist: $port" >&2
+            exit 2
+        fi
+        if [ ! -f "$firmware" ]; then
+            echo "Firmware file does not exist: $firmware" >&2
+            exit 2
+        fi
+        exec "$ESPTOOL" --chip esp32 --port "$port" write-flash "$address" "$firmware"
+        ;;
+    help|-h|--help)
+        usage
+        ;;
+    *)
+        usage >&2
+        exit 2
+        ;;
+esac

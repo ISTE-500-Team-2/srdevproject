@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f76902">
+    <title>Collaboratory Access Gateway</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to gateway status</a>
+
+    <header class="topbar">
+      <div class="brand-block" aria-label="RIT Collaboratory Access">
+        <span class="rit-wordmark">RIT</span>
+        <span class="brand-divider"></span>
+        <span class="brand-name">Collaboratory<br>Access</span>
+      </div>
+      <div class="device-label">
+        <span class="micro-label">Status console</span>
+        <strong>Orange Pi 4 Pro</strong>
+      </div>
+      <time class="clock" aria-label="Current time">
+        <span id="clock">--:--</span>
+        <small id="date">Starting gateway</small>
+      </time>
+    </header>
+
+    <main id="main" class="console">
+      <section class="verdict" data-overall="waiting" aria-labelledby="verdict-heading">
+        <p class="panel-code">ACCESS STATE</p>
+        <div class="verdict-copy">
+          <span class="verdict-mark" aria-hidden="true">!</span>
+          <div>
+            <h1 id="verdict-heading">Setup<br>needed</h1>
+            <p id="verdict-detail">Connect the gateway to wired Ethernet.</p>
+          </div>
+        </div>
+        <div class="next-step">
+          <span>Next action</span>
+          <strong id="next-action">Connect Ethernet</strong>
+        </div>
+        <div class="safety-line">
+          <span class="safety-icon" aria-hidden="true">■</span>
+          <div><strong>Fail closed</strong><small>No confirmed authorization means no unlock.</small></div>
+        </div>
+      </section>
+
+      <section class="signal-board" aria-labelledby="path-heading">
+        <div class="section-heading">
+          <div>
+            <p class="panel-code">LIVE SIGNAL PATH</p>
+            <h2 id="path-heading">Badge to authorization</h2>
+          </div>
+          <button id="refresh" type="button"><span aria-hidden="true">↻</span> Check now</button>
+        </div>
+
+        <div class="rail" aria-label="Reader to cloud connection path">
+          <article class="rail-node" data-component="reader">
+            <div class="terminal"><span class="terminal-core"></span></div>
+            <div class="rail-copy"><span class="component-role">Badge reader</span><h3>PN532</h3><strong data-field="label">Checking</strong><small data-field="detail">Waiting for reader status</small></div>
+          </article>
+          <div class="link-segment"><span class="protocol">SPI</span><span class="wire"></span></div>
+          <article class="rail-node" data-component="esp32">
+            <div class="terminal"><span class="terminal-core"></span></div>
+            <div class="rail-copy"><span class="component-role">Reader controller</span><h3>ESP32</h3><strong data-field="label">Checking</strong><small data-field="detail">Waiting for USB serial</small></div>
+          </article>
+          <div class="link-segment"><span class="protocol">USB SERIAL</span><span class="wire"></span></div>
+          <article class="rail-node gateway-node" data-component="gateway">
+            <div class="terminal"><span class="terminal-core"></span></div>
+            <div class="rail-copy"><span class="component-role">Local gateway</span><h3>Orange Pi</h3><strong data-field="label">Starting</strong><small data-field="detail">Reading system state</small></div>
+          </article>
+          <div class="link-segment"><span class="protocol">ETHERNET · HTTPS</span><span class="wire"></span></div>
+          <article class="rail-node" data-component="cloud">
+            <div class="terminal"><span class="terminal-core"></span></div>
+            <div class="rail-copy"><span class="component-role">Authorization source</span><h3>AWS</h3><strong data-field="label">Checking</strong><small data-field="detail">Waiting for cloud configuration</small></div>
+          </article>
+        </div>
+
+        <div class="diagnostics" aria-label="Orange Pi diagnostics">
+          <div><span>Wired address</span><strong id="metric-ip">Waiting</strong></div>
+          <div><span>Board temperature</span><strong id="metric-temp">--</strong></div>
+          <div><span>System uptime</span><strong id="metric-uptime">--</strong></div>
+          <div><span>ESP32 USB</span><strong id="metric-usb">Not present</strong></div>
+        </div>
+      </section>
+
+      <section class="event-strip" aria-labelledby="events-heading">
+        <div class="event-title"><p class="panel-code">EVENT LOG</p><h2 id="events-heading">Latest activity</h2></div>
+        <ol id="activity" class="activity-list"><li><time>NOW</time><span class="event-state waiting"></span><div><strong>Gateway is starting</strong><small>Status updates appear here automatically.</small></div></li></ol>
+        <div class="build-stamp"><span id="last-updated">Not yet updated</span><span id="version">Software --</span></div>
+      </section>
+    </main>
+  </body>
+</html>
