@@ -1,0 +1,194 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Limited AWS access for setting up and running ARBOR with an AI agent (or any operator who
+  should not hold administrator rights). A person with administrator access deploys this once.
+  It creates (1) a role that only CloudFormation can use, which builds the ARBOR stack, and
+  (2) a policy to attach to the agent's IAM user or role. With the policy the agent can create
+  and update the ARBOR stack, build releases, save integration keys and run the arbor tool on
+  the app server. It cannot delete the stack or its database, change IAM, read the database or
+  sign-in secrets, or touch anything else in the account. Every role the ARBOR stack creates is
+  capped by a permissions boundary, so a changed template can't widen what its servers can do.
+
+Parameters:
+  StackName:
+    Type: String
+    Default: arbor
+    AllowedPattern: '^[a-z][a-z0-9-]{0,20}$'
+    Description: Name of the ARBOR stack the agent will manage (same as "stack" in .local/aws/settings.json).
+
+Resources:
+  # CloudFormation uses this role to create the stack's resources, so the agent never needs
+  # those permissions itself. Scoped to ARBOR's services and, where names allow, to the stack.
+  CloudFormationRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: !Sub 'Used only by CloudFormation to build the ${StackName} ARBOR stack'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: cloudformation.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: arbor-stack-resources
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [ec2:*, elasticloadbalancing:*, autoscaling:*, cloudfront:*, rds:*, codebuild:*, ecr:*,
+                         logs:*, cloudwatch:*, sns:*, acm:*, route53:*, ssm:GetParameter, ssm:GetParameters]
+                Resource: '*'
+              - Effect: Allow
+                Action: secretsmanager:*
+                Resource: !Sub 'arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${StackName}/*'
+              - Effect: Allow
+                Action: secretsmanager:GetRandomPassword
+                Resource: '*'
+              - Effect: Allow
+                Action: s3:*
+                Resource: [!Sub 'arn:${AWS::Partition}:s3:::${StackName}-*', !Sub 'arn:${AWS::Partition}:s3:::${StackName}-*/*']
+              # Roles the stack makes always carry RoleBoundary, so a changed template can't
+              # hand its servers more than ARBOR needs.
+              - Effect: Allow
+                Action: [iam:CreateRole, iam:PutRolePolicy, iam:DeleteRolePolicy, iam:AttachRolePolicy, iam:DetachRolePolicy, iam:PutRolePermissionsBoundary]
+                Resource: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${StackName}-*'
+                Condition: {StringEquals: {'iam:PermissionsBoundary': !Ref RoleBoundary}}
+              - Effect: Allow
+                Action: [iam:DeleteRole, iam:GetRole, iam:UpdateRole, iam:TagRole, iam:UntagRole, iam:GetRolePolicy, iam:PassRole,
+                         iam:CreateInstanceProfile, iam:DeleteInstanceProfile, iam:GetInstanceProfile,
+                         iam:AddRoleToInstanceProfile, iam:RemoveRoleFromInstanceProfile, iam:TagInstanceProfile]
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${StackName}-*'
+                  - !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:instance-profile/${StackName}-*'
+              - Effect: Allow
+                Action: iam:CreateServiceLinkedRole
+                Resource: '*'
+
+  # The most any role in the ARBOR stack may do: what the app server and the build need.
+  RoleBoundary:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: !Sub '${StackName}-role-boundary'
+      Description: !Sub 'Upper limit for roles created by the ${StackName} ARBOR stack'
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: [ecr:GetAuthorizationToken, rds:DescribeDBInstances, rds:DescribeDBSnapshots,
+                     ssm:UpdateInstanceInformation, ssm:ListAssociations, ssm:ListInstanceAssociations, ssm:DescribeAssociation,
+                     ssm:GetDocument, ssm:DescribeDocument, ssm:UpdateInstanceAssociationStatus, ssm:PutInventory,
+                     ssm:PutComplianceItems, ssm:GetManifest, ssm:GetParameter, ssm:GetParameters,
+                     ssmmessages:CreateControlChannel, ssmmessages:CreateDataChannel, ssmmessages:OpenControlChannel, ssmmessages:OpenDataChannel,
+                     ec2messages:AcknowledgeMessage, ec2messages:DeleteMessage, ec2messages:FailMessage, ec2messages:GetEndpoint,
+                     ec2messages:GetMessages, ec2messages:SendReply]
+            Resource: '*'
+          - Effect: Allow
+            Action: [ecr:BatchCheckLayerAvailability, ecr:BatchGetImage, ecr:GetDownloadUrlForLayer, ecr:InitiateLayerUpload,
+                     ecr:UploadLayerPart, ecr:CompleteLayerUpload, ecr:PutImage, ecr:DescribeImages]
+            Resource: !Sub 'arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/${StackName}-app'
+          - Effect: Allow
+            Action: secretsmanager:GetSecretValue
+            Resource: !Sub 'arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${StackName}/*'
+          - Effect: Allow
+            Action: [logs:CreateLogStream, logs:PutLogEvents]
+            Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/arbor/${StackName}/*'
+          - Effect: Allow
+            Action: [rds:CreateDBSnapshot, rds:AddTagsToResource]
+            Resource:
+              - !Sub 'arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:db:${StackName}-*'
+              - !Sub 'arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:snapshot:arbor-*'
+          - Effect: Allow
+            Action: [s3:GetObject, s3:GetObjectVersion, s3:PutObject, s3:ListBucket]
+            Resource: [!Sub 'arn:${AWS::Partition}:s3:::${StackName}-*', !Sub 'arn:${AWS::Partition}:s3:::${StackName}-*/*']
+          - Effect: Allow
+            Action: cloudformation:SignalResource
+            Resource: !Sub 'arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${StackName}/*'
+
+  AgentPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: !Sub '${StackName}-agent'
+      Description: !Sub 'Set up and operate the ${StackName} ARBOR stack with npm run aws. No deletes, no IAM, no database or sign-in secrets.'
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: ChangeTheStackOnlyThroughItsRole
+            Effect: Allow
+            Action: [cloudformation:CreateStack, cloudformation:UpdateStack, cloudformation:CancelUpdateStack,
+                     cloudformation:ContinueUpdateRollback, cloudformation:TagResource]
+            Resource: !Sub 'arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${StackName}/*'
+            Condition: {StringEquals: {'cloudformation:RoleArn': !GetAtt CloudFormationRole.Arn}}
+          - Sid: ReadStacks
+            Effect: Allow
+            Action: [cloudformation:DescribeStacks, cloudformation:DescribeStackEvents, cloudformation:DescribeStackResources,
+                     cloudformation:GetTemplate, cloudformation:GetTemplateSummary, cloudformation:ValidateTemplate]
+            Resource: '*'
+          - Sid: HandTheRoleToCloudFormationOnly
+            Effect: Allow
+            Action: iam:PassRole
+            Resource: !GetAtt CloudFormationRole.Arn
+            Condition: {StringEquals: {'iam:PassedToService': cloudformation.amazonaws.com}}
+          - Sid: ResolveTheServerImage
+            Effect: Allow
+            Action: ssm:GetParameters
+            Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}::parameter/aws/service/ami-amazon-linux-latest/*'
+          - Sid: UploadPackagesAndDumps
+            Effect: Allow
+            Action: [s3:PutObject, s3:AbortMultipartUpload]
+            Resource:
+              - !Sub 'arn:${AWS::Partition}:s3:::${StackName}-sourcebucket-*/source/*'
+              - !Sub 'arn:${AWS::Partition}:s3:::${StackName}-sourcebucket-*/transfer/*'
+          - Sid: SeeWhatIsUploadedWithoutReadingIt
+            Effect: Allow
+            Action: s3:ListBucket
+            Resource: !Sub 'arn:${AWS::Partition}:s3:::${StackName}-sourcebucket-*'
+          - Sid: BuildReleases
+            Effect: Allow
+            Action: [codebuild:StartBuild, codebuild:BatchGetBuilds]
+            Resource: !Sub 'arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/${StackName}-build'
+          - Sid: ReadBuildLogs
+            Effect: Allow
+            Action: logs:GetLogEvents
+            Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/arbor/${StackName}/*'
+          - Sid: SeeReleases
+            Effect: Allow
+            Action: ecr:DescribeImages
+            Resource: !Sub 'arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/${StackName}-app'
+          - Sid: IntegrationKeys
+            Effect: Allow
+            Action: [secretsmanager:DescribeSecret, secretsmanager:GetSecretValue, secretsmanager:PutSecretValue]
+            Resource: !Sub 'arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${StackName}/integrations-*'
+          - Sid: CardKeyWriteOnly
+            Effect: Allow
+            Action: [secretsmanager:DescribeSecret, secretsmanager:PutSecretValue]
+            Resource: !Sub 'arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${StackName}/access-card-hash-key-*'
+          - Sid: FindTheAppServer
+            Effect: Allow
+            Action: autoscaling:DescribeAutoScalingGroups
+            Resource: '*'
+          - Sid: RunTheArborToolOnTheAppServer
+            Effect: Allow
+            Action: ssm:SendCommand
+            Resource: !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*'
+            Condition: {StringEquals: {'ssm:resourceTag/Name': !Sub '${StackName}-app'}}
+          - Sid: WithTheStandardShellDocument
+            Effect: Allow
+            Action: ssm:SendCommand
+            Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}::document/AWS-RunShellScript'
+          - Sid: ReadCommandResults
+            Effect: Allow
+            Action: ssm:GetCommandInvocation
+            Resource: '*'
+          - Sid: CertificateAndDomainLookups
+            Effect: Allow
+            Action: [acm:RequestCertificate, acm:DescribeCertificate, acm:ListCertificates,
+                     route53:ListHostedZones, route53:ListHostedZonesByName]
+            Resource: '*'
+
+Outputs:
+  RoleBoundaryArn:
+    Description: Put this in .local/aws/settings.json as parameters.RolePermissionsBoundary
+    Value: !Ref RoleBoundary
+  CloudFormationRoleArn:
+    Description: Put this in .local/aws/settings.json as "cloudFormationRoleArn"
+    Value: !GetAtt CloudFormationRole.Arn
+  AgentPolicyArn:
+    Description: Attach this managed policy to the IAM user or role the agent signs in as
+    Value: !Ref AgentPolicy

@@ -203,6 +203,9 @@ case "${1:-help}" in
   render-env) render_env ;;
   bootstrap) bootstrap ;;
   migrate) need_root; [[ -n ${2:-} ]] && ARBOR_IMAGE_TAG_OVERRIDE=$2; IMAGE="$IMAGE_REPO:${ARBOR_IMAGE_TAG_OVERRIDE:-$IMAGE_TAG}"; migrate ;;
+  check-migrations) # exit 0 when every migration in that release is already applied
+    need_root; [[ -n ${2:-} ]] && ARBOR_IMAGE_TAG_OVERRIDE=$2; IMAGE="$IMAGE_REPO:${ARBOR_IMAGE_TAG_OVERRIDE:-$IMAGE_TAG}"
+    render_env; ecr_login; docker pull -q "$IMAGE" >/dev/null; app_run node backend/dist/scripts/verify-migrations.js ;;
   backup|snapshot) need_root; snapshot manual ;;
   promote-owner)
     need_root; [[ -n ${2:-} ]] || die 'usage: arbor promote-owner EMAIL'
@@ -217,6 +220,7 @@ Usage: sudo arbor COMMAND
   logs [N]               last N lines of app logs (all logs are in CloudWatch)
   restart                restart the app and wait for its health check
   migrate [IMAGE_TAG]    snapshot the database, then apply migrations from that release
+  check-migrations [TAG] exit 0 if that release's migrations are all applied
   backup                 take a manual RDS snapshot and wait for it
   promote-owner EMAIL    make the first confirmed account an administrator
   psql [ARGS]            open psql on the database (verified TLS)

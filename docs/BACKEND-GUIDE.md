@@ -670,7 +670,7 @@ This procedure has not been rehearsed end to end on the RLES server. Restoring a
 
 ## 14. Sponsor hosting (AWS)
 
-The studio's hosting is AWS, following the team's original plan. Steps are in [AWS-DEPLOYMENT.md](AWS-DEPLOYMENT.md); the stack is [`deploy/aws/arbor.yaml`](../deploy/aws/arbor.yaml).
+The studio's hosting is AWS, following the team's original plan. Steps are in [AWS-DEPLOYMENT.md](AWS-DEPLOYMENT.md); the stack is [`deploy/aws/arbor.yaml`](../deploy/aws/arbor.yaml). `npm run aws` ([`deploy/aws/arbor-aws.mjs`](../deploy/aws/arbor-aws.mjs)) runs setup, releases and server commands from any computer, and is how an AI agent does the setup; [`deploy/aws/agent-access.yaml`](../deploy/aws/agent-access.yaml) gives it limited permissions.
 
 | | AWS (sponsor) | RLES (team, during the project) |
 |---|---|---|
@@ -681,7 +681,7 @@ The studio's hosting is AWS, following the team's original plan. Steps are in [A
 | Secrets | Secrets Manager, rendered into tmpfs on each start | `/srv/arbor-full/*.env`, `*.jwt.key`, `*.private.json` |
 | Email | SendGrid (`EMAIL_PROVIDER=sendgrid`) | Brevo |
 | Build | CodeBuild from the source package, image in ECR | Built on the VM from `main` |
-| Deploy | Stack update with a new `ImageTag`; the new server must pass setup and health checks before it replaces the old one | Automatic after CI, blue/green |
+| Deploy | `npm run aws -- deploy <package>`: build, migrations, then a stack update with the new `ImageTag`; the new server must pass setup and health checks before it replaces the old one | Automatic after CI, blue/green |
 | Migrations | `sudo arbor migrate TAG` (snapshot first); a release with unapplied migrations refuses to start | Guarded scripts with a rehearsal |
 | Backups | RDS automatic backups with point-in-time recovery (14 days), snapshots before migrations | Daily dumps on the same VM |
 | Restore | `RestoreFromSnapshot` stack parameter | No script |

@@ -15,7 +15,7 @@ Metadata:
       - Label: {default: Studio settings}
         Parameters: [AppTimeZone, StudioContactEmail, StudioContactPhone, EmailEnabled, EmailFrom, EmailReplyTo, EmailFromName, EmailPostalAddress]
       - Label: {default: Sizing and safety}
-        Parameters: [InstanceType, AmiId, DatabaseInstanceClass, DatabaseStorageGiB, DatabaseMultiAz, BackupRetentionDays, DeletionProtection, AlertEmail]
+        Parameters: [InstanceType, AmiId, DatabaseInstanceClass, DatabaseStorageGiB, DatabaseMultiAz, BackupRetentionDays, DeletionProtection, AlertEmail, RolePermissionsBoundary]
 
 Parameters:
   ImageTag:
@@ -112,6 +112,11 @@ Parameters:
     Type: String
     Default: ''
     Description: Optional address for health alarms (confirm the subscription email AWS sends).
+  RolePermissionsBoundary:
+    Type: String
+    Default: ''
+    AllowedPattern: '^(arn:aws[a-z-]*:iam::\d{12}:policy/.+)?$'
+    Description: Optional. The RoleBoundaryArn output of deploy/aws/agent-access.yaml, required when the stack is built through its CloudFormation role. Caps what the stack's own roles can ever do.
 
 Conditions:
   HasImage: !Not [!Equals [!Ref ImageTag, '']]
@@ -124,6 +129,7 @@ Conditions:
   AppWithAlerts: !And [!Condition HasImage, !Condition HasAlerts]
   IsRestore: !Equals [!Ref DatabaseSetup, restore]
   FromSnapshot: !Not [!Equals [!Ref RestoreFromSnapshot, '']]
+  HasBoundary: !Not [!Equals [!Ref RolePermissionsBoundary, '']]
 
 Resources:
   # ---------------------------------------------------------------- Network
@@ -318,6 +324,7 @@ Resources:
   BuildRole:
     Type: AWS::IAM::Role
     Properties:
+      PermissionsBoundary: !If [HasBoundary, !Ref RolePermissionsBoundary, !Ref AWS::NoValue]
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement: [{Effect: Allow, Principal: {Service: codebuild.amazonaws.com}, Action: sts:AssumeRole}]
@@ -350,6 +357,8 @@ Resources:
           version: 0.2
           env:
             shell: bash
+            # Lets `npm run aws -- deploy` read the release tag from the finished build.
+            exported-variables: [TAG]
           phases:
             pre_build:
               commands:
@@ -638,6 +647,7 @@ Resources:
     Type: AWS::IAM::Role
     Condition: HasImage
     Properties:
+      PermissionsBoundary: !If [HasBoundary, !Ref RolePermissionsBoundary, !Ref AWS::NoValue]
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement: [{Effect: Allow, Principal: {Service: ec2.amazonaws.com}, Action: sts:AssumeRole}]
@@ -771,3 +781,7 @@ Outputs:
     Value: !Ref CardKeySecret
   AppLogGroup:
     Value: !Ref AppLogs
+  AppServerGroup:
+    Condition: HasImage
+    Description: Auto Scaling group of the app server (npm run aws -- server ... runs commands on it)
+    Value: !Ref AppServers

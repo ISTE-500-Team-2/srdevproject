@@ -52,7 +52,7 @@ These are held separately and must be handed over privately, never by email or c
 |---|---|
 | **Start here**, or hand the code to an AI coding agent | [GET-STARTED.md](GET-STARTED.md) |
 | Run it on a laptop to look around | `npm run dev` ([BACKEND-GUIDE.md §8](BACKEND-GUIDE.md#8-local-installation)). Needs Node 24 and Docker. Sample data only |
-| **Host it for the studio on AWS** | [AWS-DEPLOYMENT.md](AWS-DEPLOYMENT.md): one CloudFormation stack (S3 + CloudFront, EC2 behind a load balancer, RDS) |
+| **Host it for the studio on AWS** | [AWS-DEPLOYMENT.md](AWS-DEPLOYMENT.md): one CloudFormation stack (S3 + CloudFront, EC2 behind a load balancer, RDS). **Recommended: let an AI agent run the setup** with `npm run aws` ([§2](AWS-DEPLOYMENT.md#2-set-up-with-an-ai-agent-recommended)); manual steps are included |
 | Host it on one cheaper server instead | [SPONSOR-HANDOFF.md](SPONSOR-HANDOFF.md) (Docker Compose on Ubuntu) |
 | Readers and gateway | [HARDWARE-GUIDE.md](HARDWARE-GUIDE.md) |
 
@@ -60,7 +60,7 @@ Upload this package unchanged as `source/arbor-source.zip`: the AWS build reads 
 
 ## 4. Moving from the RIT server to AWS
 
-The live site runs on RIT's RLES server, which the team won't control after the course ends. [AWS-DEPLOYMENT.md](AWS-DEPLOYMENT.md) covers the move step by step. In short:
+The live site runs on RIT's RLES server, which the team won't control after the course ends. [AWS-DEPLOYMENT.md](AWS-DEPLOYMENT.md) covers the move step by step; with an agent, `npm run aws -- deploy` runs steps 2–4 and stops for the parts that need a person (the dump, the card key, DNS, keys). In short:
 
 1. **Decide:** a fresh start (`DatabaseSetup=new`), or keep members, payments, waivers and history (`restore`). The RLES site has held test and demo accounts during the project; agree which records are real before copying ([UNIFIED-ENVIRONMENT.md](UNIFIED-ENVIRONMENT.md)).
 2. **First pass** of the stack (network, database, build pipeline), then **build** the release from this package.
@@ -84,10 +84,10 @@ What carries over and what doesn't:
 
 | Situation | What to do | Details |
 |---|---|---|
-| Bad release | Update the stack with the previous `ImageTag`; leave the database alone | AWS-DEPLOYMENT §9 |
-| Lost or damaged data | Rebuild the database from a snapshot or a point in time with `RestoreFromSnapshot` | AWS-DEPLOYMENT §10 |
-| App server fails | Replaced automatically by its Auto Scaling group | AWS-DEPLOYMENT §1 |
-| Lost JWT key | Generate a new secret value and `sudo arbor restart`; everyone signs in again | AWS-DEPLOYMENT §7 |
+| Bad release | `npm run aws -- rollback <previous tag>`, or update the stack with the previous `ImageTag`; leave the database alone | [AWS-DEPLOYMENT §11](AWS-DEPLOYMENT.md#11-releasing-updates) |
+| Lost or damaged data | Rebuild the database from a snapshot or a point in time with `RestoreFromSnapshot` | [AWS-DEPLOYMENT §12](AWS-DEPLOYMENT.md#12-backups-and-recovery) |
+| App server fails | Replaced automatically by its Auto Scaling group | [AWS-DEPLOYMENT §1](AWS-DEPLOYMENT.md#1-what-gets-built) |
+| Lost JWT key | Generate a new secret value and `sudo arbor restart`; everyone signs in again | [AWS-DEPLOYMENT §9](AWS-DEPLOYMENT.md#9-email-payments-and-readers) |
 | Lost `ACCESS_CARD_HASH_KEY` | No recovery: re-enroll every card and set up every reader again | HARDWARE-GUIDE §7 |
 | Reader stopped working | Power cycle, then the hardware troubleshooting table | HARDWARE-GUIDE §9 |
 
@@ -106,7 +106,7 @@ What carries over and what doesn't:
 
 ### Hosting and operations
 
-- **The AWS stack hasn't been deployed into a real AWS account yet.** It passes AWS's template checks, and its server tool was tested against stand-ins for RDS and ECR ([AWS-DEPLOYMENT.md §14](AWS-DEPLOYMENT.md#14-what-has-been-tested)). Do one end-to-end run before launch.
+- **The AWS stack hasn't been deployed into a real AWS account yet.** It passes AWS's template checks, and its tools were tested against stand-ins for RDS, ECR and the AWS command line ([AWS-DEPLOYMENT.md §16](AWS-DEPLOYMENT.md#16-what-has-been-tested)). Do one end-to-end run before launch.
 - **Sign-in rate limits are per process and in memory.** They reset on restart and aren't shared between servers.
 - **Annual validity is fixed.** Waivers and certifications expire after 365 days; changing that needs a new migration.
 

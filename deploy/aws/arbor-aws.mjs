@@ -1,0 +1,542 @@
+// ARBOR on AWS, run from your computer: set up, release, check and operate the CloudFormation
+// stack in deploy/aws/arbor.yaml. Written so an AI agent can run every step without a person,
+// and stops with "NEEDS A PERSON" where only a person can act (accounts, decisions, data from RIT).
+//
+//   npm run aws -- help
+//
+// It uses the AWS CLI v2 with your current credentials (AWS_PROFILE, or keys). Every command checks
+// where things stand first, so rerunning one is always safe. It never prints secret values.
+// Exit codes: 0 done, 1 failed, 3 a person needs to act (the message says what).
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { createInterface } from 'node:readline';
+import { inflateRawSync } from 'node:zlib';
+import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import path from 'node:path';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const templatePath = path.join(root, 'deploy', 'aws', 'arbor.yaml');
+const settingsPath = process.env.ARBOR_AWS_SETTINGS || path.join(root, '.local', 'aws', 'settings.json');
+const pollMs = Number(process.env.ARBOR_AWS_POLL_MS || 15000);
+const awsCli = process.env.ARBOR_AWS_CLI || 'aws';
+
+/** A stop that only a person can resolve: exit code 3 and a plain instruction. */
+export class NeedsPerson extends Error {}
+class Failed extends Error {}
+
+/** Stack parameters a settings file may set. The rest are managed by commands or kept as they are. */
+export const SETTING_KEYS = ['DatabaseSetup', 'RestoreDumpKey', 'DomainName', 'HostedZoneId', 'CertificateArn',
+  'AppTimeZone', 'StudioContactEmail', 'StudioContactPhone', 'EmailEnabled', 'EmailFrom', 'EmailReplyTo',
+  'EmailFromName', 'EmailPostalAddress', 'InstanceType', 'DatabaseInstanceClass', 'DatabaseStorageGiB',
+  'DatabaseMultiAz', 'BackupRetentionDays', 'DeletionProtection', 'AlertEmail', 'RolePermissionsBoundary'];
+export const INTEGRATION_KEYS = ['SENDGRID_API_KEY', 'SENDGRID_WEBHOOK_PUBLIC_KEY', 'STRIPE_TEST_SECRET_KEY',
+  'STRIPE_STUDIO_WEBHOOK_SECRET', 'ACCESS_SETUP_GATEWAYS_JSON'];
+const SERVER_COMMANDS = ['status', 'logs', 'restart', 'backup', 'check-migrations', 'migrate', 'promote-owner'];
+
+export const defaultSettings = {
+  stack: 'arbor',
+  region: 'us-east-1',
+  cloudFormationRoleArn: '',
+  parameters: {
+    DatabaseSetup: 'new', RestoreDumpKey: '',
+    DomainName: '', HostedZoneId: '', CertificateArn: '',
+    AppTimeZone: 'America/New_York',
+    StudioContactEmail: '', StudioContactPhone: '',
+    EmailEnabled: 'false', EmailFrom: '', EmailReplyTo: '', EmailFromName: 'The Crafty Studio',
+    EmailPostalAddress: '1449 Wiseburg Road, White Hall, Maryland 21161',
+    DeletionProtection: 'true', AlertEmail: '', RolePermissionsBoundary: '',
+  },
+};
+
+const say = (message = '') => console.log(message);
+const step = (message) => console.log(`\n▸ ${message}`);
+
+// ------------------------------------------------------------------ settings
+
+export function validateSettings(settings) {
+  const problems = [];
+  if (!/^[a-z][a-z0-9-]{0,20}$/.test(settings.stack ?? '')) problems.push('stack: lowercase letters, digits and dashes, starting with a letter (max 21)');
+  if (!/^[a-z]{2}-[a-z]+-\d$/.test(settings.region ?? '')) problems.push('region: e.g. us-east-1');
+  if (settings.cloudFormationRoleArn && !/^arn:aws[a-z-]*:iam::\d{12}:role\/.+/.test(settings.cloudFormationRoleArn))
+    problems.push('cloudFormationRoleArn: an IAM role ARN, or empty');
+  const p = settings.parameters ?? {};
+  if (Boolean(settings.cloudFormationRoleArn) !== Boolean(p.RolePermissionsBoundary))
+    problems.push('cloudFormationRoleArn and parameters.RolePermissionsBoundary go together: both from the agent-access stack outputs, or both empty');
+  for (const key of Object.keys(p)) if (!SETTING_KEYS.includes(key)) problems.push(`parameters.${key}: not a setting (allowed: ${SETTING_KEYS.join(', ')})`);
+  for (const key of Object.keys(p)) if (typeof p[key] !== 'string') problems.push(`parameters.${key}: must be a string, e.g. "true" or "20"`);
+  if (p.DatabaseSetup && !['new', 'restore'].includes(p.DatabaseSetup)) problems.push('parameters.DatabaseSetup: "new" or "restore"');
+  if (p.DatabaseSetup === 'restore' && !/^transfer\/[A-Za-z0-9._/-]+$/.test(p.RestoreDumpKey ?? ''))
+    problems.push('parameters.RestoreDumpKey: transfer/<file> (from npm run aws -- upload-dump)');
+  if (p.HostedZoneId && !p.DomainName) problems.push('parameters.HostedZoneId needs DomainName');
+  if (p.CertificateArn && !p.DomainName) problems.push('parameters.CertificateArn needs DomainName');
+  if (p.DomainName && (p.HostedZoneId || p.CertificateArn) && settings.region !== 'us-east-1' && !p.CertificateArn)
+    problems.push('region: a certificate made by the stack needs us-east-1 (or give CertificateArn from us-east-1)');
+  for (const key of ['EmailEnabled', 'DeletionProtection', 'DatabaseMultiAz'])
+    if (p[key] !== undefined && !['true', 'false'].includes(p[key])) problems.push(`parameters.${key}: "true" or "false"`);
+  return problems;
+}
+
+function loadSettings() {
+  if (!existsSync(settingsPath))
+    throw new Failed(`No settings file yet. Run: npm run aws -- settings   (creates ${path.relative(root, settingsPath)})`);
+  let settings;
+  try { settings = JSON.parse(readFileSync(settingsPath, 'utf8')); } catch (error) { throw new Failed(`${settingsPath} is not valid JSON: ${error.message}`); }
+  const problems = validateSettings(settings);
+  if (problems.length) throw new Failed(`Fix ${path.relative(root, settingsPath)}:\n  - ${problems.join('\n  - ')}`);
+  return settings;
+}
+
+// ------------------------------------------------------------------ AWS CLI
+
+/** Hand a secret to the AWS CLI through a private temporary file, never a command-line argument. */
+function withSecretFile(value, use) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'arbor-aws-'));
+  const file = path.join(dir, 'value');
+  try { writeFileSync(file, value, { mode: 0o600 }); return use(pathToFileURL(file).href); }
+  finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
+function makeAws(settings) {
+  return function aws(args, { input, json = true, allowFail = false } = {}) {
+    const result = spawnSync(awsCli, [...args, '--region', settings.region, '--output', 'json', '--no-cli-pager'],
+      { encoding: 'utf8', input, maxBuffer: 64 * 1024 * 1024 });
+    if (result.error) throw new Failed('The AWS CLI is not installed or not on PATH. Install AWS CLI v2: https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html');
+    if (result.status !== 0) {
+      const message = (result.stderr || result.stdout).trim();
+      if (allowFail) return { failed: message };
+      throw new Failed(`aws ${args.slice(0, 2).join(' ')} failed:\n${message}`);
+    }
+    return json && result.stdout.trim() ? JSON.parse(result.stdout) : result.stdout;
+  };
+}
+
+function identity(aws) {
+  const who = aws(['sts', 'get-caller-identity'], { allowFail: true });
+  if (who.failed) throw new NeedsPerson(`AWS credentials are missing or expired (${who.failed.split('\n').pop()}).\nA person signs in (aws sso login, or aws configure with an access key) and sets AWS_PROFILE if needed.`);
+  return who;
+}
+
+function describeStack(aws, name) {
+  const found = aws(['cloudformation', 'describe-stacks', '--stack-name', name], { allowFail: true });
+  if (found.failed) { if (/does not exist/.test(found.failed)) return null; throw new Failed(found.failed); }
+  const stack = found.Stacks[0];
+  stack.outputs = Object.fromEntries((stack.Outputs ?? []).map((o) => [o.OutputKey, o.OutputValue]));
+  stack.params = Object.fromEntries((stack.Parameters ?? []).map((p) => [p.ParameterKey, p.ParameterValue]));
+  return stack;
+}
+
+const stable = (status) => !/_IN_PROGRESS$/.test(status);
+const broken = (status) => ['ROLLBACK_COMPLETE', 'ROLLBACK_FAILED', 'DELETE_FAILED', 'UPDATE_ROLLBACK_FAILED', 'CREATE_FAILED'].includes(status);
+
+/** Poll until the stack settles. Prints each change and, on failure, the reasons CloudFormation gives. */
+async function waitStack(aws, name, since, success) {
+  let last = '';
+  const seen = new Set();
+  for (let waited = 0; waited < 3 * 60 * 60 * 1000; waited += pollMs) {
+    const stack = describeStack(aws, name);
+    if (!stack) throw new Failed(`Stack ${name} disappeared.`);
+    if (stack.StackStatus !== last) { say(`  ${new Date().toISOString().slice(11, 19)} ${stack.StackStatus}`); last = stack.StackStatus; }
+    const events = aws(['cloudformation', 'describe-stack-events', '--stack-name', name], { allowFail: true }).StackEvents ?? [];
+    for (const e of events.reverse()) {
+      if (new Date(e.Timestamp) < since || seen.has(e.EventId)) continue;
+      seen.add(e.EventId);
+      if (/FAILED$/.test(e.ResourceStatus) && e.ResourceStatusReason) say(`    ${e.LogicalResourceId}: ${e.ResourceStatusReason}`);
+      else if (/COMPLETE$/.test(e.ResourceStatus) && e.ResourceType !== 'AWS::CloudFormation::Stack') say(`    ${e.LogicalResourceId} ${e.ResourceStatus.toLowerCase().replace(/_/g, ' ')}`);
+    }
+    if (stable(stack.StackStatus)) {
+      if (success === null || stack.StackStatus === success) return stack;
+      throw new Failed(`The stack ended in ${stack.StackStatus}. The reasons are printed above (AWS-DEPLOYMENT.md §15 explains common ones). Nothing else was changed.`);
+    }
+    await delay(pollMs);
+  }
+  throw new Failed('Gave up waiting after 3 hours. Check the stack in the CloudFormation console.');
+}
+
+function parameterList(aws, stack, overrides) {
+  const keys = aws(['cloudformation', 'get-template-summary', '--template-body', `file://${templatePath}`]).Parameters.map((p) => p.ParameterKey);
+  return keys.flatMap((key) => {
+    if (Object.hasOwn(overrides, key)) return [{ ParameterKey: key, ParameterValue: overrides[key] }];
+    if (stack && Object.hasOwn(stack.params, key)) return [{ ParameterKey: key, UsePreviousValue: true }];
+    return []; // the template default
+  });
+}
+
+async function changeStack(aws, settings, stack, overrides, what) {
+  const since = new Date(Date.now() - 5000);
+  const common = ['--stack-name', settings.stack, '--template-body', `file://${templatePath}`,
+    '--parameters', JSON.stringify(parameterList(aws, stack, overrides)),
+    '--capabilities', 'CAPABILITY_IAM', 'CAPABILITY_NAMED_IAM',
+    ...(settings.cloudFormationRoleArn ? ['--role-arn', settings.cloudFormationRoleArn] : [])];
+  if (!stack) {
+    step(`Creating stack ${settings.stack}: ${what} (about 15 minutes)`);
+    aws(['cloudformation', 'create-stack', ...common, '--tags', `Key=app,Value=arbor`]);
+    return waitStack(aws, settings.stack, since, 'CREATE_COMPLETE');
+  }
+  step(`Updating stack ${settings.stack}: ${what}`);
+  const result = aws(['cloudformation', 'update-stack', ...common], { allowFail: true });
+  if (result.failed) {
+    if (/No updates are to be performed/.test(result.failed)) { say('  Already up to date.'); return describeStack(aws, settings.stack); }
+    throw new Failed(result.failed);
+  }
+  return waitStack(aws, settings.stack, since, 'UPDATE_COMPLETE');
+}
+
+// ------------------------------------------------------------------ source package
+
+/** Read one file from a zip (stored or deflated) without unzip, which Windows may not have. */
+export function readZipEntry(file, suffix) {
+  const zip = readFileSync(file);
+  let end = zip.length - 22;
+  while (end >= 0 && zip.readUInt32LE(end) !== 0x06054b50) end--;
+  if (end < 0) throw new Failed(`${file} is not a zip file.`);
+  let at = zip.readUInt32LE(end + 16);
+  for (let i = 0, n = zip.readUInt16LE(end + 10); i < n; i++) {
+    const method = zip.readUInt16LE(at + 10), size = zip.readUInt32LE(at + 20);
+    const nameLength = zip.readUInt16LE(at + 28), extra = zip.readUInt16LE(at + 30), comment = zip.readUInt16LE(at + 32);
+    const local = zip.readUInt32LE(at + 42);
+    const name = zip.toString('utf8', at + 46, at + 46 + nameLength);
+    if (name === suffix || name.endsWith(`/${suffix}`)) {
+      const start = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
+      const data = zip.subarray(start, start + size);
+      return (method === 8 ? inflateRawSync(data) : data).toString('utf8');
+    }
+    at += 46 + nameLength + extra + comment;
+  }
+  return null;
+}
+
+/** The release tag CodeBuild will give this package (same rule as its buildspec). */
+export function packageTag(file) {
+  if (!existsSync(file)) throw new Failed(`No source package at ${file}.`);
+  const version = readZipEntry(file, 'VERSION.txt');
+  const label = version?.match(/^Version label: (.+)$/m)?.[1]?.trim();
+  const commit = version?.match(/^Commit: ([0-9a-f]{8,})$/m)?.[1];
+  if (!label || !commit) throw new Failed(`${file} has no VERSION.txt. Make the package with scripts/package-source.sh, not a GitHub download.`);
+  return `${label}-${commit.slice(0, 8)}`;
+}
+
+async function build(aws, settings, stack, pkg, tag) {
+  const repo = `${settings.stack}-app`;
+  const existing = aws(['ecr', 'describe-images', '--repository-name', repo, '--image-ids', `imageTag=${tag}`], { allowFail: true });
+  if (!existing.failed) { step(`Release ${tag} is already built`); return; }
+  step(`Building release ${tag} (10 to 15 minutes)`);
+  aws(['s3', 'cp', '--only-show-errors', pkg, `s3://${stack.outputs.SourceBucket}/source/arbor-source.zip`], { json: false });
+  const id = aws(['codebuild', 'start-build', '--project-name', stack.outputs.BuildProject]).build.id;
+  let phase = '';
+  for (;;) {
+    await delay(pollMs);
+    const b = aws(['codebuild', 'batch-get-builds', '--ids', id]).builds[0];
+    if (b.currentPhase !== phase) { phase = b.currentPhase; say(`  ${new Date().toISOString().slice(11, 19)} ${phase}`); }
+    if (b.buildStatus === 'IN_PROGRESS') continue;
+    if (b.buildStatus === 'SUCCEEDED') {
+      const built = b.exportedEnvironmentVariables?.find((v) => v.name === 'TAG')?.value;
+      if (built && built !== tag) throw new Failed(`The build made ${built}, expected ${tag}. Was the package changed during the build?`);
+      say(`  Built ${tag}`);
+      return;
+    }
+    const log = b.logs?.groupName && b.logs?.streamName
+      ? aws(['logs', 'get-log-events', '--log-group-name', b.logs.groupName, '--log-stream-name', b.logs.streamName, '--limit', '40'], { allowFail: true }).events ?? []
+      : [];
+    throw new Failed(`The build ${b.buildStatus.toLowerCase()}. End of its log:\n${log.map((e) => `  ${e.message.trimEnd()}`).join('\n')}`);
+  }
+}
+
+// ------------------------------------------------------------------ app server (SSM)
+
+const quote = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
+
+/** Run `arbor <args>` as root on the app server through Systems Manager, and show its output. */
+async function onServer(aws, stack, args, { quiet = false } = {}) {
+  const group = stack.outputs.AppServerGroup;
+  if (!group) throw new Failed('There is no app server yet. Run npm run aws -- deploy first.');
+  const asg = aws(['autoscaling', 'describe-auto-scaling-groups', '--auto-scaling-group-names', group]).AutoScalingGroups[0];
+  const id = asg?.Instances?.find((i) => i.LifecycleState === 'InService' && i.HealthStatus === 'Healthy')?.InstanceId;
+  if (!id) throw new Failed('No healthy app server right now (it may be starting). Try again in a few minutes.');
+  const line = ['arbor', ...args].map((a, i) => (i ? quote(a) : a)).join(' ');
+  if (!quiet) say(`  on ${id}: ${line}`);
+  const command = aws(['ssm', 'send-command', '--instance-ids', id, '--document-name', 'AWS-RunShellScript',
+    '--comment', `arbor-aws ${args[0]}`, '--timeout-seconds', '120',
+    '--parameters', JSON.stringify({ commands: [line], executionTimeout: ['3600'] })]).Command.CommandId;
+  for (;;) {
+    await delay(Math.min(pollMs, 5000));
+    const r = aws(['ssm', 'get-command-invocation', '--command-id', command, '--instance-id', id], { allowFail: true });
+    if (r.failed) { if (/InvocationDoesNotExist/.test(r.failed)) continue; throw new Failed(r.failed); }
+    if (['Pending', 'InProgress', 'Delayed'].includes(r.Status)) continue;
+    const out = `${r.StandardOutputContent ?? ''}${r.StandardErrorContent ?? ''}`.trimEnd();
+    if (out && !quiet) say(out.split('\n').map((l) => `  | ${l}`).join('\n'));
+    return { ok: r.Status === 'Success', output: out };
+  }
+}
+
+/** The CloudFront address answers even before a custom domain's DNS points at it. */
+const healthUrl = (stack) => `${process.env.ARBOR_AWS_HEALTH_BASE || `https://${stack.outputs.CloudFrontDomain}`}/api/health`;
+
+async function health(stack, attempts = 40) {
+  for (let i = 0; i < attempts; i++) {
+    try {
+      const r = await fetch(healthUrl(stack), { signal: AbortSignal.timeout(10000) });
+      if (r.ok) return true;
+    } catch { /* CloudFront may still be spreading the new address */ }
+    if (i + 1 < attempts) await delay(Math.min(pollMs, 15000));
+  }
+  return false;
+}
+
+// ------------------------------------------------------------------ commands
+
+async function cmdSettings() {
+  if (existsSync(settingsPath)) {
+    const problems = validateSettings(JSON.parse(readFileSync(settingsPath, 'utf8')));
+    say(`Settings: ${settingsPath}\n${problems.length ? `Fix:\n  - ${problems.join('\n  - ')}` : 'They look valid.'}`);
+    return problems.length ? 1 : 0;
+  }
+  mkdirSync(path.dirname(settingsPath), { recursive: true });
+  writeFileSync(settingsPath, `${JSON.stringify(defaultSettings, null, 2)}\n`);
+  say(`Created ${settingsPath}. Fill in, with the studio's answers:
+  - parameters.StudioContactEmail, EmailFrom, EmailReplyTo: the studio's addresses (EmailFrom must be verified in SendGrid)
+  - parameters.AlertEmail: who gets health alarms
+  - parameters.DomainName (+ HostedZoneId if its DNS is in Route 53, else CertificateArn): or leave blank to use the CloudFront address
+  - parameters.DatabaseSetup: "new", or "restore" with RestoreDumpKey to move the RIT records
+  - cloudFormationRoleArn and parameters.RolePermissionsBoundary: the agent-access stack's outputs, if you use it (AWS-DEPLOYMENT.md §2)`);
+  return 0;
+}
+
+async function cmdCheck() {
+  const settings = loadSettings();
+  const aws = makeAws(settings);
+  const version = spawnSync(awsCli, ['--version'], { encoding: 'utf8' });
+  if (version.error) throw new Failed('The AWS CLI is not installed. Install AWS CLI v2.');
+  if (!/aws-cli\/2\./.test(`${version.stdout}${version.stderr}`)) throw new Failed(`AWS CLI v2 is needed (found: ${(version.stdout || version.stderr).trim()}).`);
+  const who = identity(aws);
+  say(`Account ${who.Account} as ${who.Arn}, region ${settings.region}, stack ${settings.stack}`);
+  const stack = describeStack(aws, settings.stack);
+  if (!stack) { say('No stack yet. Next: npm run aws -- deploy <source package .zip>'); return 0; }
+  say(`Stack status: ${stack.StackStatus}; release: ${stack.params.ImageTag || '(none yet: first pass only)'}`);
+  if (broken(stack.StackStatus)) throw new NeedsPerson(failedStackAdvice(settings, stack));
+  say(stack.params.ImageTag ? `Site: ${stack.outputs.SiteUrl}` : 'Next: npm run aws -- deploy <source package .zip>');
+  return 0;
+}
+
+function failedStackAdvice(settings, stack) {
+  return `Stack ${settings.stack} is in ${stack.StackStatus} and can't be changed. A person deletes it in the CloudFormation console ` +
+    '(set DeletionProtection to false first if the update allows it; a final database snapshot is kept), then reruns deploy. ' +
+    'Agents are not allowed to delete stacks.';
+}
+
+async function cmdDeploy(pkg) {
+  if (!pkg) throw new Failed('Usage: npm run aws -- deploy <source package .zip>');
+  const settings = loadSettings();
+  const aws = makeAws(settings);
+  const tag = packageTag(path.resolve(pkg));
+  const who = identity(aws);
+  say(`Deploying ${tag} to stack ${settings.stack} in ${settings.region} (account ${who.Account})`);
+  const p = settings.parameters;
+
+  let stack = describeStack(aws, settings.stack);
+  if (stack && !stable(stack.StackStatus)) {
+    step(`Waiting for the change already in progress (${stack.StackStatus})`);
+    stack = await waitStack(aws, settings.stack, new Date(), null);
+  }
+  if (stack && broken(stack.StackStatus)) throw new NeedsPerson(failedStackAdvice(settings, stack));
+  if (!stack) stack = await changeStack(aws, settings, null, { ...p, ImageTag: '' }, 'network, database and build pipeline');
+
+  await build(aws, settings, stack, path.resolve(pkg), tag);
+
+  const running = stack.params.ImageTag;
+  if (!running) {
+    if (p.DatabaseSetup === 'restore') {
+      step('Checking what the restore needs');
+      // Listing needs no permission to read member data, unlike opening the file.
+      const listed = aws(['s3api', 'list-objects-v2', '--bucket', stack.outputs.SourceBucket, '--prefix', p.RestoreDumpKey]);
+      if (!(listed.Contents ?? []).some((o) => o.Key === p.RestoreDumpKey)) throw new NeedsPerson(`The database dump isn't uploaded yet (${p.RestoreDumpKey}). A team member exports it from the RIT server (AWS-DEPLOYMENT.md §7); then: npm run aws -- upload-dump <file>`);
+      const card = aws(['secretsmanager', 'describe-secret', '--secret-id', stack.outputs.CardKeySecret]);
+      if (!card.LastChangedDate || new Date(card.LastChangedDate) - new Date(card.CreatedDate) < 60000)
+        throw new NeedsPerson('The card key from the RIT site isn\'t copied yet. A team member copies ACCESS_CARD_HASH_KEY from the RIT server into a file; then: npm run aws -- card-key < that-file');
+      say('  Dump uploaded and card key set.');
+    }
+  } else if (running !== tag) {
+    step('Checking for database changes in the new release');
+    const check = await onServer(aws, stack, ['check-migrations', tag], { quiet: true });
+    if (check.ok) say('  None to apply.');
+    else {
+      say('  The new release has database changes. Taking a snapshot, then applying them (the site stays up).');
+      const migrated = await onServer(aws, stack, ['migrate', tag]);
+      if (!migrated.ok) throw new Failed('Applying the database changes failed (output above). Nothing else was changed; the site still runs the old release.');
+    }
+  }
+  if (p.EmailEnabled === 'true') {
+    const integrations = JSON.parse(aws(['secretsmanager', 'get-secret-value', '--secret-id', stack.outputs.IntegrationsSecret]).SecretString || '{}');
+    if (!integrations.SENDGRID_API_KEY) throw new NeedsPerson('EmailEnabled is "true" but no SendGrid key is saved. Get a SendGrid API key with Mail Send access (AWS-DEPLOYMENT.md §9), then: npm run aws -- secret SENDGRID_API_KEY < key-file');
+  }
+
+  stack = await changeStack(aws, settings, stack, { ...p, ImageTag: tag },
+    running ? (running === tag ? 'settings' : `release ${running} → ${tag}`) : 'servers, load balancer and CloudFront (20 to 30 minutes)');
+  step('Checking the site answers');
+  if (!(await health(stack))) throw new Failed('The stack is up but /api/health doesn\'t answer yet. CloudFront can take a few more minutes; run npm run aws -- status.');
+  say(`  Healthy. ARBOR ${tag} is live at ${stack.outputs.SiteUrl}`);
+  printNextSteps(stack, p);
+  return 0;
+}
+
+function printNextSteps(stack, p) {
+  const steps = [];
+  if (p.DomainName && !p.HostedZoneId) steps.push(`DNS: add a CNAME from ${p.DomainName} to ${stack.outputs.CloudFrontDomain} at the domain's DNS provider (a person, unless the agent has access there).`);
+  if (p.EmailEnabled !== 'true') steps.push('Email: set up SendGrid (AWS-DEPLOYMENT.md §9), save the keys with `npm run aws -- secret ...`, set EmailEnabled "true" in settings and deploy again. Sign-up needs email.');
+  if (p.DatabaseSetup === 'new') steps.push('First administrator: the owner signs up and confirms their email, then: npm run aws -- server promote-owner <their email>');
+  if (steps.length) say(`\nStill to do:\n${steps.map((s) => `  - ${s}`).join('\n')}`);
+}
+
+async function cmdStatus() {
+  const settings = loadSettings();
+  const aws = makeAws(settings);
+  identity(aws);
+  const stack = describeStack(aws, settings.stack);
+  if (!stack) { say(`No stack ${settings.stack} in ${settings.region}.`); return 0; }
+  say(`Stack ${settings.stack}: ${stack.StackStatus}\nRelease: ${stack.params.ImageTag || '(none)'}\nSite: ${stack.outputs.SiteUrl ?? '(not yet)'}`);
+  for (const key of ['DomainName', 'DatabaseSetup', 'EmailEnabled', 'DeletionProtection']) say(`${key}: ${stack.params[key] || '(blank)'}`);
+  if (stack.outputs.SiteUrl) {
+    const ok = await health(stack, 1);
+    say(`Health: ${ok ? 'ok' : 'NOT answering'}`);
+    if (!ok) return 1;
+  }
+  return 0;
+}
+
+async function cmdRollback(tag) {
+  if (!/^[A-Za-z0-9._-]{1,128}$/.test(tag ?? '')) throw new Failed('Usage: npm run aws -- rollback <release tag>, e.g. handoff-01-ddd01988');
+  const settings = loadSettings();
+  const aws = makeAws(settings);
+  identity(aws);
+  const stack = describeStack(aws, settings.stack);
+  if (!stack?.params.ImageTag) throw new Failed('Nothing is deployed yet.');
+  const image = aws(['ecr', 'describe-images', '--repository-name', `${settings.stack}-app`, '--image-ids', `imageTag=${tag}`], { allowFail: true });
+  if (image.failed) throw new Failed(`Release ${tag} was never built here.`);
+  // Database changes stay: each release runs on the newer schema (AWS-DEPLOYMENT.md §11).
+  const done = await changeStack(aws, settings, stack, { ImageTag: tag }, `back to release ${tag}`);
+  say(await health(done) ? `Healthy on ${tag}.` : 'Rolled back, but the health check is not answering yet.');
+  return 0;
+}
+
+async function cmdServer(args) {
+  const [command, ...rest] = args;
+  if (!SERVER_COMMANDS.includes(command)) throw new Failed(`Usage: npm run aws -- server <${SERVER_COMMANDS.join('|')}> [argument]`);
+  if (command === 'promote-owner' && !/^[^\s@'"\\;]+@[^\s@'"\\;]+\.[^\s@'"\\;]+$/.test(rest[0] ?? '')) throw new Failed('Usage: npm run aws -- server promote-owner <email>');
+  if (command === 'logs' && rest[0] && !/^\d{1,5}$/.test(rest[0])) throw new Failed('Usage: npm run aws -- server logs [number of lines]');
+  if (['migrate', 'check-migrations'].includes(command) && rest[0] && !/^[A-Za-z0-9._-]{1,128}$/.test(rest[0])) throw new Failed('Give a release tag.');
+  const settings = loadSettings();
+  const aws = makeAws(settings);
+  identity(aws);
+  const stack = describeStack(aws, settings.stack);
+  if (!stack) throw new Failed('No stack yet.');
+  const result = await onServer(aws, stack, [command, ...rest.slice(0, 1)]);
+  return result.ok ? 0 : 1;
+}
+
+async function readSecretInput(label) {
+  if (!process.stdin.isTTY) {
+    const chunks = [];
+    for await (const chunk of process.stdin) chunks.push(chunk);
+    return Buffer.concat(chunks).toString('utf8').replace(/\r?\n$/, '');
+  }
+  process.stdout.write(`Paste ${label}, then press Enter (it won't be shown): `);
+  const rl = createInterface({ input: process.stdin, terminal: true });
+  rl._writeToOutput = () => {};
+  const value = await new Promise((resolve) => rl.once('line', resolve));
+  rl.close(); process.stdout.write('\n');
+  return value;
+}
+
+async function cmdSecret(name) {
+  if (!INTEGRATION_KEYS.includes(name)) throw new Failed(`Usage: npm run aws -- secret <${INTEGRATION_KEYS.join('|')}> < file-with-the-value`);
+  const settings = loadSettings();
+  const aws = makeAws(settings);
+  identity(aws);
+  const stack = describeStack(aws, settings.stack);
+  if (!stack) throw new Failed('No stack yet. Run deploy first.');
+  const value = await readSecretInput(name);
+  if (/^sk_live_|^rk_live_/.test(value)) throw new Failed('That is a live Stripe key. This release takes test keys only.');
+  if (name === 'ACCESS_SETUP_GATEWAYS_JSON' && value) { try { JSON.parse(value); } catch { throw new Failed('ACCESS_SETUP_GATEWAYS_JSON must be JSON, e.g. [{"id":"orange-pi-01","name":"Front desk Pi","secret":"..."}]'); } }
+  const current = JSON.parse(aws(['secretsmanager', 'get-secret-value', '--secret-id', stack.outputs.IntegrationsSecret]).SecretString || '{}');
+  current[name] = value;
+  withSecretFile(JSON.stringify(current), (url) => aws(['secretsmanager', 'put-secret-value', '--secret-id', stack.outputs.IntegrationsSecret, '--secret-string', url]));
+  say(`Saved ${name} (${value.length} characters).`);
+  if (stack.outputs.AppServerGroup) {
+    step('Restarting the app so it reads the new value');
+    if (!(await onServer(aws, stack, ['restart'])).ok) return 1;
+  }
+  return 0;
+}
+
+async function cmdCardKey(flags) {
+  const settings = loadSettings();
+  const aws = makeAws(settings);
+  identity(aws);
+  const stack = describeStack(aws, settings.stack);
+  if (!stack) throw new Failed('No stack yet. Run deploy first (it stops before the servers start when the card key is missing).');
+  if (stack.params.ImageTag && !flags.includes('--replace-running'))
+    throw new NeedsPerson('The site is already running with its card key. Replacing it makes every enrolled card and reader stop working until re-enrolled. Only a person decides that; rerun with --replace-running if they do.');
+  const value = await readSecretInput('ACCESS_CARD_HASH_KEY');
+  if (value.length < 32) throw new Failed('The card key must be at least 32 characters.');
+  withSecretFile(value, (url) => aws(['secretsmanager', 'put-secret-value', '--secret-id', stack.outputs.CardKeySecret, '--secret-string', url]));
+  say(`Saved the card key (${value.length} characters).`);
+  return 0;
+}
+
+async function cmdUploadDump(file) {
+  if (!file || !existsSync(file)) throw new Failed('Usage: npm run aws -- upload-dump <file made with pg_dump -Fc>');
+  if (readFileSync(file).subarray(0, 5).toString() !== 'PGDMP') throw new Failed(`${file} is not a pg_dump custom-format file (pg_dump -Fc).`);
+  const settings = loadSettings();
+  const aws = makeAws(settings);
+  identity(aws);
+  const stack = describeStack(aws, settings.stack);
+  if (!stack) throw new Failed('No stack yet. Run deploy first; it creates the bucket and stops when it needs the dump.');
+  const key = `transfer/${path.basename(file).replace(/[^A-Za-z0-9._-]/g, '-')}`;
+  aws(['s3', 'cp', '--only-show-errors', file, `s3://${stack.outputs.SourceBucket}/${key}`], { json: false });
+  say(`Uploaded to ${key} (deleted automatically after 30 days). In settings set "DatabaseSetup": "restore" and "RestoreDumpKey": "${key}". Delete the local copy after the move: it holds member data.`);
+  return 0;
+}
+
+const HELP = `ARBOR on AWS. Usage: npm run aws -- <command>
+
+  settings                 create or check .local/aws/settings.json (the stack's settings)
+  check                    credentials, region, stack state and the next step
+  deploy <package.zip>     set up or update everything to match the settings and this release
+                           (first time: creates the stack, builds, starts the site; later: builds,
+                           applies database changes with a snapshot first, rolls out)
+  status                   stack state, running release, site health
+  rollback <tag>           go back to an earlier release (database changes stay)
+  server <command> [arg]   run on the app server: status, logs [N], restart, backup,
+                           check-migrations [tag], migrate <tag>, promote-owner <email>
+  secret <NAME> < file     save an integration key (${INTEGRATION_KEYS.join(', ')})
+  card-key < file          save ACCESS_CARD_HASH_KEY copied from the RIT site (before the first deploy)
+  upload-dump <file>       upload a pg_dump -Fc file of the RIT database for DatabaseSetup "restore"
+
+Exit codes: 0 done, 1 failed, 3 a person needs to act (the message says what).
+Guide: docs/AWS-DEPLOYMENT.md`;
+
+export async function main(argv) {
+  const [command, ...args] = argv;
+  try {
+    switch (command) {
+      case 'settings': return await cmdSettings();
+      case 'check': return await cmdCheck();
+      case 'deploy': return await cmdDeploy(args[0]);
+      case 'status': return await cmdStatus();
+      case 'rollback': return await cmdRollback(args[0]);
+      case 'server': return await cmdServer(args);
+      case 'secret': return await cmdSecret(args[0]);
+      case 'card-key': return await cmdCardKey(args);
+      case 'upload-dump': return await cmdUploadDump(args[0]);
+      default: say(HELP); return command && command !== 'help' ? 1 : 0;
+    }
+  } catch (error) {
+    if (error instanceof NeedsPerson) { console.error(`\nNEEDS A PERSON: ${error.message}`); return 3; }
+    if (error instanceof Failed) { console.error(`\nFAILED: ${error.message}`); return 1; }
+    throw error;
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href)
+  main(process.argv.slice(2)).then((code) => { process.exitCode = code; });

@@ -7,8 +7,10 @@ permission-controlled workspace with an audit trail for changes.
 <p align="center"><a href="docs/SPONSOR-HANDOFF.md"><img src="docs/assets/route-studio.svg" alt="Run the studio" width="32%"></a> <a href="#run-the-demo"><img src="docs/assets/route-demo.svg" alt="Run the demo" width="32%"></a> <a href="docs/rles-team-quick-start.md"><img src="docs/assets/route-rit-site.svg" alt="Use the RIT site" width="32%"></a></p>
 
 **New here?** Start with [Get Started](docs/GET-STARTED.md). It covers setup,
-running and testing, and has instructions for AI coding agents
-([AGENTS.md](AGENTS.md)).
+running and testing. We recommend working with an AI coding agent: the project,
+the [AWS setup](docs/AWS-DEPLOYMENT.md#2-set-up-with-an-ai-agent-recommended) and
+[reader setup](docs/HARDWARE-GUIDE.md#setting-up-with-an-ai-agent) all have
+instructions written for agents ([AGENTS.md](AGENTS.md)).
 
 Studio owners start with the illustrated, beginner-first
 [sponsor guide](docs/SPONSOR-HANDOFF.md) (also a
@@ -73,7 +75,7 @@ ARBOR works today, but a few launch steps are still open. Check these against th
 ## Documentation
 
 - [Get started](docs/GET-STARTED.md): set up, run, test (`npm run verify`), and instructions for AI agents
-- [AWS deployment](docs/AWS-DEPLOYMENT.md): the studio's hosting: S3 + CloudFront, EC2 behind a load balancer, RDS, one CloudFormation stack
+- [AWS deployment](docs/AWS-DEPLOYMENT.md): the studio's hosting: S3 + CloudFront, EC2 behind a load balancer, RDS, one CloudFormation stack. An AI agent can run the whole setup with `npm run aws` (recommended); manual steps included
 - [Source handoff](docs/SOURCE-HANDOFF.md): package contents, moving off RIT's server, recovery, known limitations
 - [Backend and server guide](docs/BACKEND-GUIDE.md): architecture, API, sign-in, configuration, testing, Stripe, PostgreSQL, production
 - [Hardware guide](docs/HARDWARE-GUIDE.md): parts, wiring, firmware, Orange Pi gateway, adding readers

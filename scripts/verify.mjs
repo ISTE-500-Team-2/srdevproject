@@ -124,6 +124,7 @@ async function verify(mode) {
   for (const file of deployTests)
     await run(file, file.replace(/\.py$/, ''), ['python3', `deploy/${file}`]);
   await run('rles-edge.test.mjs', 'rles-edge', [process.execPath, '--test', 'deploy/rles-edge.test.mjs']);
+  await run('AWS setup tool (npm run aws)', 'aws-tool', [process.execPath, '--test', 'deploy/aws/arbor-aws.test.mjs']);
   await run('Shell syntax', 'shell-syntax', ['bash', '-c', 'bash -n deploy/deploy-arbor.sh && bash -n deploy/aws/host/arbor && bash -n scripts/package-source.sh']);
 
   if (mode !== 'quick') {
@@ -162,7 +163,7 @@ async function verify(mode) {
       : skipped('AWS server tool (shellcheck)', 'install shellcheck or uv'));
     const lint = onPath('cfn-lint') ? ['cfn-lint'] : onPath('uvx') ? ['uvx', 'cfn-lint==1.38.0'] : null;
     results.push(lint
-      ? await step('AWS template (cfn-lint)', 'aws-cfn-lint', [...lint, 'deploy/aws/arbor.yaml'])
+      ? await step('AWS templates (cfn-lint)', 'aws-cfn-lint', [...lint, 'deploy/aws/arbor.yaml', 'deploy/aws/agent-access.yaml'])
       : skipped('AWS template (cfn-lint)', 'install cfn-lint or uv'));
   }
   return finish(results);

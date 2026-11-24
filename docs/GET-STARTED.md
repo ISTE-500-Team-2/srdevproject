@@ -23,8 +23,8 @@ ARBOR is The Collaboratory's member website and staff workspace: memberships, re
 | See the site running on my computer | [§3](#3-run-the-site-on-your-computer) (about 5 minutes) |
 | Change the code | §3, then [§4](#4-check-your-work) and the [Backend guide](BACKEND-GUIDE.md) |
 | Hand the work to an AI coding agent | [§6](#6-working-with-an-ai-agent) |
-| Host the site for the studio | [AWS deployment](AWS-DEPLOYMENT.md) |
-| Set up or repair a card reader | [Hardware guide](HARDWARE-GUIDE.md) |
+| Host the site for the studio | [AWS deployment](AWS-DEPLOYMENT.md). Recommended: an AI agent runs it ([§2 there](AWS-DEPLOYMENT.md#2-set-up-with-an-ai-agent-recommended)) |
+| Set up or repair a card reader | [Hardware guide](HARDWARE-GUIDE.md). Recommended: with an AI agent ([how](HARDWARE-GUIDE.md#setting-up-with-an-ai-agent)) |
 | Understand the source package and what's missing | [Source handoff](SOURCE-HANDOFF.md) |
 | Understand the data | [Database overview](SPONSOR-DATABASE-OVERVIEW.md) |
 
@@ -98,7 +98,11 @@ This runs the same checks GitHub runs on every pull request: builds, type checks
 
 ## 6. Working with an AI agent
 
-The project is set up so a coding agent (Claude Code, Codex, Cursor, GitHub Copilot and similar) can set itself up, run the site, test its changes and report back without help. You need Node and Docker installed and Docker running. The agent needs no keys or accounts.
+**We recommend using an AI coding agent for both development and setup.** The project is built so an agent (Claude Code, Codex, Cursor, GitHub Copilot and similar) can do the work end to end and stop only where a person is needed:
+
+- **Code:** it sets itself up, runs the site, tests its changes and reports back. You need Node and Docker installed and Docker running. It needs no keys or accounts.
+- **Hosting on AWS:** it sets up the whole site with `npm run aws`, releases updates and runs the server. You give it limited AWS access and answer a few questions. See [AWS-DEPLOYMENT.md §2](AWS-DEPLOYMENT.md#2-set-up-with-an-ai-agent-recommended).
+- **Card readers:** with a reader plugged into the computer, it can flash the firmware and walk you through the rest. See [HARDWARE-GUIDE.md](HARDWARE-GUIDE.md#setting-up-with-an-ai-agent).
 
 **How the agent finds its instructions.** `AGENTS.md` in the project root sends agents to [§7](#7-instructions-for-agents). Most agents read that file on their own; Claude Code reads `CLAUDE.md`, which points to the same place.
 
@@ -106,9 +110,9 @@ The project is set up so a coding agent (Claude Code, Codex, Cursor, GitHub Copi
 
 > Read AGENTS.md and docs/GET-STARTED.md §7. Run `npm run verify` and tell me if anything fails. Then [describe the change you want]. When you're done, run `npm run verify` again and summarize what you changed and what the checks showed.
 
-**What to keep away from an agent.** It doesn't need, and shouldn't get, AWS keys, Stripe or SendGrid keys, the RIT server, the live database or the Orange Pi. Deployments and anything touching real member records are a person's job; the guides for those are written for people.
+**What to keep away from an agent.** For code work it doesn't need, and shouldn't get, any keys, the RIT server, the live database or the Orange Pi. For hosting, give it the limited AWS access in [AWS-DEPLOYMENT.md §2](AWS-DEPLOYMENT.md#give-the-agent-limited-access), never your administrator sign-in. Give keys as files, never in the chat. Deleting anything, restoring backups and decisions about real member records stay with a person; the agent asks first.
 
-**What an agent can't test.** Real email delivery, real card payments, the AWS stack in a real account and the physical readers. Ask the agent to tell you plainly when a change touches one of these.
+**What an agent can't check on its own.** Whether a real email arrived, whether a real card payment went through, and what a physical reader does. Ask the agent to tell you plainly when a change touches one of these.
 
 ## 7. Instructions for agents
 
@@ -175,7 +179,7 @@ Add or update tests with every behavior change:
 
 ### Rules
 
-- **Never connect to anything outside this computer.** No RIT server (RLES, `arbor_email_dev`), no Orange Pi, no AWS, no Stripe or SendGrid with real keys. Development and tests use only the local Docker databases.
+- **Never connect to anything outside this computer** for development and tests: no RIT server (RLES, `arbor_email_dev`), no Orange Pi, no AWS, no Stripe or SendGrid with real keys. Use only the local Docker databases. Two exceptions, only when the person asks: setting up or running the AWS hosting ([AWS-DEPLOYMENT.md §3](AWS-DEPLOYMENT.md#3-instructions-for-agents)), and setting up readers or the Orange Pi ([HARDWARE-GUIDE.md](HARDWARE-GUIDE.md#instructions-for-agents)).
 - **Never run the `ddl/` scripts** against any database you didn't just create. They drop and recreate tables.
 - **Never edit an existing file in `database/migrations/`**, not even a comment: the migration runner checks each file's exact contents. To change the schema, add a new file whose name sorts after every existing one (files run in alphabetical order; some numbers appear twice, which is fine), e.g. `063_short_description.sql`, and a test for it.
 - **Keep the database design.** The members table is `"user"`: singular and quoted. Don't rename tables or columns to fit a naming convention, and change the schema only through a new migration.

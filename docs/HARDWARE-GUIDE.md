@@ -8,6 +8,7 @@ What the backend expects from readers (request signing, heartbeats, reader setup
 
 ## Contents
 
+- [Setting up with an AI agent](#setting-up-with-an-ai-agent) (recommended)
 1. [System overview](#1-system-overview)
 2. [Parts list](#2-parts-list)
 3. [Wiring](#3-wiring)
@@ -18,6 +19,35 @@ What the backend expects from readers (request signing, heartbeats, reader setup
 8. [Verification](#8-verification)
 9. [Troubleshooting](#9-troubleshooting)
 10. [Known gaps](#10-known-gaps)
+
+## Setting up with an AI agent
+
+We recommend doing reader setup with an AI coding agent (Claude Code, Codex, Cursor or similar). Most of the work is command-line steps an agent does reliably: finding the USB port, backing up the chip, flashing, setting Wi-Fi, making keys, writing the Pi's configuration and running the checks. A person does the physical parts and anything that needs an account.
+
+| A person | The agent |
+|---|---|
+| Wires the reader ([§3](#3-wiring)) and plugs it into the agent's computer by USB | Finds the port, checks it's the right chip, backs up the whole chip, flashes 1.9.1 and checks the image against `SHA256SUMS` ([§5](#5-reader-firmware)) |
+| Registers the device with RIT by its MAC address (the agent reads the MAC from the chip) | Sets the hostname, and gives the person the exact `provision.py` command for Wi-Fi, which they run so they type the password themselves |
+| Creates the reader in the website (Reader access → Add reader → *Advanced manual setup*) and saves the backend secret in a file | Generates the link key, loads it over USB, and writes the Pi's controller config or profile ([§7](#7-adding-another-reader)). The person sets up the agent's SSH access to the Pi |
+| Taps cards and watches the LEDs | Runs the checks in [§8](#8-verification) and reads the statuses back |
+
+A prompt to start with:
+
+> Read AGENTS.md and docs/HARDWARE-GUIDE.md, including "Instructions for agents". A [big / mini] reader is plugged into this computer by USB. Back it up, flash firmware 1.9.1 and set it up as a new reader following §7. Tell me each step you need me to do. Never show Wi-Fi passwords or keys.
+
+The 1.9.1 manual sequence in §7 has not yet been run end to end on a brand-new reader, so go one step at a time and check each result.
+
+### Instructions for agents
+
+These apply when the person asks you to set up or repair a reader or the gateway. They're the hardware exception to "never connect to the Orange Pi" in [GET-STARTED.md §7](GET-STARTED.md#7-instructions-for-agents).
+
+- **Back up before writing.** Read the whole chip first (`esptool read-flash`) into `.local/hardware/`, which git ignores, and tell the person where it is. It holds the Wi-Fi password and link key.
+- **Check the port first.** Run `esptool --port PORT chip-id` and confirm the chip type matches the board (ESP32 for the big reader, ESP32-C3 for the mini) before writing anything.
+- **Use the released images** in `firmware/arbor_reader/dist/1.9.1/` and check them against `SHA256SUMS`. Build from source only if the person asks, with the exact versions in §5.
+- **Never print or commit secrets.** Wi-Fi passwords, link keys and reader secrets go into owner-only files (`chmod 600`), never on a command line, in the chat or in git. For Wi-Fi, give the person the `provision.py --port PORT --ssid "<network>"` command to run in their own terminal, where it asks for the password. If they'd rather you run it, they save the password in a one-line file and you run `python3 provision.py --port PORT --ssid "<network>" < that-file`; offer to delete the file afterwards.
+- **On the Orange Pi,** change only what the task needs. Don't replace its TLS certificate (the mini's firmware trusts that exact certificate), and run `install_setup.py` without `--apply` first.
+- **Ask before** updating a reader over the air, changing a running reader's link key, or connecting any door strike or relay (untested, [§4](#4-door-strike-and-relay-tested-vs-untested)).
+- **Report exactly what you saw:** the card was read, the Pi answered, the website allowed it, or something physically switched. Each is a separate step, and none proves the next.
 
 ## 1. System overview
 

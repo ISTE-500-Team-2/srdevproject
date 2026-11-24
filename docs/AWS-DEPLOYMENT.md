@@ -6,22 +6,26 @@
 
 This is the team's original AWS plan (Jira SDTA-211), built as one CloudFormation stack. During the project the site ran on RIT's RLES servers to avoid cloud costs; this guide moves it to an AWS account the studio owns.
 
+**We recommend letting an AI coding agent do the setup ([§2](#2-set-up-with-an-ai-agent-recommended)).** One command, `npm run aws`, runs every step and stops only where a person is needed. The manual steps are in §4–§10 for anyone who prefers to do it by hand.
+
 ## Contents
 
 1. [What gets built](#1-what-gets-built)
-2. [Before you start](#2-before-you-start)
-3. [First pass: network, database and build pipeline](#3-first-pass-network-database-and-build-pipeline)
-4. [Build a release](#4-build-a-release)
-5. [Choose the database: new or moved from RLES](#5-choose-the-database-new-or-moved-from-rles)
-6. [Second pass: servers, load balancer and CloudFront](#6-second-pass-servers-load-balancer-and-cloudfront)
-7. [Email, payments and readers](#7-email-payments-and-readers)
-8. [First administrator](#8-first-administrator)
-9. [Releasing updates](#9-releasing-updates)
-10. [Backups and recovery](#10-backups-and-recovery)
-11. [Day-to-day operation](#11-day-to-day-operation)
-12. [Costs](#12-costs)
-13. [Troubleshooting](#13-troubleshooting)
-14. [What has been tested](#14-what-has-been-tested)
+2. [Set up with an AI agent (recommended)](#2-set-up-with-an-ai-agent-recommended)
+3. [Instructions for agents](#3-instructions-for-agents)
+4. [Before you start](#4-before-you-start) (manual setup, §4–§10)
+5. [First pass: network, database and build pipeline](#5-first-pass-network-database-and-build-pipeline)
+6. [Build a release](#6-build-a-release)
+7. [Choose the database: new or moved from RLES](#7-choose-the-database-new-or-moved-from-rles)
+8. [Second pass: servers, load balancer and CloudFront](#8-second-pass-servers-load-balancer-and-cloudfront)
+9. [Email, payments and readers](#9-email-payments-and-readers)
+10. [First administrator](#10-first-administrator)
+11. [Releasing updates](#11-releasing-updates)
+12. [Backups and recovery](#12-backups-and-recovery)
+13. [Day-to-day operation](#13-day-to-day-operation)
+14. [Costs](#14-costs)
+15. [Troubleshooting](#15-troubleshooting)
+16. [What has been tested](#16-what-has-been-tested)
 
 ## 1. What gets built
 
@@ -54,7 +58,95 @@ Also created: an ECR image repository, a CodeBuild project that builds each rele
 
 No servers accept SSH. Administration is through **AWS Systems Manager Session Manager** in the browser.
 
-## 2. Before you start
+## 2. Set up with an AI agent (recommended)
+
+The easiest and least error-prone way to set this up is to let an AI coding agent do it: Claude Code, Codex, Cursor or similar. The whole setup is one command, `npm run aws`, built for agents. Each step checks where things stand before acting, waits for AWS on its own, and is safe to rerun. When only a person can act, it stops with **NEEDS A PERSON** and says exactly what to do. The manual route ([§4–§10](#4-before-you-start)) does the same steps by hand in the AWS console and takes an afternoon of careful work.
+
+### What only a person can do
+
+| When | What | Time |
+|---|---|---|
+| Before | Open the studio's AWS account, turn on MFA for the root user, and set a budget alert ([§4](#4-before-you-start)) | 20 min |
+| Before | Give the agent limited access (below) | 10 min |
+| Before | Answer the agent's setup questions: contact and sender addresses, the web address, and whether to move the RIT records | 5 min |
+| If moving the RIT records | A team member exports the database and the card key from the RIT server ([§7](#7-choose-the-database-new-or-moved-from-rles)) and hands both files over privately | 15 min |
+| With your own domain | Add the DNS records the agent gives you at your domain provider (not needed when the domain's DNS is in Route 53) | 10 min |
+| After the site is up | Open a SendGrid account and verify the sender domain; open a Stripe account if you take payments ([§9](#9-email-payments-and-readers)). Save each key in a file for the agent; never paste keys into the chat | 30 min |
+| After the site is up | Sign up on the site as the owner; the agent then makes that account the administrator | 5 min |
+| Any time | Approve anything that deletes data, restores a backup, raises the monthly cost or replaces the card key | — |
+
+### Give the agent limited access
+
+Don't give the agent your own administrator sign-in.
+
+1. In the AWS console: **CloudFormation → Create stack → With new resources**. Upload `deploy/aws/agent-access.yaml`, name the stack `arbor-agent-access`, acknowledge that it creates IAM resources, and submit. It finishes in about a minute. Keep its **Outputs** tab open.
+2. **IAM → Users → Create user** named `arbor-agent`, without console access. Choose **Attach policies directly** and pick **`arbor-agent`**.
+3. Open the user → **Security credentials → Create access key → Command Line Interface**. On the computer the agent uses, run `aws configure --profile arbor-agent`, paste the key yourself, and choose region `us-east-1`. The key stays in `~/.aws/credentials`, not in the chat.
+
+With this access the agent can create and update the ARBOR stack, build releases, save integration keys and run the server tool. It can't delete the stack or the database, read the database password or the sign-in key, change IAM, or reach anything else in the account. Every role the stack creates is capped, so even a changed template can't widen what the servers can do.
+
+These limits stop mistakes; they aren't a sandbox. Anyone who can deploy ARBOR can change what ARBOR does, so look over any change an agent proposes to `deploy/aws/` before it's deployed. If you'd rather give the agent administrator access, use a separate AWS account that holds only ARBOR (AWS Organizations), so nothing else is within reach.
+
+When setup is done, delete the access key (**IAM → Users → arbor-agent → Security credentials**). Make a new one the next time you want the agent's help.
+
+### Start the agent
+
+On the agent's computer, install the [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) and Node 24 ([GET-STARTED.md §2](GET-STARTED.md#2-install-the-tools)). Unzip the source package, open the agent in that folder, and paste:
+
+> Set up ARBOR on AWS by following docs/AWS-DEPLOYMENT.md §3. Use AWS_PROFILE=arbor-agent. From the arbor-agent-access stack: CloudFormationRoleArn is `<paste>` and RoleBoundaryArn is `<paste>`. The source package is `<path to the .zip>`. Ask me the setup questions first. Whenever the tool says NEEDS A PERSON, stop and tell me exactly what to do.
+
+The first setup takes about an hour, mostly waiting for AWS. A test run costs a few dollars. Deleting a stack is your step: the agent can't, and will tell you how.
+
+## 3. Instructions for agents
+
+This section is for AI agents setting up or running ARBOR on AWS. The rules in [GET-STARTED.md §7](GET-STARTED.md#7-instructions-for-agents) still apply. This section is the exception to "never connect to AWS", and applies only when the person asked you to set up or run the hosting.
+
+### Before running anything
+
+1. Confirm which AWS profile to use, and run every command with it: `AWS_PROFILE=<profile> npm run aws -- ...`. Never ask for access keys in the chat. If `check` reports missing credentials, ask the person to set up the profile ([§2](#give-the-agent-limited-access)).
+2. `npm run aws -- settings` creates `.local/aws/settings.json`. Fill it with the person's answers; ask, don't invent addresses or domains. With limited access, set `cloudFormationRoleArn` and `parameters.RolePermissionsBoundary` to the agent-access stack's two outputs.
+3. `npm run aws -- check` shows the account, the stack's state and the next step.
+
+### Set up and update
+
+- `npm run aws -- deploy <package.zip>` does the first setup and every later update. Rerun it after each step the person finishes. The package must be one made by `scripts/package-source.sh`.
+- Steps are slow: creating takes about 15 minutes, a build 10–15, the second pass 20–30. Run the command in the background, save its output to a file, and wait for it to finish. If it's interrupted, run it again; it waits for anything still in progress.
+- **Exit code 3** (`NEEDS A PERSON`): stop and pass the message on in plain words. Continue only after the person says it's done.
+- **Exit code 1** (`FAILED`): read the reasons it printed and [§15](#15-troubleshooting). Fix only what's yours (settings, package), and don't retry the same thing more than once.
+
+### Keys and member data
+
+- Keys arrive in files the person makes: `npm run aws -- secret SENDGRID_API_KEY < file`. Never put a key on a command line, in the settings file, in the chat or in a commit. Offer to delete the key file afterwards.
+- The RIT database dump: `npm run aws -- upload-dump <file>`, then set `DatabaseSetup` to `restore` and `RestoreDumpKey` as it prints. Delete local copies afterwards; the file holds member data.
+- The card key: `npm run aws -- card-key < file`, only before the first deploy.
+
+### Only with the person's explicit go-ahead
+
+- Deleting anything. The tool can't, and the limited access doesn't allow it; the person deletes in the console.
+- Setting `DeletionProtection` to `"false"`, restoring a backup (`RestoreFromSnapshot`), or `card-key --replace-running`.
+- Anything that raises the monthly cost: a bigger `InstanceType` or `DatabaseInstanceClass`, `DatabaseMultiAz`, or new AWS resources.
+- Deploying changes to `deploy/aws/arbor.yaml` or `agent-access.yaml`. Show the person the change first.
+- Live payments. This release accepts Stripe test keys only.
+
+### Running the site
+
+| Task | Command |
+|---|---|
+| State, release and health | `npm run aws -- status` |
+| Recent app logs | `npm run aws -- server logs 200` |
+| Restart after changing a key | `npm run aws -- server restart` (`secret` does this for you) |
+| Manual database snapshot | `npm run aws -- server backup` |
+| Make the first administrator | `npm run aws -- server promote-owner <owner's email>` (after they sign up and confirm) |
+| Release an update | `npm run aws -- deploy <new package.zip>` (applies database changes after a snapshot) |
+| Go back to an earlier release | `npm run aws -- rollback <tag>` |
+
+### Reporting back
+
+Give the site address, the release tag, the commands you ran, and what still waits on the person. Don't say email works until the person has received a real sign-up email, or that payments work until a Stripe test payment shows up in Stripe.
+
+## 4. Before you start
+
+Sections 4–10 are the manual route. `npm run aws -- deploy` ([§2](#2-set-up-with-an-ai-agent-recommended)) runs the same steps; these sections are also the reference for what it does.
 
 | You need | Notes |
 |---|---|
@@ -62,12 +154,12 @@ No servers accept SSH. Administration is through **AWS Systems Manager Session M
 | Region **us-east-1 (N. Virginia)** | Needed for an automatic certificate on your own domain. Other regions work with the CloudFront address or a certificate made separately in us-east-1 |
 | The source package | `arbor-source-<label>-<commit>.zip` from the team (see [SOURCE-HANDOFF.md](SOURCE-HANDOFF.md)) |
 | Optional: a domain | E.g. `members.yourstudio.com`. Easiest if its DNS is in Route 53; otherwise you add one CNAME record |
-| A SendGrid account | Sign-up confirmation email needs it ([section 7](#7-email-payments-and-readers)) |
+| A SendGrid account | Sign-up confirmation email needs it ([section 9](#9-email-payments-and-readers)) |
 | Optional: Stripe test keys | Payments are test mode only in this release |
 
 Set an AWS budget alert first (**Billing → Budgets**, e.g. $75/month) so surprises show up early.
 
-## 3. First pass: network, database and build pipeline
+## 5. First pass: network, database and build pipeline
 
 1. Open **CloudFormation → Create stack → With new resources**, upload `deploy/aws/arbor.yaml`.
 2. Stack name: `arbor` (lowercase; it prefixes every resource).
@@ -80,7 +172,7 @@ Set an AWS budget alert first (**Billing → Budgets**, e.g. $75/month) so surpr
 
 About 15 minutes. **Outputs** then shows `SourceBucket`, `BuildProject`, `CardKeySecret` and `IntegrationsSecret`.
 
-## 4. Build a release
+## 6. Build a release
 
 1. In **S3**, open the `SourceBucket`. Upload the source package as **`source/arbor-source.zip`** (rename it; the build always reads that key).
 2. In **CodeBuild**, open the `BuildProject` → **Start build**. It takes 10–15 minutes.
@@ -92,7 +184,7 @@ About 15 minutes. **Outputs** then shows `SourceBucket`, `BuildProject`, `CardKe
 
 The build makes the server image (pushed to ECR) and uploads the website to the site bucket. It uses the exact versions pinned in the source.
 
-## 5. Choose the database: new or moved from RLES
+## 7. Choose the database: new or moved from RLES
 
 ### New studio database
 
@@ -116,12 +208,12 @@ Do this in a quiet period; anything changed on RLES after the dump is not moved.
 
 Members keep their passwords. Everyone signs in again once, because the sign-in key is new.
 
-## 6. Second pass: servers, load balancer and CloudFront
+## 8. Second pass: servers, load balancer and CloudFront
 
 1. **CloudFormation → arbor → Update → Use current template.**
 2. Set:
    - **ImageTag:** the tag from the build.
-   - **DatabaseSetup / RestoreDumpKey:** from section 5.
+   - **DatabaseSetup / RestoreDumpKey:** from section 7.
    - **Web address (optional):**
      - Domain with DNS in Route 53 (stack in us-east-1): **DomainName** + **HostedZoneId**. The certificate and DNS record are created for you.
      - Domain elsewhere: request a certificate for it in **ACM in us-east-1**, validate it with the CNAME ACM gives you, then set **DomainName** + **CertificateArn**. After the update, add a CNAME from your domain to the `CloudFrontDomain` output.
@@ -130,9 +222,11 @@ Members keep their passwords. Everyone signs in again once, because the sign-in 
 
 When the stack reaches `UPDATE_COMPLETE`, the server has set up the database, checked that every migration is applied, started the app and passed its health check. If any of that fails, CloudFormation rolls the update back on its own. **Outputs → SiteUrl** is your site.
 
-## 7. Email, payments and readers
+## 9. Email, payments and readers
 
 All keys go in the `IntegrationsSecret` (`arbor/integrations`): **Secrets Manager → Retrieve secret value → Edit**, fill only what you use, save. Then restart the app: **EC2 → Instances → arbor-app → Connect → Session Manager → Connect**, and run `sudo arbor restart`.
+
+With the tool, save each key from a file and it restarts the app for you: `npm run aws -- secret SENDGRID_API_KEY < sendgrid-key.txt`.
 
 | Key | Value |
 |---|---|
@@ -163,7 +257,7 @@ Check: sign up with a real address; the confirmation arrives; the SendGrid activ
 
 If records were moved from RLES with the old card key, existing readers and cards keep working once the Pi points here.
 
-## 8. First administrator
+## 10. First administrator
 
 1. Sign up on the site with the owner's email and confirm it.
 2. Open a Session Manager shell on the app server and run:
@@ -176,7 +270,11 @@ If records were moved from RLES with the old card key, existing readers and card
 
 It refuses if the account isn't confirmed or an administrator already exists. After a move from RLES, use the existing administrator accounts instead.
 
-## 9. Releasing updates
+## 11. Releasing updates
+
+**With the tool (or an agent):** make the package from the reviewed commit (`scripts/package-source.sh <label> <commit>`), then `npm run aws -- deploy <package.zip>`. It builds the release, checks for database changes, takes a snapshot and applies them if there are any, then rolls the new release out. `npm run aws -- rollback <tag>` goes back to an earlier release.
+
+**By hand:**
 
 1. Make the package from the reviewed commit: `scripts/package-source.sh <label> <commit>`.
 2. Upload it as `source/arbor-source.zip`, start the build, note the new tag.
@@ -191,7 +289,7 @@ It refuses if the account isn't confirmed or an administrator already exists. Af
 
 **Rolling back an app release:** update the stack with the previous ImageTag. Leave migrations in place; the older release runs on the newer schema. Don't restore a database backup to undo an app release.
 
-## 10. Backups and recovery
+## 12. Backups and recovery
 
 | What | How | Kept |
 |---|---|---|
@@ -213,9 +311,9 @@ Copy snapshots to another region or account for disaster recovery (**RDS → Sna
 
 Anything written after the chosen snapshot is lost.
 
-## 11. Day-to-day operation
+## 13. Day-to-day operation
 
-From a Session Manager shell on the app server:
+From a Session Manager shell on the app server, or from your computer with `npm run aws -- server <command>` (all except `psql`):
 
 | Command | Does |
 |---|---|
@@ -232,7 +330,7 @@ From a Session Manager shell on the app server:
 - **Patching:** RDS applies minor PostgreSQL updates in the Sunday maintenance window. Every stack update re-reads the latest Amazon Linux 2023 image; when a newer one exists, the app server is replaced with a patched one (rolling, the site stays up). Run a stack update with unchanged parameters once a month.
 - **Scaling:** one server handles the studio's load comfortably (load test: 500 members, 45,000 requests, no errors). Sign-in rate limits are kept per server, so add servers only together with a shared limit store.
 
-## 12. Costs
+## 14. Costs
 
 Approximate monthly cost in us-east-1 at on-demand prices, with light traffic. Check the [AWS Pricing Calculator](https://calculator.aws/) before committing.
 
@@ -246,7 +344,7 @@ Approximate monthly cost in us-east-1 at on-demand prices, with light traffic. C
 
 Optional extras: Multi-AZ database (**DatabaseMultiAz**) about +$14; Route 53 hosted zone $0.50; each build a few cents. The design avoids a NAT gateway (about $33/month) by giving the app server a public address with no open inbound ports.
 
-## 13. Troubleshooting
+## 15. Troubleshooting
 
 | Symptom | Check |
 |---|---|
@@ -257,12 +355,12 @@ Optional extras: Multi-AZ database (**DatabaseMultiAz**) about +$14; Route 53 ho
 | Sign-up email never arrives | `EmailEnabled` true? `SENDGRID_API_KEY` set and `sudo arbor restart` run? Sender domain authenticated? `sudo arbor logs` for "provider refused" |
 | SendGrid webhook 401 | Verification key in `SENDGRID_WEBHOOK_PUBLIC_KEY` doesn't match the one SendGrid shows |
 | Stripe webhook 400 `INVALID_SIGNATURE` | `whsec_` from a different endpoint |
-| Readers stopped after the move | Card key not copied (section 5), or the Pi still points at RLES |
+| Readers stopped after the move | Card key not copied (section 7), or the Pi still points at RLES |
 | CodeBuild fails at `VERSION.txt is missing` | Upload a package made by `scripts/package-source.sh`, not a GitHub download |
 
 More app-level troubleshooting: [BACKEND-GUIDE.md §15](BACKEND-GUIDE.md#15-troubleshooting).
 
-## 14. What has been tested
+## 16. What has been tested
 
 | Part | How it was checked |
 |---|---|
@@ -271,7 +369,9 @@ More app-level troubleshooting: [BACKEND-GUIDE.md §15](BACKEND-GUIDE.md#15-trou
 | Server tool | Run for real against stand-ins (TLS-only PostgreSQL requiring certificate verification like RDS, a local registry for ECR, a stub `aws` command): new database setup with all migrations, app start and health check, rolling-update boot on an existing database, `migrate` with snapshot, `promote-owner`, and restore from both kinds of dump. This found and fixed two restore problems before handoff |
 | App behind CloudFront | Requests carrying the site's address are accepted, others refused; API responses are never cached; page routing matches the app's own |
 | SendGrid | 168 unit and 742 integration tests pass, including signed webhooks with real ECDSA keys |
-| **Not yet done** | **A full deployment into a real AWS account, and live SendGrid delivery.** Do one end-to-end run (sections 3–8 with a test domain or the CloudFront address) and delete the stack before the studio's real launch |
+| `npm run aws` | 12 tests against a stand-in AWS command that models the stack, builds, secrets and the app server: first setup in the right order, reruns that change nothing, migrations with a snapshot before a release, rollbacks, every stop for a person, secrets never printed or passed on a command line, and server commands limited and quoted |
+| Agent access | `cfn-lint` passes for `agent-access.yaml`; the policy was checked by hand against every AWS call the tool makes |
+| **Not yet done** | **A full deployment into a real AWS account, and live SendGrid delivery.** Do one end-to-end run (an agent with `npm run aws -- deploy`, or §5–§10 by hand) with a test domain or the CloudFront address, then delete the stack before the studio's real launch |
 
 ### Removing everything
 
