@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeEnv,frontendEnv,assertFree,assertNodeVersion,viteArgs } from './dev.mjs';
+import { makeEnv,frontendEnv,assertFree,assertNodeVersion,viteArgs,devDatabase } from './dev.mjs';
 import { createServer } from 'node:net';
 test('demo cannot inherit real sending or shared DB settings',()=>{
  const env=makeEnv({DATABASE_URL:'shared',PGSERVICE:'shared',EMAIL_ENABLED:'true',BREVO_API_KEY:'secret',ENABLE_DEMO_LOGIN:'false'}, {},false);
@@ -45,4 +45,17 @@ test('Vite prints the same origin the API accepts for sign-in',()=>{
   assert.deepEqual(args,['--host','localhost','--port','5173','--strictPort']);
   assert.equal(`http://${args[1]}:${args[3]}`,new URL(env.APP_ORIGIN).origin);
  }
+});
+
+test('ARBOR_DEV_DB gives a copy its own database project and port',()=>{
+ assert.deepEqual(devDatabase(undefined,false),{project:'arbor-team-demo',port:'25434'});
+ assert.deepEqual(devDatabase('',true),{project:'arbor-team-email',port:'25435'});
+ const own=devDatabase('agent-1',false);
+ assert.equal(own.project,'arbor-team-demo-agent-1');
+ assert.ok(Number(own.port)>=26000 && Number(own.port)<27000);
+ assert.deepEqual(devDatabase('agent-1',false),own);
+ assert.notEqual(devDatabase('agent-1',true).project,own.project);
+ const env=makeEnv({ARBOR_DEV_DB:'agent-1'},{},false);
+ assert.equal(env.PGPORT,own.port);assert.equal(env.DEV_DB_PROJECT,own.project);
+ for(const bad of ['Agent','a b','../x','-x','a'.repeat(32)]) assert.throws(()=>devDatabase(bad,false),/ARBOR_DEV_DB/);
 });

@@ -61,6 +61,9 @@ acceptance is not proof of inbox delivery; check Brevo logs when investigating.
 - Demo DB: **25434**, database `arbor_mvc_dev`, Compose project `arbor-team-demo`.
 - Email-test DB: **25435**, database `arbor_email_mvc_dev`, project `arbor-team-email`.
 - Both use local role `arbor_mvc`; isolated synthetic-data databases only.
+- Every copy of the project on this computer shares these databases. `ARBOR_DEV_DB=<name> npm run dev`
+  gives one copy its own (its own Compose project and port); `ARBOR_DEV_DB=<name> npm run dev:stop -- --remove-db`
+  deletes it. See [Get Started](GET-STARTED.md#set-up).
 
 These are separate from the older Docker demo DB on 25432 and shared SSH DB on
 15432. The launcher does not touch either. Ctrl+C stops API/Vite, leaving the

@@ -117,7 +117,9 @@ This section is written for AI coding agents. Follow it exactly.
 ### Set up
 
 1. Check tools: `node -v` must be 24.22.1 or newer and below 25; `docker info` must succeed. If Node is wrong and nvm is available, run `nvm install && nvm use`. If Docker isn't running, tell the user; you can still use `npm run verify -- --quick`.
-2. Run `npm run verify` once before changing anything, so you know which failures (if any) were already there.
+2. If you're in your own copy of the project (a git worktree or a second clone), give it its own sample database: put `ARBOR_DEV_DB=<short-name>` (lowercase letters, digits, dashes) in front of every `npm run dev` and `npm run dev:stop`. Otherwise every copy on the computer shares one database, and your branch's new migrations reach the copies other people use. Only one copy's site can run at a time, because they all use ports 8080 and 5173.
+3. Run `npm run verify` once before changing anything, so you know which failures (if any) were already there. It always uses its own throwaway database, so it's safe in any copy.
+4. If the copy isn't on a branch (`git status` says "Not currently on any branch"), create one before you commit: `git switch -c <short-name>`.
 
 Don't run `npm ci` or `npm install` yourself unless a check tells you to. `npm run dev` and `npm run verify` install packages when the lockfiles change.
 
@@ -132,7 +134,7 @@ for i in $(seq 1 120); do curl -sf http://localhost:5173/api/config >/dev/null &
 curl -sf http://localhost:8080/api/health
 ```
 
-If the loop ends without success, read `.local/dev.log`. Stop the site with `npm run dev:stop`. It shuts down the API and the website and frees ports 8080 and 5173. Don't stop it with `kill` on the npm process: npm doesn't pass the signal on, and the API and website keep running.
+If the loop ends without success, read `.local/dev.log`. Stop the site with `npm run dev:stop` (with the same `ARBOR_DEV_DB=` in front if you used one). When you're finished with your own database, `ARBOR_DEV_DB=<short-name> npm run dev:stop -- --remove-db` deletes it; it never touches the shared one. It shuts down the API and the website and frees ports 8080 and 5173. Don't stop it with `kill` on the npm process: npm doesn't pass the signal on, and the API and website keep running.
 
 In a browser, open http://localhost:5173 and click **Member demo** or **Admin demo**.
 
@@ -146,7 +148,7 @@ CSRF=$(node -p 'require("./.local/session.json").data.csrfToken')
 curl -sf http://localhost:8080/api/me/overview -H "Authorization: Bearer $TOKEN"
 ```
 
-Requests that change data (POST, PUT, PATCH, DELETE) also need `-H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json'` and a JSON body. The token lasts 15 minutes; sign in again when you get a 401. Endpoints are wired in `backend/src/routes.ts`, which also mounts the feature route modules it imports (`billing/routes.ts`, `trainingClasses.ts` and others).
+Requests that change data (POST, PUT, PATCH, DELETE) also need `-H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json'` and a JSON body. The token lasts 15 minutes; sign in again when you get a 401. Endpoints are wired in `backend/src/routes.ts`, which also mounts the feature route modules it imports (`billing/routes.ts`, `trainingClasses.ts` and others). Routes are written without the `/api` prefix, so search for `"/health"`, not `/api/health`.
 
 ### Test
 
@@ -157,11 +159,15 @@ Requests that change data (POST, PUT, PATCH, DELETE) also need `-H "X-CSRF-Token
 | You changed `deploy/`, `Dockerfile` or `deploy/aws/` | `npm run verify -- --full` |
 | One backend unit test | `cd backend && npx tsx --test test/permissions.test.ts` |
 | One frontend unit test | `cd frontend && npx vitest run src/lib/analytics.test.ts` |
-| One integration test | `npm run test:db`, then the command it prints; `npm run test:db -- stop` when done |
+| One integration test | `npm run test:db`, then the command it prints; `npm run test:db -- stop` when done. The test database listens on 127.0.0.1 only and needs no password |
 
 When a check fails, `npm run verify` prints the end of its log and the log's path in `.local/verify/`. Read the log before changing code.
 
-Add or update tests with every behavior change. Backend tests use `node:test`; integration tests create and drop their own database, so copy the setup from a neighboring file in `backend/test/integration/`. Frontend tests use Vitest and Testing Library.
+Add or update tests with every behavior change:
+
+- Backend code that reads or writes the database (most endpoints): an integration test in `backend/test/integration/`. Each file creates and drops its own database; copy the setup from a neighboring file.
+- Backend logic that doesn't touch the database: a unit test in `backend/test/`. Both use `node:test`.
+- Website: a Vitest and Testing Library test next to the component (`*.test.tsx`), or in `frontend/test/integration/` for a flow that needs the real API.
 
 ### Rules
 
@@ -198,6 +204,7 @@ Add or update tests with every behavior change. Backend tests use `node:test`; i
 | Test database won't start on port 25436 | Something else uses that port. Run with `ARBOR_TEST_DB_PORT=25499 npm run verify` |
 | Packages look broken after switching branches | Delete `.local/backend-dependencies` and `.local/frontend-dependencies`, then rerun; packages reinstall |
 | Demo buttons missing | You're in email mode (`npm run dev:email`). Use `npm run dev` |
+| `npm run dev` stops with `Migration checksum mismatch` | Another copy or branch applied a different version of that migration to the shared sample database. Use your own: `ARBOR_DEV_DB=<short-name> npm run dev` |
 | A check fails that you didn't touch | Run `npm run verify` on `main` to see whether it fails there too, and report it |
 
 More: [LOCAL-DEVELOPMENT.md](LOCAL-DEVELOPMENT.md) and [BACKEND-GUIDE.md §15](BACKEND-GUIDE.md#15-troubleshooting).

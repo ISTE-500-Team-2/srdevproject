@@ -16,6 +16,7 @@ const emailNames = ['EMAIL_PROVIDER','BREVO_API_KEY','SENDGRID_API_KEY','EMAIL_F
  * from another deployment.
  */
 export function makeEnv(parent, local, email) {
+  const own = devDatabase(parent.ARBOR_DEV_DB, email);
   const env = { ...parent };
   for (const key of Object.keys(env)) {
     if (/^(PG|DATABASE_URL$|EMAIL_|BREVO_|SENDGRID_|JWT_)/i.test(key)) delete env[key];
@@ -27,12 +28,25 @@ export function makeEnv(parent, local, email) {
   Object.assign(env, {
     NODE_ENV:'development', HOST:'127.0.0.1', PORT:'8080', APP_ORIGIN:'http://localhost:5173',
     ENABLE_DEMO_LOGIN: String(!email), EMAIL_ENABLED: String(email),
-    PGHOST:'127.0.0.1', PGPORT:email ? '25435' : '25434', PGUSER:'arbor_mvc',
+    PGHOST:'127.0.0.1', PGPORT:own.port, PGUSER:'arbor_mvc',
     PGDATABASE:email ? 'arbor_email_mvc_dev' : 'arbor_mvc_dev',
     JWT_DEV_KEY_FILE:path.join(root,'.local',email ? 'email-jwt.key' : 'demo-jwt.key'),
   });
-  env.DEV_DB_NAME=env.PGDATABASE; env.DEV_DB_PORT=env.PGPORT;
+  env.DEV_DB_NAME=env.PGDATABASE; env.DEV_DB_PORT=env.PGPORT; env.DEV_DB_PROJECT=own.project;
   return env;
+}
+/**
+ * Every copy of the project on a computer shares one sample database by default. ARBOR_DEV_DB=<name>
+ * gives a copy (for example an agent's worktree) its own database, Compose project and port, so a
+ * branch's new migrations never reach the database other copies use.
+ */
+export function devDatabase(name, email) {
+  const project = email ? 'arbor-team-email' : 'arbor-team-demo';
+  if (!name) return { project, port: email ? '25435' : '25434' };
+  if (!/^[a-z0-9][a-z0-9-]{0,30}$/.test(name))
+    throw new Error('ARBOR_DEV_DB may use lowercase letters, digits and dashes (up to 31 characters).');
+  const offset = createHash('sha256').update(`${project}-${name}`).digest().readUInt16BE(0) % 1000;
+  return { project: `${project}-${name}`, port: String(26000 + offset) };
 }
 /** Strip server-only secrets from the environment inherited by Vite and dependency installation. */
 export function frontendEnv(parent) {
@@ -119,10 +133,10 @@ async function main() {
       const deps=dependencyState(dir);
       if(!deps.current) { await run(process.execPath,[npmCli,'ci','--prefix',dir]); deps.save(); }
     }
-    await run('docker',['compose','-p',email?'arbor-team-email':'arbor-team-demo','-f','compose.dev.yml','up','-d','--wait','db'],{env:{...clean,DEV_DB_NAME:env.DEV_DB_NAME,DEV_DB_PORT:env.DEV_DB_PORT}});
+    await run('docker',['compose','-p',env.DEV_DB_PROJECT,'-f','compose.dev.yml','up','-d','--wait','db'],{env:{...clean,DEV_DB_NAME:env.DEV_DB_NAME,DEV_DB_PORT:env.DEV_DB_PORT}});
     await run(process.execPath,[npmCli,'run','setup:demo','--prefix','backend'],{env});
     console.log(`\nMode: ${email?'REAL EMAIL — demo buttons off':'DEMO — real emails OFF; use Member/Admin demo'}`);
-    console.log(`Local database: ${env.PGDATABASE} at 127.0.0.1:${env.PGPORT}`);
+    console.log(`Local database: ${env.PGDATABASE} at 127.0.0.1:${env.PGPORT} (Docker project ${env.DEV_DB_PROJECT})`);
     console.log('API: http://localhost:8080 | Frontend: http://localhost:5173');
     console.log('Ctrl+C stops the API and Vite. Database and saved data remain.');
     const launch=(args,options)=>{

@@ -181,7 +181,7 @@ async function testDbCommand(action) {
   if (action && action !== 'start') throw new Error('Usage: npm run test:db [-- start|stop]');
   await startTestDb();
   const env = testDbEnv();
-  console.log(`Test database ${testDb.container} is running (data is in memory and disappears on stop).`);
+  console.log(`Test database ${testDb.container} is running on 127.0.0.1 only, with no password (data is in memory and disappears on stop).`);
   console.log('Run one integration test with these settings, for example:\n');
   console.log(`  cd backend && ${Object.entries(env).map(([k, v]) => `${k}=${v}`).join(' ')} \\\n    npx tsx --test test/integration/primary.test.ts\n`);
   console.log('Stop it with: npm run test:db -- stop');
