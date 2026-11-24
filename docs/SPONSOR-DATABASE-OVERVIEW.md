@@ -107,7 +107,7 @@ After any restoration, the operator should verify linked member records, members
 
 Local demos, shared school deployments, and the eventual sponsor installation are separate environments. The October 22 environment inventory identified different datasets behind the public website, NFC demo, and legacy SQL connection. Database names alone do not establish which records are authoritative.
 
-Before any transfer, the team must identify the intended source, inventory records and configuration, rehearse recovery, and review identity and resource mappings. Accounts, access-card identities, payment references, waiver versions, and audit provenance need particular attention. The repository's cutover proposal does not automatically combine datasets or establish that a cutover occurred. The AWS guide describes moving the existing RLES records into a new RDS database from a single dump; changes made on RLES after that dump are not moved. [7, 11]
+Before any transfer, the team must identify the intended source, inventory records and configuration, rehearse recovery, and review identity and resource mappings. Accounts, access-card identities, payment references, waiver versions, and audit provenance need particular attention. The repository's cutover proposal does not automatically combine datasets or establish that a cutover occurred. The AWS guide describes moving the existing records from the team's server at RIT into a new RDS database from a single export; changes made there after the export are not moved. [7, 11]
 
 ### Ongoing responsibilities
 
