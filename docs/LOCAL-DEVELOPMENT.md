@@ -6,7 +6,7 @@ identical in Mac Terminal and Windows PowerShell. Start in the repository root.
 ## Before starting
 
 - Install Node **24 LTS** (`node -v`) and Docker Desktop with Compose v2; start Docker.
-- With nvm: run `nvm install` then `nvm use` from the repository root (`.nvmrc` selects 24.22.1). On Windows, install Node 24 LTS (24.22.1 or newer) or use your Windows version manager. Node 22 and 26 are not the supported project runtime.
+- With nvm: run `nvm install` then `nvm use` from the repository root (`.nvmrc` selects 24.22.1). On Windows, install Node 24 LTS (24.22.1 or newer) or use your Windows version manager. Node 22 and Node 25 or newer are not supported.
 - After switching Node versions, run `npm ci --prefix backend` and `npm ci --prefix frontend` to reinstall dependencies.
 - Use your working branch with the current main changes incorporated. Save your work
   before updating branches. Do not reset your files to follow this guide.
@@ -30,8 +30,10 @@ No SSH connection, shared DB password, or API key is required.
 ## Test signup and real email
 
 1. Copy `.env.example` to `.env.local` in your editor (at the repository root).
-2. Put the team's authorized Brevo key in `BREVO_API_KEY`. Do not commit/share this
-   file or put the key in frontend code. The launcher does not print the key.
+2. Put the team's authorized Brevo key in `BREVO_API_KEY`, or set
+   `EMAIL_PROVIDER=sendgrid` and put a SendGrid key in `SENDGRID_API_KEY`. Do not
+   commit/share this file or put the key in frontend code. The launcher does not
+   print the key.
 3. Stop `npm run dev` with Ctrl+C, then run:
 
 ```sh
@@ -49,10 +51,10 @@ not appear in it, and switching modes cannot flush old demo emails to real peopl
 Create your test account again in email mode. The key in `.env.local` is explicitly
 required; inherited shell API keys are not used. Sender defaults are in the example.
 
-For a remote recipient or gate-review demo, use a separately configured, reachable
-shared development deployment: localhost links point to the recipient's computer.
-This PR does not deploy or configure that server or its public webhook. Provider
-acceptance is not proof of inbox delivery; check Brevo logs when investigating.
+Links in these emails point to localhost, so they only work on this computer. For
+other recipients, use a deployed site ([Backend guide §13](BACKEND-GUIDE.md#13-production-deployment-rles-server),
+[AWS deployment](AWS-DEPLOYMENT.md)). Provider acceptance is not proof of inbox
+delivery; check the Brevo or SendGrid logs when investigating.
 
 ## What runs where
 
@@ -66,13 +68,16 @@ acceptance is not proof of inbox delivery; check Brevo logs when investigating.
   deletes it. See [Get Started](GET-STARTED.md#set-up).
 
 These are separate from the older Docker demo DB on 25432 and shared SSH DB on
-15432. The launcher does not touch either. Ctrl+C stops API/Vite, leaving the
-local database and its volume intact. Run the same command to resume.
+15432. The launcher does not touch either. Ctrl+C, or `npm run dev:stop` from
+another terminal, stops API/Vite, leaving the local database and its volume intact.
+Run the same command to resume.
 
-`.env.local` supplies only email settings in email mode. Ports, origins, mode and
-DB settings are controlled by the launcher so stale shell variables cannot select
-the shared database. Existing direct backend commands still use their own shell
-configuration; this file is not automatically loaded by them.
+`.env.local` supplies the Stripe test settings (`STRIPE_TEST_SECRET_KEY`,
+`STRIPE_STUDIO_WEBHOOK_SECRET`) in both modes, and the email settings in email mode
+only. Stripe values go to the backend, never to Vite. Ports, origins, mode and DB
+settings are controlled by the launcher so stale shell variables cannot select the
+shared database. Direct backend commands use their own shell configuration; they do
+not load this file. Stripe setup for local testing is in [Backend guide §11](BACKEND-GUIDE.md#local-testing).
 
 ## Full Docker preview (optional)
 
@@ -91,8 +96,9 @@ send real email. Do not mix its URL with the launcher instructions above.
 - Setup/migration failure: startup stops. Share the error, not environment values.
 - Can't log in: check backend output and `/api/health`; select demo buttons in demo
   mode. Email-mode accounts must be confirmed first.
-- Email not arriving: check startup says real email ON, then use resend. Check Brevo
-  logs and backend worker errors. Do not keep re-registering the same address.
+- Email not arriving: check startup says real email ON, then use resend. Check the
+  Brevo or SendGrid logs and backend worker errors. Do not keep re-registering the same address.
 - Do not delete volumes or run destructive DDL to fix a generic request error.
 
+Run every check CI runs with `npm run verify` ([Get Started §4](GET-STARTED.md#4-check-your-work)).
 Focused launcher tests: `npm run test:dev`. No email is sent by these tests.

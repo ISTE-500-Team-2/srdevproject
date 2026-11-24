@@ -4,7 +4,7 @@ ARBOR is The Collaboratory’s member site and staff workspace. Members handle
 memberships, reservations and waivers in one place. Staff run the studio from a
 permission-controlled workspace with an audit trail for changes.
 
-<p align="center"><a href="docs/SPONSOR-HANDOFF.md"><img src="docs/assets/route-studio.svg" alt="Run the studio" width="32%"></a> <a href="#run-the-demo"><img src="docs/assets/route-demo.svg" alt="Run the demo" width="32%"></a> <a href="docs/rles-team-quick-start.md"><img src="docs/assets/route-rit-site.svg" alt="Use the RIT site" width="32%"></a></p>
+<p align="center"><a href="docs/AWS-DEPLOYMENT.md"><img src="docs/assets/route-studio.svg" alt="Run the studio" width="32%"></a> <a href="#run-the-demo"><img src="docs/assets/route-demo.svg" alt="Run the demo" width="32%"></a> <a href="docs/rles-team-quick-start.md"><img src="docs/assets/route-rit-site.svg" alt="Use the RIT site" width="32%"></a></p>
 
 **New here?** Start with [Get Started](docs/GET-STARTED.md). It covers setup,
 running and testing. We recommend working with an AI coding agent: the project,
@@ -12,9 +12,8 @@ the [AWS setup](docs/AWS-DEPLOYMENT.md#2-set-up-with-an-ai-agent-recommended) an
 [reader setup](docs/HARDWARE-GUIDE.md#setting-up-with-an-ai-agent) all have
 instructions written for agents ([AGENTS.md](AGENTS.md)).
 
-Studio owners start with the illustrated, beginner-first
-[sponsor guide](docs/SPONSOR-HANDOFF.md) (also a
-[printable PDF](docs/print/ARBOR-Sponsor-Guide.pdf)). Developers can
+The studio's hosting is AWS: [AWS deployment](docs/AWS-DEPLOYMENT.md), set up by an
+AI agent or by hand. Developers can
 [run the demo](#run-the-demo) in one command. Team members reach the shared
 deployment through [RLES](docs/rles-team-quick-start.md).
 
@@ -62,15 +61,27 @@ ARBOR works today, but a few launch steps are still open. Check these against th
 
 ## How it fits together
 
-![Browsers connect over ports 80 and 443 to Caddy, then the ARBOR app, then a private PostgreSQL database, all on one server. The app sends email through Brevo. NFC readers need separate setup and acceptance.](docs/assets/hosting-map.svg)
+```mermaid
+flowchart LR
+    Browser -->|HTTPS| CF[CloudFront]
+    Pi[Orange Pi reader gateway] -->|HTTPS| CF
+    CF -->|website| S3[(S3)]
+    CF -->|/api| ALB[Load balancer] --> EC2[API on EC2] --> RDS[(RDS PostgreSQL)]
+    EC2 --> SendGrid
+    EC2 --> Stripe
+```
 
 | Layer | Built with |
 | --- | --- |
-| Frontend | React 19, TypeScript, Vite 8 |
-| Backend | Express 5, Node.js 24, signed JWT authentication |
-| Data | PostgreSQL 16, versioned migrations, audited staff changes |
-| Hosting | Docker Compose, Caddy HTTPS, persistent database storage |
-| Integrations | Brevo email, Stripe test mode, authenticated reader integration |
+| Frontend | React 19, TypeScript, Vite 8; served from S3 through CloudFront |
+| Backend | Express 5, Node.js 24, signed JWT authentication; on EC2 behind a load balancer |
+| Data | PostgreSQL 16 on RDS, versioned migrations, audited staff changes, daily backups |
+| Hosting | One CloudFormation stack ([deploy/aws](deploy/aws/)), set up and updated with `npm run aws` |
+| Integrations | SendGrid email, Stripe (test mode), NFC readers through an Orange Pi gateway |
+
+During the project the site ran on a server at RIT ([RLES](docs/rles-team-quick-start.md)) with Brevo
+for email. A single-server setup with Docker Compose is kept as a cheaper alternative
+([sponsor guide](docs/SPONSOR-HANDOFF.md)).
 
 ## Documentation
 
@@ -84,9 +95,10 @@ ARBOR works today, but a few launch steps are still open. Check these against th
 <details open>
 <summary><strong>Run the studio</strong></summary>
 
-- [Sponsor setup and operations](docs/SPONSOR-HANDOFF.md) covers AWS Lightsail or any
-  equivalent Ubuntu server, first administrator, backups and recovery. No AI
-  assistant required.
+- [AWS deployment](docs/AWS-DEPLOYMENT.md) sets up and runs the studio's site on AWS,
+  with an AI agent (recommended) or by hand.
+- [Single-server alternative](docs/SPONSOR-HANDOFF.md) runs ARBOR on one Ubuntu server
+  instead, at lower cost.
 - [Team handoff](docs/TEAM-HANDOFF.md) walks through membership and access workflows.
 - [Email notifications](docs/EMAIL-NOTIFICATIONS.md) covers sender, worker and
   notification setup.

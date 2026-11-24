@@ -56,9 +56,9 @@ const patch = (change) => writeFileSync(path.join(dir, 'state.json'), JSON.strin
 function writeSettings(parameters = {}) {
   writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ ...defaultSettings, parameters: { ...defaultSettings.parameters, StudioContactEmail: 'owner@studio.example', ...parameters } }));
 }
-function run(args, input) {
+function run(args, input, cwd) {
   return new Promise((resolve) => {
-    const child = execFile(process.execPath, [tool, ...args], {
+    const child = execFile(process.execPath, [tool, ...args], { cwd,
       env: { ...process.env, ARBOR_AWS_CLI: fake, FAKE_AWS_STATE: path.join(dir, 'state.json'), ARBOR_AWS_SETTINGS: path.join(dir, 'settings.json'), ARBOR_AWS_POLL_MS: '1', ARBOR_AWS_HEALTH_BASE: healthBase },
     }, (error, stdout, stderr) => resolve({ code: error ? error.code : 0, out: stdout + stderr }));
     child.stdin.end(input ?? '');
@@ -113,7 +113,8 @@ test('first deploy builds everything in order, and rerunning it changes nothing'
   assert.match(first.out, /promote-owner/);
 
   patch({ calls: [] });
-  const again = await run(['deploy', pkg]);
+  const again = await run(['deploy'], '', dir);
+  assert.match(again.out, /Using the source package .*arbor-source-handoff-01-ddd01988\.zip/, 'deploy finds the package next to it');
   assert.equal(again.code, 0, again.out);
   assert.match(again.out, /already built/);
   assert.match(again.out, /Already up to date/);
@@ -143,8 +144,13 @@ test('a failed rollout reports CloudFormation\'s reason and exits 1', async () =
   assert.match(r.out, /UPDATE_ROLLBACK_COMPLETE/);
 });
 
-test('rollback needs a release that was built here', async () => {
+test('rollback goes to the previous release, or one that was built here', async () => {
   patch({ calls: [] });
+  const previous = await run(['rollback']);
+  assert.equal(previous.code, 0, previous.out);
+  assert.match(previous.out, /from handoff-01-eee02000 to the release before it, handoff-01-ddd01988/);
+  assert.equal(state().stack.params.ImageTag, 'handoff-01-ddd01988');
+  assert.equal((await run(['rollback'])).code, 1, 'nothing older than the first release');
   assert.equal((await run(['rollback', 'handoff-01-nope'])).code, 1);
   const r = await run(['rollback', 'handoff-01-ddd01988']);
   assert.equal(r.code, 0, r.out);
@@ -257,4 +263,13 @@ test('settings: created once with the questions to answer, then validated', asyn
   assert.match(created.out, /StudioContactEmail/);
   assert.match(created.out, /EmailPostalAddress/);
   assert.match((await run(['settings'])).out, /look valid/);
+
+  rmSync(path.dirname(path.join(dir, 'settings.json')) + '/settings.json');
+  freshAccount({ agentAccess: { CloudFormationRoleArn: 'arn:aws:iam::123456789012:role/arbor-agent-access-CloudFormationRole-X', RoleBoundaryArn: 'arn:aws:iam::123456789012:policy/arbor-role-boundary' } });
+  const filled = await run(['settings']);
+  assert.match(filled.out, /filled in its role and boundary/);
+  const saved = JSON.parse(readFileSync(path.join(dir, 'settings.json'), 'utf8'));
+  assert.equal(saved.cloudFormationRoleArn, 'arn:aws:iam::123456789012:role/arbor-agent-access-CloudFormationRole-X');
+  assert.equal(saved.parameters.RolePermissionsBoundary, 'arn:aws:iam::123456789012:policy/arbor-role-boundary');
+  assert.deepEqual(validateSettings(saved), []);
 });

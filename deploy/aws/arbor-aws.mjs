@@ -8,7 +8,7 @@
 // where things stand first, so rerunning one is always safe. It never prints secret values.
 // Exit codes: 0 done, 1 failed, 3 a person needs to act (the message says what).
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { createInterface } from 'node:readline';
 import { inflateRawSync } from 'node:zlib';
@@ -116,6 +116,11 @@ function identity(aws) {
   const who = aws(['sts', 'get-caller-identity'], { allowFail: true });
   if (who.failed) throw new NeedsPerson(`AWS credentials are missing or expired (${who.failed.split('\n').pop()}).\nA person signs in (aws sso login, or aws configure with an access key) and sets AWS_PROFILE if needed.`);
   return who;
+}
+
+/** A stack's outputs when credentials and the stack exist; otherwise nothing, without failing. */
+function describeStackQuietly(settings, name) {
+  try { const aws = makeAws(settings); return identity(aws) && describeStack(aws, name); } catch { return null; }
 }
 
 function describeStack(aws, name) {
@@ -307,8 +312,16 @@ async function cmdSettings() {
     say(`Settings: ${settingsPath}\n${problems.length ? `Fix:\n  - ${problems.join('\n  - ')}` : 'They look valid.'}`);
     return problems.length ? 1 : 0;
   }
+  const settings = structuredClone(defaultSettings);
+  // Limited agent access (agent-access.yaml) leaves its two values in that stack's outputs.
+  const access = describeStackQuietly(settings, 'arbor-agent-access');
+  if (access?.outputs.CloudFormationRoleArn && access.outputs.RoleBoundaryArn) {
+    settings.cloudFormationRoleArn = access.outputs.CloudFormationRoleArn;
+    settings.parameters.RolePermissionsBoundary = access.outputs.RoleBoundaryArn;
+  }
   mkdirSync(path.dirname(settingsPath), { recursive: true });
-  writeFileSync(settingsPath, `${JSON.stringify(defaultSettings, null, 2)}\n`);
+  writeFileSync(settingsPath, `${JSON.stringify(settings, null, 2)}\n`);
+  if (settings.cloudFormationRoleArn) say('Found the arbor-agent-access stack and filled in its role and boundary.');
   say(`Created ${settingsPath}. Confirm every value under "parameters" with the person, including the ones already filled in. In particular:
   - parameters.StudioContactEmail, StudioContactPhone, EmailFrom, EmailReplyTo, EmailFromName: the studio's details (EmailFrom must be verified in SendGrid)
   - parameters.EmailPostalAddress: printed at the foot of every email (pre-filled with The Crafty Studio's address)
@@ -316,7 +329,7 @@ async function cmdSettings() {
   - parameters.AlertEmail: who gets health alarms
   - parameters.DomainName (+ HostedZoneId if its DNS is in Route 53, else CertificateArn): or leave blank to use the CloudFront address
   - parameters.DatabaseSetup: "new", or "restore" with RestoreDumpKey to move the RIT records
-  - cloudFormationRoleArn and parameters.RolePermissionsBoundary: the agent-access stack's outputs, if you use it (AWS-DEPLOYMENT.md §2)`);
+${settings.cloudFormationRoleArn ? '' : '  - cloudFormationRoleArn and parameters.RolePermissionsBoundary: filled in automatically when the arbor-agent-access stack exists (AWS-DEPLOYMENT.md §2); rerun after deleting this file if you create it later\n'}`.trimEnd());
   return 0;
 }
 
@@ -342,8 +355,22 @@ function failedStackAdvice(settings, stack) {
     'Agents are not allowed to delete stacks.';
 }
 
-async function cmdDeploy(pkg) {
-  if (!pkg) throw new Failed('Usage: npm run aws -- deploy <source package .zip>');
+/**
+ * The newest source package (arbor-source-*.zip) in this folder, the folder above it, or next to
+ * the project, so `deploy` needs no file name when the package was unzipped where it lies.
+ */
+export function findPackage(start = process.cwd()) {
+  const dirs = [...new Set([start, path.dirname(start), root, path.dirname(path.resolve(root))].map((d) => path.resolve(d)))];
+  const found = dirs.flatMap((dir) => {
+    try { return readdirSync(dir).filter((f) => /^arbor-source-.+\.zip$/.test(f)).map((f) => path.join(dir, f)); } catch { return []; }
+  });
+  if (!found.length) throw new Failed('No source package (arbor-source-….zip) found in this folder or the one above it. Give its path: npm run aws -- deploy path/to/the-package.zip');
+  return found.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0];
+}
+
+async function cmdDeploy(given) {
+  const pkg = given ?? findPackage();
+  if (!given) say(`Using the source package ${pkg}`);
   const settings = loadSettings();
   const aws = makeAws(settings);
   const tag = packageTag(path.resolve(pkg));
@@ -424,13 +451,24 @@ async function cmdStatus() {
   return 0;
 }
 
-async function cmdRollback(tag) {
-  if (!/^[A-Za-z0-9._-]{1,128}$/.test(tag ?? '')) throw new Failed('Usage: npm run aws -- rollback <release tag>, e.g. handoff-01-ddd01988');
+async function cmdRollback(given) {
+  if (given !== undefined && !/^[A-Za-z0-9._-]{1,128}$/.test(given)) throw new Failed('Usage: npm run aws -- rollback [release tag]. Without a tag it goes back to the release before the current one.');
   const settings = loadSettings();
   const aws = makeAws(settings);
   identity(aws);
   const stack = describeStack(aws, settings.stack);
   if (!stack?.params.ImageTag) throw new Failed('Nothing is deployed yet.');
+  let tag = given;
+  if (!tag) {
+    // Releases in the order they were built; the one before the running release.
+    const built = (aws(['ecr', 'describe-images', '--repository-name', `${settings.stack}-app`]).imageDetails ?? [])
+      .flatMap((i) => (i.imageTags ?? []).map((t) => ({ tag: t, at: new Date(i.imagePushedAt) })))
+      .sort((a, b) => a.at - b.at);
+    const current = built.findIndex((i) => i.tag === stack.params.ImageTag);
+    tag = current > 0 ? built[current - 1].tag : undefined;
+    if (!tag) throw new Failed(`There is no release before ${stack.params.ImageTag} to go back to.`);
+    say(`Going back from ${stack.params.ImageTag} to the release before it, ${tag}.`);
+  }
   const image = aws(['ecr', 'describe-images', '--repository-name', `${settings.stack}-app`, '--image-ids', `imageTag=${tag}`], { allowFail: true });
   if (image.failed) throw new Failed(`Release ${tag} was never built here.`);
   // Database changes stay: each release runs on the newer schema (AWS-DEPLOYMENT.md §11).
@@ -522,11 +560,12 @@ const HELP = `ARBOR on AWS. Usage: npm run aws -- <command>
 
   settings                 create or check .local/aws/settings.json (the stack's settings)
   check                    credentials, region, stack state and the next step
-  deploy <package.zip>     set up or update everything to match the settings and this release
+  deploy [package.zip]     set up or update everything to match the settings and this release
+                           (without a path: the newest arbor-source-*.zip here or one folder up)
                            (first time: creates the stack, builds, starts the site; later: builds,
                            applies database changes with a snapshot first, rolls out)
   status                   stack state, running release, site health
-  rollback <tag>           go back to an earlier release (database changes stay)
+  rollback [tag]           go back to the previous release, or to the one named (database changes stay)
   server <command> [arg]   run on the app server: status, logs [N], restart, backup,
                            check-migrations [tag], migrate <tag>, promote-owner <email>
   secret <NAME> < file     save an integration key (${INTEGRATION_KEYS.join(', ')})

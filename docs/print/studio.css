@@ -1,0 +1,8 @@
+/* Studio edition: a cover page, then page numbers. Paired with sponsor.css. */
+.cover{height:228mm;display:flex;flex-direction:column;justify-content:center;border-left:6px solid #b97037;padding-left:16mm;break-after:page}
+.cover-kicker{letter-spacing:4px;font-weight:bold;color:#b97037;margin:0 0 10px}
+.cover-title{font-size:34pt;border:0;margin:0 0 18px;color:#17422f}
+.cover-for{font-size:14pt;margin:0 0 40px}
+.cover-meta{font-size:10pt;color:#667166;margin:0}
+@page{@bottom-left{content:"ARBOR";font:8.5pt Arial,sans-serif;color:#667166}@bottom-right{content:"Page " counter(page) " of " counter(pages);font:8.5pt Arial,sans-serif;color:#667166}}
+@page:first{@bottom-left{content:none}@bottom-right{content:none}}

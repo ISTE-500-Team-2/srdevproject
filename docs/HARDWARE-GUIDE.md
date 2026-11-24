@@ -342,11 +342,11 @@ Update the controller **before** flashing a reader to a new protocol version (se
 
 ### What the website's Add reader flow supports
 
-**Reader access → Add reader** (admins only) pairs a reader plugged into the Pi by USB: it backs up the chip, sets Wi-Fi, creates the reader's keys, and verifies a heartbeat. Steps are in [reader-guided-setup.md](reader-guided-setup.md).
+**Reader access → Add reader** (admins only) pairs a mini reader (ESP32-C3) plugged into the Pi by USB: it backs up the chip, sets Wi-Fi, creates the reader's keys, and verifies a heartbeat. Steps are in [reader-guided-setup.md](reader-guided-setup.md).
 
-**It only accepts ESP32-C3 readers running firmware `1.7.1-c3-*`** (`deploy/reader/setup_usb.py`). Firmware 1.9.1 doesn't send the startup line that check looks for, so a 1.9.1 reader is refused with `unsupported_firmware`. The 1.7.1 source no longer exists; the only copy of that image is a private flash backup.
+It accepts minis running firmware `1.7.1-c3-*` or `1.9.1` (`deploy/reader/setup_usb.py`). Other versions, and all big readers, are refused with `unsupported_firmware`. **The 1.9.1 path is tested against the firmware's own serial and gateway messages in unit tests (`deploy/reader/test_setup_arbor.py`), but has not yet been run on a real reader.** Watch the first one closely.
 
-Until `setup_usb.py` is updated for 1.9.1, add a reader by hand.
+Add big readers by hand (below), or a mini if guided setup fails.
 
 ### Manual setup with firmware 1.9.1
 
@@ -387,7 +387,7 @@ This sequence follows the firmware and gateway code. It has not been run end to 
 | Controller log: `Name or service not known` | The reader's `device.rit.edu` name doesn't resolve: the reader is offline, or its RIT registration lapsed | Power the reader and check it joined Wi-Fi; check the RIT device registration |
 | Repeated restarts (`crash`, `other_watchdog`) and weak signal | Poor Wi-Fi at the mounting spot | Move the reader or add coverage; check `wifi_disconnects` and `wifi_last_disconnect_reason` in `/api/status` |
 | Reader refuses commands with 401 | It has latched to protocol 2 and the tool sent protocol 1 | Use the 1.9 `wifi_controller.py` / `reader_admin.py` |
-| Website Add reader says `unsupported_firmware` | Reader isn't running `1.7.1-c3-*` | Use the manual setup (section 7) |
+| Website Add reader says `unsupported_firmware` | Not a mini running `1.7.1-c3-*` or `1.9.1` (big readers are always manual) | Flash 1.9.1 to a mini, or use the manual setup (section 7) |
 | Mini can't reach the gateway | Port 18443 blocked, the Pi's certificate changed, or `arbor.device.rit.edu` doesn't resolve | Check `arbor-reader-network` is running and the certificate is the original |
 | Writing to the serial port reboots the big reader | DTR/RTS auto-reset on the ESP32 dev board | Expected. Use USB as power only in normal operation |
 | Flashed image doesn't run | Board is booting the other OTA slot | Erase `otadata` (`0xe000`, `0x2000`) and flash again |
@@ -395,7 +395,7 @@ This sequence follows the firmware and gateway code. It has not been run end to 
 ## 10. Known gaps
 
 - **No actuator design or test** (section 4).
-- **Website setup only supports the old 1.7.1 C3 firmware** (section 7).
+- **Website setup for 1.9.1 minis is untested on hardware; big readers are manual** (section 7).
 - **The 1.7.1-c3-checkin source is lost.** The only copy is a full-flash backup on Max's MacBook (`Documents/ChatGPT/arbor-reader-backups/`), which also holds that reader's Wi-Fi password and link key.
 - **Some Pi code isn't in any repository:** `reader-watch` and `/opt/arbor-console`. Copy them off the Pi before it is reimaged.
 - **No recorded resistor values, wiring photos or physical bill of materials** beyond the part numbers above.

@@ -101,16 +101,15 @@ What carries over and what doesn't:
 ### Readers and hardware
 
 - **No door strike or machine switching.** Readers show green/red only. Nothing physical is unlocked or powered ([HARDWARE-GUIDE.md §4](HARDWARE-GUIDE.md#4-door-strike-and-relay-tested-vs-untested)).
-- **The website's Add reader flow only supports the old 1.7.1 C3 firmware.** New readers on 1.9.1 are set up by hand ([HARDWARE-GUIDE.md §7](HARDWARE-GUIDE.md#7-adding-another-reader)).
+- **The website's Add reader flow handles mini readers on firmware 1.9.1, but hasn't yet been run on a real reader.** Big readers are set up by hand ([HARDWARE-GUIDE.md §7](HARDWARE-GUIDE.md#7-adding-another-reader)).
 - **Both readers were offline** as of November 23, 2026 ([HARDWARE-GUIDE.md §1](HARDWARE-GUIDE.md#1-system-overview)).
 
 ### Hosting and operations
 
-- **The AWS stack hasn't been deployed into a real AWS account yet.** It passes AWS's template checks, and its tools were tested against stand-ins for RDS, ECR and the AWS command line ([AWS-DEPLOYMENT.md §16](AWS-DEPLOYMENT.md#16-what-has-been-tested)). Do one end-to-end run before launch.
+- **The AWS stack hasn't been deployed into a real AWS account yet.** It passes AWS's template checks, and its tools were tested against stand-ins for RDS, ECR and the AWS command line ([BACKEND-GUIDE.md §14](BACKEND-GUIDE.md#how-the-aws-setup-was-tested)). Do one end-to-end run before launch.
 - **Sign-in rate limits are per process and in memory.** They reset on restart and aren't shared between servers.
 - **Annual validity is fixed.** Waivers and certifications expire after 365 days; changing that needs a new migration.
 
 ### Code and documents
 
-- **Some older documents are out of date.** The list is in [BACKEND-GUIDE.md §16](BACKEND-GUIDE.md#16-out-of-date-documents).
 - **Some Orange Pi code isn't in the repository** (`reader-watch`, `/opt/arbor-console`) ([HARDWARE-GUIDE.md §10](HARDWARE-GUIDE.md#10-known-gaps)).

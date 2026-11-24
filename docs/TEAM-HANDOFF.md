@@ -1,4 +1,4 @@
-> **Local setup:** Use [the cross-platform development launcher](LOCAL-DEVELOPMENT.md) for new frontend/API work. It replaces the manual environment commands below.
+> **Historical (September 2026, with later notes).** This is the handoff for the primary membership/staff work. Later features (classes, studio rentals, Stripe test-mode payments, email, password reset, reports, card readers) are not described here. For the current system read the [Backend guide](BACKEND-GUIDE.md); to run it, [Get Started](GET-STARTED.md).
 
 # Collaboratory — primary MVP handoff
 
@@ -12,7 +12,7 @@ Start here for the membership/access implementation. The packaged `BUILD-INFO.tx
 - **Policies:** administrators can publish full-text, dated waiver versions with a source/approval reference. Members must sign the current required versions. Earlier signatures are retained.
 - **Fillable waivers:** any published waiver whose text has underscore blanks becomes a form, one input per blank (the specialized equipment waiver, `docs/assets/Waiver Language2.docx`, has 19). Members type only their own details: contact details, emergency contact, guardian section (optional unless guardian consent is selected) and their signature, which must match the name on their account. The server fills participant name, signing dates, waiver version, accepted date/time, member ID and staff witness from the account and the server clock, and rejects any attempt to submit them. Signing keeps the original wording and the completed copy; members and administrators can retrieve it.
 - **Publishing the specialized equipment waiver:** it is not published by a migration, because a new required waiver locks every member out of reservations and readers until they sign. When the shop is ready, an administrator publishes it from Staff workspace › Certifications & waivers › Waivers & policies › Publish: import `docs/assets/Waiver Language2.docx`, version `2026-10-27`, and pick the effective date (members are asked to sign from then on). Dev and test demo databases seed it automatically (`backend/src/specializedEquipmentWaiver.ts`).
-- **Change log:** actor, target, action and time for staff mutations. Staff reasons and before/after values remain stored in the database; the audit API deliberately omits them.
+- **Change log:** actor, target, action and time for staff mutations. The list (`GET /admin/audit`) omits staff reasons and before/after values; opening one record (`GET /admin/audit/:id`) shows its reason and the changed fields.
 - **Member Membership page:** current/scheduled/expired/suspended/revoked entitlement history, plan benefits, available offers and personal payment records.
 - Existing account login, profile updates, equipment reservations/cancellation, waiver signing and web check-in remain connected.
 
@@ -30,13 +30,13 @@ docker compose -f compose.mvc.yml up --build -d
 
 Open `http://localhost:8081`. **Admin demo** opens the Staff workspace. **Member demo** opens the member view. The demo identities and policy text are synthetic; no shared password is required. The demo login endpoints are forbidden in production mode.
 
-Use **Create account** on the login page for a fresh member without preloaded access. This is the clearest way to demonstrate staff-issued membership. Account registration is not membership purchase.
+A fresh member without preloaded access is the clearest way to demonstrate staff-issued membership. Sign-up now finishes only after the emailed confirmation link is opened. This demo sends no email, so **Create account** cannot complete here; step 1 below needs a site with email turned on. Account registration is not membership purchase.
 
 The existing Mac-to-VM demo uses a loopback SSH forward. At the final handoff readback the temporary relay timed out; the localhost demo is not guaranteed reachable until that route reconnects. That localhost link is not reachable from teammates' machines; they should run the source locally or use their own authorized VM tunnel.
 
 ## Suggested end-to-end walkthrough
 
-1. Register a new member account. Note its email and then sign out.
+1. Register a new member account and confirm it from the email (needs email turned on, see above). Note its email and then sign out.
 2. Enter **Admin demo → Plans**. Create a monthly plan with price and benefits; supply a reason.
 3. In **Members**, search for the new account and select it. Choose the plan under **Issue membership or day pass**.
 4. Choose a start time and an initial payment record. Choose *Pending* unless a payment was actually received externally. *Paid externally* requires a method; *Waived* records a zero amount. Add a reason and issue access.
@@ -72,7 +72,7 @@ Authentication account status (`user.status`) and facility access (`user.accesss
 - Expiration/scheduled status is computed from dates on reads and access checks. There is no cron job that must run before expiration takes effect.
 - Active/suspended overlapping membership periods and duplicate active/suspended passes on one date are rejected. Revoked entitlements cannot be restored; issue a new one. Global facility revocation can be explicitly restored by authorized staff.
 - Plan changes affect future issuance. History retains snapshots of the offered price, benefits, duration and name. Legacy records without a snapshot are labeled using available legacy catalog data; their original historical price cannot be reconstructed automatically.
-- Automatic recurring billing/renewal is **not implemented**. Renewal is staff-issued and dated. Dates, prices, benefits and refund policies remain sponsor decisions.
+- Staff-issued memberships do not renew automatically; renewal is staff-issued and dated. (Memberships bought online were added later as Stripe test-mode subscriptions; see [Backend guide §11](BACKEND-GUIDE.md#11-stripe).) Dates, prices, benefits and refund policies remain sponsor decisions.
 - Staff-issued access is explicit and can exist with a pending payment record. Payment status is not automatically an access gate. Confirm this operating policy with the sponsor before production.
 - Suspension/revocation does not silently cancel existing reservations, erase history or initiate refunds. It blocks new bookings/check-ins. Any handling of existing reservations needs a separate sponsor-approved policy.
 
@@ -81,7 +81,7 @@ Authentication account status (`user.status`) and facility access (`user.accesss
 - Amounts are validated decimal strings with two decimal places; PostgreSQL stores `NUMERIC(10,2)`. This version assumes **USD**.
 - A payment record and its membership/pass are created in one database transaction. The amount comes from the selected plan, not a client-supplied charge amount.
 - Allowed recorded transitions: `pending → paid | void | waived`; `paid → refunded`. Waived, void and refunded records are terminal. A waiver changes the recorded amount to zero; the issued-plan snapshot retains the offered price.
-- A refund action records that an external refund occurred. It does not execute a refund or calculate one. Partial refunds, chargebacks, invoices, tax, card storage and online checkout are outside this version.
+- A refund action on a recorded payment records that an external refund occurred. It does not execute a refund or calculate one. Partial refunds, chargebacks, invoices, tax and card storage are outside this workflow. (Stripe test-mode checkout and staff card refunds for memberships, day passes and equipment were added later; see [Backend guide §11](BACKEND-GUIDE.md#11-stripe).)
 - Legacy payment states are visible but unknown states are not silently converted into the new workflow.
 
 ### Policies and identity
@@ -114,7 +114,7 @@ flowchart LR
 | SQL and record projections | `backend/src/models/StaffModel.ts` |
 | Facility access enforcement | `backend/src/services/AccessService.ts` |
 | Membership/day-pass and waiver eligibility | `backend/src/models/EligibilityModel.ts` |
-| Staff workspace and its sections | `frontend/src/pages/AdminDashboardPage.tsx`, `Staff*.tsx` |
+| Staff workspace and its sections | `frontend/src/components/admin/AdminShell.tsx`, `frontend/src/pages/admin/`, `frontend/src/pages/Staff*.tsx` |
 | Member-owned history | `frontend/src/pages/MembershipPage.tsx` |
 | Shared accessible forms/record lists | `frontend/src/components/Management.tsx` |
 | Versioned database changes | `database/migrations/002_primary_mvp.sql` |
@@ -141,6 +141,7 @@ All endpoints are under `/api`. Responses use `{data: ...}`; failures use `{erro
 | `GET /admin/payments?userId=...&offset=0` | Paginated recorded payment history |
 | `POST /admin/payments/:id/status` | Controlled recorded transition with revision/method/reference/reason |
 | `GET /admin/audit?userId=...&offset=0` | Paginated change history |
+| `GET /admin/audit/:id` | One change record with its reason and changed fields |
 | `GET/POST /admin/policies` | Read / administrator-only publish |
 | `POST /admin/policies/:id/retire` | Administrator-only retirement with reason |
 
@@ -181,17 +182,12 @@ Migration 061 adds each account's "Last updated" date (FR-023). For existing acc
 See [PRIMARY-VERIFICATION.md](PRIMARY-VERIFICATION.md) for actual results and [IMPLEMENTATION-LOG.md](IMPLEMENTATION-LOG.md) for work/fix history.
 
 ```sh
-npm ci --prefix backend
-npm ci --prefix frontend
-npm run check --prefix backend
-npm run check --prefix frontend
-PGHOST=127.0.0.1 PGPORT=25432 PGUSER=arbor_mvc PGDATABASE=arbor_mvc_dev npm run test:integration --prefix backend
-PGHOST=127.0.0.1 PGPORT=25432 PGUSER=arbor_mvc PGDATABASE=arbor_mvc_dev npm run test:integration --prefix frontend
+npm run verify
 ```
 
-These are the isolated synthetic demo's non-secret connection settings. Tests create uniquely named temporary databases and remove only those databases. Do not point this procedure at production. The `verify` Docker build target includes dependencies and source for running the same checks near the database.
+This runs every check CI runs against a throwaway PostgreSQL database that it starts and removes. To run one integration suite, use `npm run test:db` and the command it prints. See [Get Started §4](GET-STARTED.md#4-check-your-work). Tests create uniquely named temporary databases and remove only those. Do not point tests at production. The `verify` Docker build target includes dependencies and source for running the same checks near the database.
 
-- `ECONNREFUSED` on local 25432: start the isolated database or restore your SSH forward; it is not evidence that stored data vanished.
+- `ECONNREFUSED` on a local database port: start the local database (`npm run dev` or `npm run test:db`); it is not evidence that stored data vanished.
 - `STAFF_REQUIRED` / `ADMIN_REQUIRED`: the server's actual role does not permit the operation; a UI/local-storage edit will not grant it.
 - `STALE_RECORD`: reload, review the new state, then submit deliberately.
 - `MEMBERSHIP_OVERLAP` / `PASS_EXISTS`: inspect existing dated access; do not repeatedly create new requests.
@@ -203,8 +199,9 @@ These are the isolated synthetic demo's non-secret connection settings. Tests cr
 ## Remaining work and review artifacts
 
 - Obtain and verify sponsor-authorized policy text, plans/prices, staff permissions and operating rules. Configuration support is not sponsor sign-off.
-- Classes, studio leasing, integrated payments, automated reminders, analytics, hardware readers/door control, password recovery and production operations remain outside this implementation. Analytics and classes remain labeled previews.
-- Figma MCP is still separate and unconnected; existing designs came from the team's exported mockups.
+- Classes, studio rentals, Stripe payments, expiry reminder emails, the analytics dashboard, card readers, password recovery and production tooling were added after this handoff. The [Backend guide](BACKEND-GUIDE.md) describes them.
+- Stripe runs in test mode only. Moving to live payments is a code change ([Backend guide §11](BACKEND-GUIDE.md#11-stripe)).
+- Hosting for the studio is planned on AWS ([AWS deployment](AWS-DEPLOYMENT.md)); during the project the site ran on RIT's RLES server ([Backend guide §13](BACKEND-GUIDE.md#13-production-deployment-rles-server)).
 - [REQUIREMENTS-TRACEABILITY.md](REQUIREMENTS-TRACEABILITY.md) maps the supplied brief to evidence and gaps. It must be reconciled with the team's final feature list and assigned human owners before submission.
 - Gate Review evidence/slides do not replace the sponsor Quad Chart and sponsor presentation. No course submission, email or GitHub push is performed by this implementation.
 

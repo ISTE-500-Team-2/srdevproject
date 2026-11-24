@@ -23,7 +23,6 @@ The database itself is covered in [ARBOR Database Overview](SPONSOR-DATABASE-OVE
 13. [Production deployment (RLES server)](#13-production-deployment-rles-server)
 14. [Sponsor hosting (AWS)](#14-sponsor-hosting-aws)
 15. [Troubleshooting](#15-troubleshooting)
-16. [Out-of-date documents](#16-out-of-date-documents)
 
 ## 1. Architecture
 
@@ -689,6 +688,19 @@ The studio's hosting is AWS, following the team's original plan. Steps are in [A
 
 `docs/hosting/` (Docker Compose + Caddy on one Ubuntu server, [SPONSOR-HANDOFF.md](SPONSOR-HANDOFF.md)) remains as a cheaper single-server alternative.
 
+### How the AWS setup was tested
+
+| Part | How it was checked |
+|---|---|
+| CloudFormation template | `cfn-lint` (AWS resource specifications) passes |
+| Build steps | The CodeBuild commands were run locally: image built from AWS's public image mirror, website extracted, cache rules applied |
+| Server tool | Run for real against stand-ins (TLS-only PostgreSQL requiring certificate verification like RDS, a local registry for ECR, a stub `aws` command): new database setup with all migrations, app start and health check, rolling-update boot on an existing database, `migrate` with snapshot, `promote-owner`, and restore from both kinds of dump. This found and fixed two restore problems before handoff |
+| App behind CloudFront | Requests carrying the site's address are accepted, others refused; API responses are never cached; page routing matches the app's own |
+| SendGrid | 168 unit and 742 integration tests pass, including signed webhooks with real ECDSA keys |
+| `npm run aws` | 14 tests against a stand-in AWS command that models the stack, builds, secrets and the app server: first setup in the right order, the template taken from the package, reruns that change nothing, migrations with a snapshot before a release, rollbacks, every stop for a person, secrets never printed or passed on a command line, and server commands limited and quoted |
+| Agent access | `cfn-lint` passes for `agent-access.yaml`; the policy was checked by hand against every AWS call the tool makes |
+| **Not yet done** | **A full deployment into a real AWS account, and live SendGrid delivery.** Do one end-to-end run ([AWS-DEPLOYMENT.md §16](AWS-DEPLOYMENT.md#16-before-launch)) with a test domain or the CloudFront address, then delete the stack before the studio's real launch |
+
 ## 15. Troubleshooting
 
 ### Startup
@@ -752,15 +764,3 @@ The studio's hosting is AWS, following the team's original plan. Steps are in [A
 - Editing an applied migration.
 - Regenerating `JWT_SECRET_FILE` or `ACCESS_CARD_HASH_KEY` on a live site.
 - Restoring a database backup to undo an app release.
-
-## 16. Out-of-date documents
-
-| Document | What's wrong |
-|---|---|
-| [MVC.md](MVC.md) | Lists four controllers; calls payments, email, password reset and readers unimplemented |
-| [JWT-AUTH.md](JWT-AUTH.md) | Says sign-up returns tokens and password recovery is future work |
-| [rbac.md](rbac.md) | Says studio routes don't use the permission middleware yet |
-| [TEAM-HANDOFF.md](TEAM-HANDOFF.md) | Lists classes, studios, payments, reminders, analytics, readers and password recovery as missing; test commands use port 25432 |
-| [sample-data-login.md](sample-data-login.md) | Reads as if those accounts exist in local development; they don't |
-| [LOCAL-DEVELOPMENT.md](LOCAL-DEVELOPMENT.md) | Says `.env.local` only supplies email settings; Stripe values are read in both modes |
-| [equipment-payments.md](equipment-payments.md) | Says equipment refunds are out of scope; staff refunds exist |

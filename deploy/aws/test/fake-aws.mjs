@@ -36,6 +36,11 @@ switch (`${service} ${action}`) {
     out({ Parameters: templateParams().map((ParameterKey) => ({ ParameterKey })) });
     break;
   case 'cloudformation describe-stacks': {
+    if (flag('--stack-name') === 'arbor-agent-access') {
+      if (!state.agentAccess) fail('An error occurred (ValidationError) when calling the DescribeStacks operation: Stack with id arbor-agent-access does not exist');
+      out({ Stacks: [{ StackName: 'arbor-agent-access', StackStatus: 'CREATE_COMPLETE', Parameters: [],
+        Outputs: Object.entries(state.agentAccess).map(([OutputKey, OutputValue]) => ({ OutputKey, OutputValue })) }] });
+    }
     const s = state.stack;
     if (!s) fail(`An error occurred (ValidationError) when calling the DescribeStacks operation: Stack with id ${flag('--stack-name')} does not exist`);
     if (s.next) { s.status = s.next; delete s.next; event(s.name, s.status); }
@@ -85,6 +90,8 @@ switch (`${service} ${action}`) {
     out(Object.keys(state.objects).some((k) => k.startsWith(flag('--prefix'))) ? { Contents: Object.keys(state.objects).filter((k) => k.startsWith(flag('--prefix'))).map((Key) => ({ Key })) } : {});
     break;
   case 'ecr describe-images': {
+    if (!flag('--image-ids'))
+      out({ imageDetails: state.images.map((t, i) => ({ imageTags: [t], imagePushedAt: new Date(Date.UTC(2026, 10, 1 + i)).toISOString() })) });
     const tag = flag('--image-ids').replace('imageTag=', '');
     if (!state.images.includes(tag)) fail(`An error occurred (ImageNotFoundException): The image with imageId {imageTag:'${tag}'} does not exist`);
     out({ imageDetails: [{ imageTags: [tag] }] });
