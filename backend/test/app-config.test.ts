@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomBytes } from 'node:crypto';
+import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -11,12 +11,13 @@ function configWith(settings: Record<string, string | undefined>) {
   const directory = mkdtempSync(path.join(tmpdir(), 'arbor-config-'));
   const keyFile = path.join(directory, 'jwt.key');
   writeFileSync(keyFile, randomBytes(32));
-  const names = ['APP_TIME_ZONE', 'TRUST_PROXY', 'JWT_SECRET_FILE', 'NODE_ENV'];
+  const optional = ['APP_TIME_ZONE', 'TRUST_PROXY', 'EMAIL_PROVIDER', 'SENDGRID_WEBHOOK_PUBLIC_KEY'];
+  const names = [...optional, 'JWT_SECRET_FILE', 'NODE_ENV'];
   const previous = Object.fromEntries(names.map((name) => [name, process.env[name]]));
   try {
     delete process.env.NODE_ENV;
     process.env.JWT_SECRET_FILE = keyFile;
-    for (const name of ['APP_TIME_ZONE', 'TRUST_PROXY']) delete process.env[name];
+    for (const name of optional) delete process.env[name];
     for (const [name, value] of Object.entries(settings)) if (value !== undefined) process.env[name] = value;
     return readConfig();
   } finally {
@@ -43,4 +44,13 @@ test('TRUST_PROXY names a hop count or proxy addresses, and never every hop', ()
   assert.deepEqual(configWith({ TRUST_PROXY: 'loopback, 172.18.0.0/16, ::1' }).trustProxy, ['loopback', '172.18.0.0/16', '::1']);
   for (const value of ['true', '0', '11', 'proxy.example', '1.5'])
     assert.throws(() => configWith({ TRUST_PROXY: value }), /TRUST_PROXY/, value);
+});
+
+test('email provider settings are checked at startup', () => {
+  const key = generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).publicKey.export({ format: 'der', type: 'spki' }).toString('base64');
+  assert.equal(configWith({}).sendgridWebhookPublicKey, undefined);
+  assert.equal(configWith({ SENDGRID_WEBHOOK_PUBLIC_KEY: '' }).sendgridWebhookPublicKey, undefined);
+  assert.equal(configWith({ SENDGRID_WEBHOOK_PUBLIC_KEY: ` ${key} ` }).sendgridWebhookPublicKey, key);
+  assert.throws(() => configWith({ SENDGRID_WEBHOOK_PUBLIC_KEY: 'pasted-the-api-key-instead' }), /SENDGRID_WEBHOOK_PUBLIC_KEY/);
+  assert.throws(() => configWith({ EMAIL_PROVIDER: 'sendgird' }), /EMAIL_PROVIDER must be brevo or sendgrid/);
 });

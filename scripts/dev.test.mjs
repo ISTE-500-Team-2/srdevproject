@@ -11,8 +11,14 @@ test('email mode needs an explicit local key and isolates its queue',()=>{
  const env=makeEnv({}, {BREVO_API_KEY:'local-test-key',PGHOST:'remote',APP_ORIGIN:'http://wrong'},true);
  assert.equal(env.BREVO_API_KEY,'local-test-key');assert.equal(env.EMAIL_ENABLED,'true');assert.equal(env.ENABLE_DEMO_LOGIN,'false');assert.equal(env.PGPORT,'25435');assert.equal(env.PGHOST,'127.0.0.1');assert.equal(env.APP_ORIGIN,'http://localhost:5173');
 });
+test('email mode can use SendGrid with its own local key',()=>{
+ assert.throws(()=>makeEnv({SENDGRID_API_KEY:'inherited'}, {EMAIL_PROVIDER:'sendgrid',BREVO_API_KEY:'brevo-key'},true),/Add SENDGRID_API_KEY/);
+ const env=makeEnv({SENDGRID_API_KEY:'inherited'}, {EMAIL_PROVIDER:'sendgrid',SENDGRID_API_KEY:'local-sendgrid-key'},true);
+ assert.equal(env.EMAIL_PROVIDER,'sendgrid');assert.equal(env.SENDGRID_API_KEY,'local-sendgrid-key');
+ assert.equal(makeEnv({SENDGRID_API_KEY:'inherited',EMAIL_PROVIDER:'sendgrid'}, {},false).SENDGRID_API_KEY,undefined);
+});
 test('frontend does not receive backend secrets',()=>{
- const env=frontendEnv({PATH:'ok',BREVO_API_KEY:'secret',PGPASSWORD:'secret',JWT_SECRET:'secret',DATABASE_URL:'secret',STRIPE_TEST_SECRET_KEY:'secret',STRIPE_STUDIO_WEBHOOK_SECRET:'secret'});
+ const env=frontendEnv({PATH:'ok',BREVO_API_KEY:'secret',SENDGRID_API_KEY:'secret',SENDGRID_WEBHOOK_PUBLIC_KEY:'key',PGPASSWORD:'secret',JWT_SECRET:'secret',DATABASE_URL:'secret',STRIPE_TEST_SECRET_KEY:'secret',STRIPE_STUDIO_WEBHOOK_SECRET:'secret'});
  assert.deepEqual(env,{PATH:'ok',NODE_ENV:'development'});
 });
 test('busy ports fail instead of silently selecting another URL',async()=>{

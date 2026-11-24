@@ -4,7 +4,7 @@
 import { pruneRegistrations } from '../confirmation/pendingRegistration.js';
 import type { Pool } from 'pg';
 import type { NotificationConfig } from './config.js';
-import { BrevoTransport, NotificationTransportError } from './transport.js';
+import { BrevoTransport, NotificationTransportError, SendGridTransport } from './transport.js';
 import { notificationJob, renderNotification } from './templates.js';
 import { drainNotificationBatches, NotificationSendError } from './worker.js';
 import { scheduleExpirationNotifications } from './scheduler.js';
@@ -15,7 +15,11 @@ import { errorIdentifier } from '../logSafety.js';
 /** A single local tick at a time; database leases coordinate multiple processes. */
 export function startNotificationRuntime(pool: Pool, config?: NotificationConfig) {
   // Pending registration data expires even in local environments with email delivery disabled.
-  const transport = config ? new BrevoTransport(config) : undefined;
+  const transport = !config ? undefined : config.provider === 'sendgrid' ? new SendGridTransport(config) : new BrevoTransport(config);
+  // What to check depends on who refused: each provider fails an account in its own ways.
+  const accountHint = config?.provider === 'sendgrid'
+    ? 'check the SendGrid API key, its Mail Send permission and the verified sender'
+    : 'check the Brevo key, authorised IPs and credits';
   let stopped = false;
   let pending: Promise<void> | undefined;
   let lastScan = 0;
@@ -58,7 +62,7 @@ export function startNotificationRuntime(pool: Pool, config?: NotificationConfig
         } catch (error) {
           if (error instanceof NotificationTransportError && error.classification === 'account') {
             // Every email waits until this is fixed, so say so. The status alone names the problem.
-            console.error('Email provider refused the studio account (check the Brevo key, authorised IPs and credits); emails stay queued',
+            console.error(`Email provider refused the studio account (${accountHint}); emails stay queued`,
               { status: error.status });
             throw new NotificationSendError('Email provider refused the account', { retryable: false, account: true });
           }

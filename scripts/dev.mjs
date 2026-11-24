@@ -8,7 +8,7 @@ import path from 'node:path';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const stripeNames = ['STRIPE_TEST_SECRET_KEY', 'STRIPE_STUDIO_WEBHOOK_SECRET'];
-const emailNames = ['BREVO_API_KEY','EMAIL_FROM','EMAIL_REPLY_TO','EMAIL_FROM_NAME','EMAIL_POSTAL_ADDRESS','EMAIL_WORKER_INTERVAL_MS'];
+const emailNames = ['EMAIL_PROVIDER','BREVO_API_KEY','SENDGRID_API_KEY','EMAIL_FROM','EMAIL_REPLY_TO','EMAIL_FROM_NAME','EMAIL_POSTAL_ADDRESS','EMAIL_WORKER_INTERVAL_MS'];
 /**
  * Build an isolated demo/email environment instead of inheriting database or signing credentials
  * from another deployment.
@@ -16,11 +16,12 @@ const emailNames = ['BREVO_API_KEY','EMAIL_FROM','EMAIL_REPLY_TO','EMAIL_FROM_NA
 export function makeEnv(parent, local, email) {
   const env = { ...parent };
   for (const key of Object.keys(env)) {
-    if (/^(PG|DATABASE_URL$|EMAIL_|BREVO_|JWT_)/i.test(key)) delete env[key];
+    if (/^(PG|DATABASE_URL$|EMAIL_|BREVO_|SENDGRID_|JWT_)/i.test(key)) delete env[key];
   }
   for (const key of stripeNames) if (local[key] !== undefined) env[key] = local[key];
   if (email) for (const key of emailNames) if (local[key] !== undefined) env[key] = local[key];
-  if (email && !env.BREVO_API_KEY?.trim()) throw new Error('Add BREVO_API_KEY to the root .env.local before running npm run dev:email.');
+  const keyName = env.EMAIL_PROVIDER?.trim().toLowerCase() === 'sendgrid' ? 'SENDGRID_API_KEY' : 'BREVO_API_KEY';
+  if (email && !env[keyName]?.trim()) throw new Error(`Add ${keyName} to the root .env.local before running npm run dev:email.`);
   Object.assign(env, {
     NODE_ENV:'development', HOST:'127.0.0.1', PORT:'8080', APP_ORIGIN:'http://localhost:5173',
     ENABLE_DEMO_LOGIN: String(!email), EMAIL_ENABLED: String(email),
@@ -34,7 +35,7 @@ export function makeEnv(parent, local, email) {
 /** Strip server-only secrets from the environment inherited by Vite and dependency installation. */
 export function frontendEnv(parent) {
   const env={...parent};
-  for(const key of Object.keys(env)) if(/^(PG|DATABASE_URL$|EMAIL_|BREVO_|JWT_|STRIPE_)/i.test(key)) delete env[key];
+  for(const key of Object.keys(env)) if(/^(PG|DATABASE_URL$|EMAIL_|BREVO_|SENDGRID_|JWT_|STRIPE_)/i.test(key)) delete env[key];
   env.NODE_ENV='development'; return env;
 }
 /**

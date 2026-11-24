@@ -4,7 +4,7 @@
 import {readDeviceConfig,type DeviceConfig} from './deviceAccess.js';
 import {readStudioStripeConfig,type StudioStripeConfig} from './studios/stripe.js';
 import { readJwtKey } from './jwtKey.js';
-import { readNotificationConfig, type NotificationConfig } from './notifications/config.js';
+import { readNotificationConfig, readSendGridWebhookKey, type NotificationConfig } from './notifications/config.js';
 import { validTimeZone } from './notifications/reminderTiming.js';
 import { isIP } from 'node:net';
 
@@ -22,6 +22,8 @@ export interface AppConfig {
   refreshTokenSeconds?: number;
   notifications?: NotificationConfig;
   brevoWebhookToken?: string;
+  /** SendGrid's signed Event Webhook verification key (base64); unset disables that webhook. */
+  sendgridWebhookPublicKey?: string;
   /** Express 'trust proxy': how many proxy hops, or which proxy addresses, may name the client. */
   trustProxy?: number | string[];
 }
@@ -61,6 +63,8 @@ export function readConfig(): AppConfig {
   const brevoWebhookToken = process.env.BREVO_WEBHOOK_TOKEN;
   if (brevoWebhookToken && brevoWebhookToken.length < 32)
     throw new Error('BREVO_WEBHOOK_TOKEN must contain at least 32 characters');
+  const sendgridWebhookPublicKey = process.env.SENDGRID_WEBHOOK_PUBLIC_KEY?.trim() || undefined;
+  if (sendgridWebhookPublicKey) readSendGridWebhookKey(sendgridWebhookPublicKey);
   const demoLogin = process.env.ENABLE_DEMO_LOGIN === 'true';
   if (production && demoLogin)
     throw new Error('Demo login is forbidden in production');
@@ -75,6 +79,7 @@ export function readConfig(): AppConfig {
     studioStripe: readStudioStripeConfig(),
     notifications: readNotificationConfig(),
     brevoWebhookToken,
+    sendgridWebhookPublicKey,
     jwtKey: readJwtKey(),
     accessTokenSeconds: lifetime("JWT_ACCESS_SECONDS",900,3600),
     refreshTokenSeconds: lifetime("JWT_REFRESH_SECONDS",2592000,7776000),

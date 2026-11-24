@@ -7,6 +7,7 @@ import { createPool } from './db.js';
 import { readConfig } from './config.js';
 import { createApp } from './app.js';
 import { startNotificationRuntime } from './notifications/runtime.js';
+import { emailProviderNames } from './notifications/config.js';
 import { startPolicyRuntime } from './policyLifecycle.js';
 import { EquipmentBilling } from './billing/equipment.js';
 import { PassBilling } from './billing/passes.js';
@@ -40,7 +41,7 @@ const server = createApp(pool, config, frontend).listen(
   config.port,
   config.host,
   () => {
-    console.log(`Email delivery: ${config.notifications ? 'ON (Brevo worker; provider delivery is not guaranteed)' : 'OFF (signup confirmation cannot be delivered)'}`);
+    console.log(`Email delivery: ${config.notifications ? `ON (${emailProviderNames[config.notifications.provider ?? 'brevo']} worker; provider delivery is not guaranteed)` : 'OFF (signup confirmation cannot be delivered)'}`);
     console.log(
       `Collaboratory MVC listening on ${config.host}:${config.port}; demo login ${config.demoLogin ? 'enabled' : 'disabled'}`,
     );

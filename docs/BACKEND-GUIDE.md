@@ -146,6 +146,7 @@ Everything is under `/api`. Mounting order in `src/routes.ts`: public routes, th
 | `POST /devices/setup/poll` | `readerSetup.ts` | Setup gateway poll | Orange Pi (HMAC) |
 | `POST /webhooks/stripe-studios` | `studios/routes.ts` | The only Stripe webhook; passes events to studio, membership, pass and equipment billing | Stripe signature |
 | `POST /webhooks/brevo` | `notifications/webhook.ts` | Email delivery events; `unsubscribed` turns notifications off | Bearer `BREVO_WEBHOOK_TOKEN` |
+| `POST /webhooks/sendgrid` | `notifications/webhook.ts` | SendGrid delivery events, stored as the Brevo ones; `unsubscribe`/`group_unsubscribe` turn notifications off | SendGrid signature, `SENDGRID_WEBHOOK_PUBLIC_KEY` |
 
 ### Conventions
 
@@ -316,10 +317,13 @@ Only the JWT key has a `_FILE` form. The database URL, Stripe keys and Brevo key
 | Variable | Default | Purpose |
 |---|---|---|
 | `EMAIL_ENABLED` | off | Only `true` turns it on |
-| `BREVO_API_KEY` | | Required when email is on |
+| `EMAIL_PROVIDER` | `brevo` | `brevo` or `sendgrid` |
+| `BREVO_API_KEY` | | Required when email is on with Brevo |
+| `SENDGRID_API_KEY` | | Required when email is on with SendGrid |
 | `EMAIL_FROM`, `EMAIL_REPLY_TO`, `EMAIL_FROM_NAME`, `EMAIL_POSTAL_ADDRESS` | built-in studio defaults | Sender details and footer address |
 | `EMAIL_WORKER_INTERVAL_MS` | `60000` | How often the email worker runs (1 s to 1 h) |
 | `BREVO_WEBHOOK_TOKEN` | | At least 32 characters. Unset means the Brevo webhook returns 503 |
+| `SENDGRID_WEBHOOK_PUBLIC_KEY` | | SendGrid's signed Event Webhook verification key. Unset means the SendGrid webhook returns 503 |
 
 ### Readers (section 6)
 
@@ -505,7 +509,7 @@ Put the printed `whsec_...` and a test key in `.env.local`, then run `npm run de
 
 ## 12. Email (Brevo)
 
-- Sends through Brevo's HTTP API. Messages are queued in `app_notification_outbox` and sent by the background worker (up to 5 attempts each).
+- Sends through Brevo's HTTP API, or SendGrid's with `EMAIL_PROVIDER=sendgrid`. Messages are queued in `app_notification_outbox` and sent by the background worker (up to 5 attempts each).
 - With email off, the startup log says `Email delivery: OFF (signup confirmation cannot be delivered)`. **New sign-ups need email to work.**
 - If Brevo refuses the account (bad key, IP not authorised, no credits), the log says so and emails stay queued until it is fixed.
 - Brevo accepting a message does not prove delivery. Delivery status is in the `app_notification_delivery_status` view, updated by the Brevo webhook.
@@ -692,6 +696,9 @@ Not yet proven for the sponsor template ([VALIDATION.md](hosting/VALIDATION.md))
 | `Studio checkout only accepts a Stripe test key` | Only `sk_test_`/`rk_test_` keys work |
 | `Stripe studio webhook secret and APP_ORIGIN required` | Set both whenever a Stripe key is set |
 | `BREVO_API_KEY is required when EMAIL_ENABLED=true` | Add the key or turn email off |
+| `SENDGRID_API_KEY is required when EMAIL_ENABLED=true and EMAIL_PROVIDER=sendgrid` | Add the key, or turn email off |
+| `EMAIL_PROVIDER must be brevo or sendgrid` | Fix the value, or remove it for Brevo |
+| `SENDGRID_WEBHOOK_PUBLIC_KEY must be the ECDSA P-256 verification key ...` | Copy the verification key from SendGrid's signed Event Webhook settings, not the API key |
 | `Real email sending cannot be enabled with demo login` | Turn one of them off |
 | `Production email links require HTTPS APP_ORIGIN` | Use an `https://` origin |
 | `ACCESS_CARD_HASH_KEY must contain at least 32 characters` | Fix the key. Don't change it on a live site; it breaks every card and reader |
@@ -720,6 +727,8 @@ Not yet proven for the sponsor template ([VALIDATION.md](hosting/VALIDATION.md))
 | Log says Brevo refused the account | Check the Brevo key, authorised IPs and credits. Emails stay queued until fixed |
 | Email sent but not received | Check `app_notification_delivery_status` and the Brevo logs; use Resend rather than signing up again |
 | Brevo webhook 503 `WEBHOOK_DISABLED` / 401 | `BREVO_WEBHOOK_TOKEN` unset / wrong |
+| Log says SendGrid refused the account | Check the SendGrid API key, its Mail Send permission and the verified sender. Emails stay queued until fixed |
+| SendGrid webhook 503 `WEBHOOK_DISABLED` / 401 | `SENDGRID_WEBHOOK_PUBLIC_KEY` unset / wrong key, or the request is more than 10 minutes old |
 
 ### Production server
 
