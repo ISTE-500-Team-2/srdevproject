@@ -63,15 +63,15 @@ test('only requests signed by SendGrid, recently, are accepted', async()=>{
     unsigned,
     await post(body,{key:other}),
     await post(body,{signed:body.replace('signed-1','signed-2')}),
-    await post(body,{timestamp:String(now()-11*60)}),
+    await post(body,{timestamp:String(now()-73*60*60)}),
     await post(body,{timestamp:String(now()+60*60)}),
     await request(app).post('/api/webhooks/sendgrid').set('Content-Type','application/json')
       .set('X-Twilio-Email-Event-Webhook-Signature','not base64!').set('X-Twilio-Email-Event-Webhook-Timestamp',String(now())).send(body),
   ];
   for(const res of rejected) {assert.equal(res.status,401);assert.equal(res.body.error.code,'UNAUTHORIZED');}
   assert.deepEqual(await stored('signed-1'),[]);
-  // A few minutes' delay is fine; so is a content type other than JSON, because the signature covers the bytes.
-  assert.equal((await post(body,{timestamp:String(now()-9*60)})).status,200);
+  // A retry up to a day late is fine; so is a content type other than JSON, because the signature covers the bytes.
+  assert.equal((await post(body,{timestamp:String(now()-25*60*60)})).status,200);
   assert.deepEqual(await stored('signed-1'),['delivered']);
   const plain=sgEvent('delivered','signed-3');const text=events(plain);const ts=String(now());
   const signature=sign('sha256',Buffer.concat([Buffer.from(ts),Buffer.from(text)]),sendgrid.privateKey).toString('base64');

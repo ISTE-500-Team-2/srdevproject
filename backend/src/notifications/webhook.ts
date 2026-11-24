@@ -77,7 +77,9 @@ function sendGridEventType(event: string, bounceType: unknown): string | undefin
     default: return undefined;
   }
 }
-const signatureWindowMs = 10 * 60_000;
+// SendGrid retries a failed delivery for up to 24 hours, possibly with the original signature.
+// Replaying an old batch is harmless: each event is stored once (sg_event_id).
+const signatureWindowMs = 72 * 60 * 60_000;
 /**
  * SendGrid's signed Event Webhook: an ECDSA P-256 signature over the timestamp header followed
  * by the exact body bytes, so this route needs the raw body.
