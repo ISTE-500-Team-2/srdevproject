@@ -1,0 +1,203 @@
+# Get Started with ARBOR
+
+**For:** anyone opening this project for the first time, and the AI coding agents they work with  
+**Prepared by:** Team ARBOR · RIT Senior Development Project
+
+ARBOR is The Collaboratory's member website and staff workspace: memberships, reservations, waivers, classes, payments and NFC door readers. This page gets you from a fresh copy of the code to a running site and a passing test run, then points you to the right guide.
+
+## Contents
+
+1. [Pick your path](#1-pick-your-path)
+2. [Install the tools](#2-install-the-tools)
+3. [Run the site on your computer](#3-run-the-site-on-your-computer)
+4. [Check your work](#4-check-your-work)
+5. [Find your way around](#5-find-your-way-around)
+6. [Working with an AI agent](#6-working-with-an-ai-agent)
+7. [Instructions for agents](#7-instructions-for-agents)
+8. [When something goes wrong](#8-when-something-goes-wrong)
+
+## 1. Pick your path
+
+| I want to… | Go to |
+|---|---|
+| See the site running on my computer | [§3](#3-run-the-site-on-your-computer) (about 5 minutes) |
+| Change the code | §3, then [§4](#4-check-your-work) and the [Backend guide](BACKEND-GUIDE.md) |
+| Hand the work to an AI coding agent | [§6](#6-working-with-an-ai-agent) |
+| Host the site for the studio | [AWS deployment](AWS-DEPLOYMENT.md) |
+| Set up or repair a card reader | [Hardware guide](HARDWARE-GUIDE.md) |
+| Understand the source package and what's missing | [Source handoff](SOURCE-HANDOFF.md) |
+| Understand the data | [Database overview](SPONSOR-DATABASE-OVERVIEW.md) |
+
+You don't need any passwords, keys or server access for §2–§4. Everything runs on your computer with sample data.
+
+## 2. Install the tools
+
+| Tool | Version | Check with |
+|---|---|---|
+| Node.js | 24.22.1 or newer in the 24 line (not 22, not 25+) | `node -v` |
+| Docker | Docker Desktop (Mac, Windows) or Docker Engine with Compose v2 (Linux), running | `docker info` |
+| Git | any recent | `git --version` |
+| Python 3 | 3.10+ (only for the deployment-script tests) | `python3 --version` |
+
+With [nvm](https://github.com/nvm-sh/nvm), run `nvm install && nvm use` in the project folder; `.nvmrc` picks the right Node. On Windows, use WSL 2 for the test command in §4; `npm run dev` also works in PowerShell.
+
+Get the code:
+
+```sh
+git clone https://github.com/ISTE-500-Team-2/srdevproject.git
+cd srdevproject
+```
+
+Or unzip the source package and `cd` into it.
+
+## 3. Run the site on your computer
+
+```sh
+npm run dev
+```
+
+The first run takes a few minutes. It installs packages, starts a private PostgreSQL database in Docker, creates the tables and sample data, then starts the API and the website.
+
+When it prints `API: http://localhost:8080 | Frontend: http://localhost:5173`, open **http://localhost:5173** and choose **Member demo** or **Admin demo**. Edits to the code reload the page automatically.
+
+Ctrl+C (or `npm run dev:stop` from another terminal) stops the site. The sample database keeps its data; `npm run dev` picks up where you left off.
+
+Real email is off in this mode. To try sign-up with real email, see [LOCAL-DEVELOPMENT.md](LOCAL-DEVELOPMENT.md#test-signup-and-real-email).
+
+## 4. Check your work
+
+```sh
+npm run verify
+```
+
+This runs the same checks GitHub runs on every pull request: builds, type checks, unit tests, the deployment-script tests, and the integration tests against a throwaway PostgreSQL database that it starts and removes. It prints one line per check and a summary. Full output for each check is in `.local/verify/`. It takes about 3 minutes on a fast computer and longer on a laptop, plus a few minutes the first time while packages install.
+
+| Command | Use it when | Needs Docker |
+|---|---|---|
+| `npm run verify` | Before every commit or pull request | Yes |
+| `npm run verify -- --quick` | Fast feedback while working (about 1 minute) | No |
+| `npm run verify -- --full` | You changed `deploy/`, `Dockerfile` or the AWS stack | Yes |
+
+`--full` adds the Orange Pi gateway tests, a Docker image build with a sign-in test, and lint checks for the AWS template and server tool. GitHub also runs a few hosting rehearsals that only work on its own machines; those run automatically on the pull request.
+
+## 5. Find your way around
+
+| Folder | What's there |
+|---|---|
+| `backend/src/` | Node/Express API: `routes.ts` wires endpoints; `controllers/` read requests; `services/` hold the rules; `models/` hold the SQL |
+| `backend/test/` | Unit tests; `integration/` runs against a real database |
+| `frontend/src/` | React website: `pages/`, `components/`, `lib/api.ts` for API calls |
+| `frontend/test/integration/` | Browser-flow tests against the real API and database |
+| `database/migrations/` | Numbered schema changes, applied in order |
+| `deploy/aws/` | AWS CloudFormation stack and server tool |
+| `deploy/reader/`, `firmware/` | Orange Pi gateway and card reader firmware |
+| `scripts/` | `npm run dev`, `npm run verify`, source packaging |
+| `docs/` | All guides |
+
+[CODE-GUIDE.md](CODE-GUIDE.md) maps each feature to its files and lists the rules the code depends on.
+
+## 6. Working with an AI agent
+
+The project is set up so a coding agent (Claude Code, Codex, Cursor, GitHub Copilot and similar) can set itself up, run the site, test its changes and report back without help. You need Node and Docker installed and Docker running. The agent needs no keys or accounts.
+
+**How the agent finds its instructions.** `AGENTS.md` in the project root sends agents to [§7](#7-instructions-for-agents). Most agents read that file on their own; Claude Code reads `CLAUDE.md`, which points to the same place.
+
+**A prompt to start with:**
+
+> Read AGENTS.md and docs/GET-STARTED.md §7. Run `npm run verify` and tell me if anything fails. Then [describe the change you want]. When you're done, run `npm run verify` again and summarize what you changed and what the checks showed.
+
+**What to keep away from an agent.** It doesn't need, and shouldn't get, AWS keys, Stripe or SendGrid keys, the RIT server, the live database or the Orange Pi. Deployments and anything touching real member records are a person's job; the guides for those are written for people.
+
+**What an agent can't test.** Real email delivery, real card payments, the AWS stack in a real account and the physical readers. Ask the agent to tell you plainly when a change touches one of these.
+
+## 7. Instructions for agents
+
+This section is written for AI coding agents. Follow it exactly.
+
+### Set up
+
+1. Check tools: `node -v` must be 24.22.1 or newer and below 25; `docker info` must succeed. If Node is wrong and nvm is available, run `nvm install && nvm use`. If Docker isn't running, tell the user; you can still use `npm run verify -- --quick`.
+2. Run `npm run verify` once before changing anything, so you know which failures (if any) were already there.
+
+Don't run `npm ci` or `npm install` yourself unless a check tells you to. `npm run dev` and `npm run verify` install packages when the lockfiles change.
+
+### Run the site
+
+`npm run dev` runs until stopped. Start it in the background and wait for it:
+
+```sh
+mkdir -p .local
+npm run dev > .local/dev.log 2>&1 &
+for i in $(seq 1 120); do curl -sf http://localhost:5173/api/config >/dev/null && break; sleep 2; done
+curl -sf http://localhost:8080/api/health
+```
+
+If the loop ends without success, read `.local/dev.log`. Stop the site with `npm run dev:stop`. It shuts down the API and the website and frees ports 8080 and 5173. Don't stop it with `kill` on the npm process: npm doesn't pass the signal on, and the API and website keep running.
+
+In a browser, open http://localhost:5173 and click **Member demo** or **Admin demo**.
+
+From the command line, sign in as the demo admin (or `"member"`) and call the API:
+
+```sh
+curl -sf -X POST http://localhost:8080/api/auth/demo \
+  -H 'Content-Type: application/json' -d '{"role":"admin"}' > .local/session.json
+TOKEN=$(node -p 'require("./.local/session.json").data.accessToken')
+CSRF=$(node -p 'require("./.local/session.json").data.csrfToken')
+curl -sf http://localhost:8080/api/me/overview -H "Authorization: Bearer $TOKEN"
+```
+
+Requests that change data (POST, PUT, PATCH, DELETE) also need `-H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json'` and a JSON body. The token lasts 15 minutes; sign in again when you get a 401. Endpoints are wired in `backend/src/routes.ts`, which also mounts the feature route modules it imports (`billing/routes.ts`, `trainingClasses.ts` and others).
+
+### Test
+
+| What | Command |
+|---|---|
+| Everything, before you report back | `npm run verify` |
+| Fast, no Docker | `npm run verify -- --quick` |
+| You changed `deploy/`, `Dockerfile` or `deploy/aws/` | `npm run verify -- --full` |
+| One backend unit test | `cd backend && npx tsx --test test/permissions.test.ts` |
+| One frontend unit test | `cd frontend && npx vitest run src/lib/analytics.test.ts` |
+| One integration test | `npm run test:db`, then the command it prints; `npm run test:db -- stop` when done |
+
+When a check fails, `npm run verify` prints the end of its log and the log's path in `.local/verify/`. Read the log before changing code.
+
+Add or update tests with every behavior change. Backend tests use `node:test`; integration tests create and drop their own database, so copy the setup from a neighboring file in `backend/test/integration/`. Frontend tests use Vitest and Testing Library.
+
+### Rules
+
+- **Never connect to anything outside this computer.** No RIT server (RLES, `arbor_email_dev`), no Orange Pi, no AWS, no Stripe or SendGrid with real keys. Development and tests use only the local Docker databases.
+- **Never run the `ddl/` scripts** against any database you didn't just create. They drop and recreate tables.
+- **Never edit an existing file in `database/migrations/`**, not even a comment: the migration runner checks each file's exact contents. To change the schema, add a new file with the next unused number, e.g. `063_short_description.sql`, and a test for it.
+- **Keep the database design.** The members table is `"user"`: singular and quoted. Don't rename tables or columns to fit a naming convention, and change the schema only through a new migration.
+- **Check permissions in the API.** Every new endpoint needs a permission check like its neighbors (`permit(...)` in `routes.ts`; see [BACKEND-GUIDE.md §5](BACKEND-GUIDE.md#5-permissions)). Hiding a button in the website doesn't stop anyone.
+- **Keep the settled design:** PostgreSQL, JWT sign-in, and readers that reach the API only through the Orange Pi gateway. Don't replace any of these unless the project owner asks.
+- **Treat sample prices, waiver text and policies as placeholders.** The studio approves the real ones.
+- **Never commit secrets.** `.env.local` and `.local/` are ignored by git; keep keys there. Nothing in development needs a real key.
+- **Don't switch payments to live mode.** Stripe is test-mode only, on purpose.
+- Pass the transaction client through to models and email queueing, so related changes commit together. [CODE-GUIDE.md](CODE-GUIDE.md#constraints-to-preserve) lists the other rules the code depends on.
+- Work on a branch, never directly on `main`. Pull requests must pass the `verify` check on GitHub.
+- Report honestly. Say which checks you ran and paste the summary from `npm run verify`. If you couldn't run something (no Docker, or it needs hardware, real email, real payments or an AWS account), say so instead of claiming it works. For readers, name the step you actually saw: the card was read, the gateway answered, the API allowed it, or something physically switched. Each one is separate, and none proves the next.
+
+### Where to read more
+
+| Task | Read |
+|---|---|
+| API, sign-in, permissions, configuration | [BACKEND-GUIDE.md](BACKEND-GUIDE.md) |
+| Which file does what | [CODE-GUIDE.md](CODE-GUIDE.md) |
+| Database tables | [SPONSOR-DATABASE-OVERVIEW.md](SPONSOR-DATABASE-OVERVIEW.md) |
+| AWS stack (`deploy/aws/`) | [AWS-DEPLOYMENT.md](AWS-DEPLOYMENT.md) |
+| Readers, gateway, firmware | [HARDWARE-GUIDE.md](HARDWARE-GUIDE.md) |
+
+## 8. When something goes wrong
+
+| Problem | Fix |
+|---|---|
+| `Port 8080 is already in use` (or 5173) | An earlier `npm run dev` is still running. Stop it with Ctrl+C or `npm run dev:stop`, then try again |
+| `Docker is not running` | Start Docker Desktop and wait until `docker info` works |
+| `Install Node 24.22.1 or newer` | Run `nvm install && nvm use`, or install Node 24 LTS |
+| Test database won't start on port 25436 | Something else uses that port. Run with `ARBOR_TEST_DB_PORT=25499 npm run verify` |
+| Packages look broken after switching branches | Delete `.local/backend-dependencies` and `.local/frontend-dependencies`, then rerun; packages reinstall |
+| Demo buttons missing | You're in email mode (`npm run dev:email`). Use `npm run dev` |
+| A check fails that you didn't touch | Run `npm run verify` on `main` to see whether it fails there too, and report it |
+
+More: [LOCAL-DEVELOPMENT.md](LOCAL-DEVELOPMENT.md) and [BACKEND-GUIDE.md §15](BACKEND-GUIDE.md#15-troubleshooting).

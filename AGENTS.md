@@ -1,0 +1,9 @@
+# Instructions for AI agents
+
+Read [docs/GET-STARTED.md §7](docs/GET-STARTED.md#7-instructions-for-agents) before changing anything. It covers setup, running the site, signing in through the API, testing and the project's rules. The essentials:
+
+- **Check:** `npm run verify` runs everything CI runs (needs Docker). `npm run verify -- --quick` skips Docker. Run it before you start and before you report back; paste its summary.
+- **Run:** `npm run dev` serves http://localhost:5173 (website) and http://localhost:8080 (API) with sample data. Run it in the background, wait for `/api/config` as §7 shows, and stop it with `npm run dev:stop`.
+- **Never** connect to the RIT server, the live database, AWS, the Orange Pi, or Stripe/SendGrid with real keys. Use only the local Docker databases.
+- **Never** run `ddl/` scripts on an existing database, edit an existing migration, commit secrets, or switch Stripe to live mode.
+- **Say what you couldn't test** (real email, payments, AWS, readers) instead of claiming it works.

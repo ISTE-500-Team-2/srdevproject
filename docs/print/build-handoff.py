@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / 'docs'
 PRINT = DOCS / 'print'
 GUIDES = {
+    'GET-STARTED.md': ('ARBOR-Get-Started', 'Get Started with ARBOR'),
     'BACKEND-GUIDE.md': ('ARBOR-Backend-Guide', 'ARBOR Backend and Server Guide'),
     'HARDWARE-GUIDE.md': ('ARBOR-Hardware-Guide', 'ARBOR Hardware Guide'),
     'SOURCE-HANDOFF.md': ('ARBOR-Source-Handoff', 'ARBOR Source Handoff'),

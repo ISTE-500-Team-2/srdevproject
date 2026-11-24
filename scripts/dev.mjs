@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:net';
 import { parseEnv } from 'node:util';
@@ -7,6 +7,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
+/** The running launcher's process ID, so `npm run dev:stop` can stop it from another terminal. */
+export const pidFile = path.join(root, '.local', 'dev.pid');
 const stripeNames = ['STRIPE_TEST_SECRET_KEY', 'STRIPE_STUDIO_WEBHOOK_SECRET'];
 const emailNames = ['EMAIL_PROVIDER','BREVO_API_KEY','SENDGRID_API_KEY','EMAIL_FROM','EMAIL_REPLY_TO','EMAIL_FROM_NAME','EMAIL_POSTAL_ADDRESS','EMAIL_WORKER_INTERVAL_MS'];
 /**
@@ -61,6 +63,16 @@ export function assertNodeVersion(version = process.versions.node) {
     throw new Error('Install Node 24.22.1 or newer in the 24 LTS line (use nvm install && nvm use).');
 }
 /**
+ * Fingerprint a package's lockfile and the Node version, so `npm ci` reruns only when either
+ * changes. The launcher and `npm run verify` share the stamp in .local/.
+ */
+export function dependencyState(dir) {
+  const hash=createHash('sha256').update(readFileSync(path.join(root,dir,'package-lock.json'))).update(process.versions.node).digest('hex');
+  const stamp=path.join(root,'.local',`${dir}-dependencies`);
+  const current=existsSync(path.join(root,dir,'node_modules')) && existsSync(stamp) && readFileSync(stamp,'utf8')===hash;
+  return { current, save:()=>{ mkdirSync(path.dirname(stamp),{recursive:true}); writeFileSync(stamp,hash); } };
+}
+/**
  * Prepare dependencies and the isolated database, then supervise API/Vite together so one failed
  * child shuts down the other.
  */
@@ -99,14 +111,13 @@ async function main() {
   process.once('SIGINT',()=>stop()); process.once('SIGTERM',()=>stop());
   try {
     await assertFree(8080); await assertFree(5173);
+    mkdirSync(path.dirname(pidFile),{recursive:true}); writeFileSync(pidFile,String(process.pid));
+    process.once('exit',()=>{ try { if(readFileSync(pidFile,'utf8')===String(process.pid)) rmSync(pidFile); } catch {} });
     await run('docker',['info','--format','{{.ServerVersion}}']);
     mkdirSync(path.join(root,'.local'),{recursive:true});
     for(const dir of ['backend','frontend']) {
-      const hash=createHash('sha256').update(readFileSync(path.join(root,dir,'package-lock.json'))).update(process.versions.node).digest('hex');
-      const stamp=path.join(root,'.local',`${dir}-dependencies`);
-      if(!existsSync(path.join(root,dir,'node_modules')) || !existsSync(stamp) || readFileSync(stamp,'utf8')!==hash) {
-        await run(process.execPath,[npmCli,'ci','--prefix',dir]); writeFileSync(stamp,hash);
-      }
+      const deps=dependencyState(dir);
+      if(!deps.current) { await run(process.execPath,[npmCli,'ci','--prefix',dir]); deps.save(); }
     }
     await run('docker',['compose','-p',email?'arbor-team-email':'arbor-team-demo','-f','compose.dev.yml','up','-d','--wait','db'],{env:{...clean,DEV_DB_NAME:env.DEV_DB_NAME,DEV_DB_PORT:env.DEV_DB_PORT}});
     await run(process.execPath,[npmCli,'run','setup:demo','--prefix','backend'],{env});

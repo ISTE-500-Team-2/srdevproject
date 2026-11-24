@@ -111,7 +111,8 @@ test('after cancelling a booking, keyboard focus moves to the confirmation', asy
   fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm cancellation' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   const message = screen.getByText(/Booking cancelled\./).closest('p')!;
-  expect(document.activeElement).toBe(message);
+  // The dialog can leave the page a moment before its closing effects hand focus on.
+  await waitFor(() => expect(document.activeElement).toBe(message));
   expect(message.tabIndex).toBe(-1);
 });
 

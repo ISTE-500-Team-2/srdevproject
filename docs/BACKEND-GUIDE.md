@@ -385,11 +385,13 @@ Open http://localhost:5173. Stopping either process stops both.
 
 ### Running tests
 
+**One command for everything CI runs:** `npm run verify` (needs Docker; `-- --quick` skips Docker, `-- --full` adds the reader, Docker image and AWS checks). It starts and removes its own test database. See [GET-STARTED.md §4](GET-STARTED.md#4-check-your-work). The table below is for running one suite on its own.
+
 | Suite | Command | Needs |
 |---|---|---|
 | Backend unit (43 files) | `npm test --prefix backend` | Nothing |
 | Backend build + types + unit | `npm run check --prefix backend` | Nothing |
-| Backend integration (108 files) | `PGHOST=127.0.0.1 PGPORT=25434 PGUSER=arbor_mvc PGDATABASE=arbor_mvc_dev npm run test:integration --prefix backend` | PostgreSQL that allows `CREATE DATABASE` |
+| Backend integration (108 files) | `npm run test:db` starts a throwaway database and prints the `PG*` settings; then `npm run test:integration --prefix backend` with those settings | PostgreSQL that allows `CREATE DATABASE` |
 | Frontend unit (127 files) + build | `npm run check --prefix frontend` | Nothing |
 | Frontend integration (16 files) | Same `PG*` variables, then `npm run test:integration --prefix frontend` | PostgreSQL and `backend/node_modules` |
 | Deploy tooling | `python3 deploy/test_<name>.py`; `node --test deploy/rles-edge.test.mjs` | Python 3 |
@@ -759,7 +761,6 @@ The studio's hosting is AWS, following the team's original plan. Steps are in [A
 | [JWT-AUTH.md](JWT-AUTH.md) | Says sign-up returns tokens and password recovery is future work |
 | [rbac.md](rbac.md) | Says studio routes don't use the permission middleware yet |
 | [TEAM-HANDOFF.md](TEAM-HANDOFF.md) | Lists classes, studios, payments, reminders, analytics, readers and password recovery as missing; test commands use port 25432 |
-| [START-HERE.md](START-HERE.md) | Describes an old ZIP package and VM |
 | [sample-data-login.md](sample-data-login.md) | Reads as if those accounts exist in local development; they don't |
 | [LOCAL-DEVELOPMENT.md](LOCAL-DEVELOPMENT.md) | Says `.env.local` only supplies email settings; Stripe values are read in both modes |
 | [equipment-payments.md](equipment-payments.md) | Says equipment refunds are out of scope; staff refunds exist |

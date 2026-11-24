@@ -50,6 +50,7 @@ These are held separately and must be handed over privately, never by email or c
 
 | Goal | Follow |
 |---|---|
+| **Start here**, or hand the code to an AI coding agent | [GET-STARTED.md](GET-STARTED.md) |
 | Run it on a laptop to look around | `npm run dev` ([BACKEND-GUIDE.md §8](BACKEND-GUIDE.md#8-local-installation)). Needs Node 24 and Docker. Sample data only |
 | **Host it for the studio on AWS** | [AWS-DEPLOYMENT.md](AWS-DEPLOYMENT.md): one CloudFormation stack (S3 + CloudFront, EC2 behind a load balancer, RDS) |
 | Host it on one cheaper server instead | [SPONSOR-HANDOFF.md](SPONSOR-HANDOFF.md) (Docker Compose on Ubuntu) |

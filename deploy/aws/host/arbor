@@ -137,6 +137,7 @@ restore_new() {
   # Every new database already has the public schema (owned by the database
   # owner on RDS), so leave out the dump's own CREATE/COMMENT for it. One
   # transaction: a failed restore leaves the database empty, ready to retry.
+  # shellcheck disable=SC2016  # $PGDATABASE expands inside the container, not here
   pg sh -c 'pg_restore --list /work/restore.dump |
       grep -vE "^[0-9]+; [0-9]+ [0-9]+ (SCHEMA - public|COMMENT - SCHEMA public) " > /work/restore.list &&
     pg_restore --use-list=/work/restore.list --no-owner --no-privileges --exit-on-error --single-transaction \

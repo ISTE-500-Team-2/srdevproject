@@ -7,7 +7,10 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "dev:email": "node scripts/dev.mjs --email",
-    "test:dev": "node --test scripts/dev.test.mjs",
+    "dev:stop": "node scripts/dev-stop.mjs",
+    "verify": "node scripts/verify.mjs",
+    "test:db": "node scripts/verify.mjs db",
+    "test:dev": "node --test scripts/dev.test.mjs scripts/verify.test.mjs",
     "test:dev:smoke": "node scripts/dev-smoke.mjs",
     "release:frontend:local": "python3 deploy/local_frontend.py"
   }

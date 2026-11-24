@@ -113,6 +113,10 @@ jobs:
           "$RUNNER_TEMP/arbor-reader-tests/bin/python" -m unittest discover -s deploy/reader -v
       - run: node --test deploy/rles-edge.test.mjs
       - run: bash -n deploy/deploy-arbor.sh
+      - name: Lint the AWS server tool and CloudFormation template
+        run: |
+          shellcheck deploy/aws/host/arbor
+          pipx run cfn-lint==1.38.0 deploy/aws/arbor.yaml
       - run: python3 deploy/test_auto_release.py
       - run: python3 deploy/test_daily_backup.py
       - run: python3 deploy/test_blue_green_release.py
