@@ -5,8 +5,8 @@ Description: >-
   It creates (1) a role that only CloudFormation can use, which builds the ARBOR stack, and
   (2) a policy to attach to the agent's IAM user or role. With the policy the agent can create
   and update the ARBOR stack, build releases, save integration keys and run the arbor tool on
-  the app server. It cannot delete the stack or its database, change IAM, read the database or
-  sign-in secrets, or touch anything else in the account. Every role the ARBOR stack creates is
+  the app server through a fixed list of arbor commands (no shell). It cannot delete the stack or
+  its database, change IAM, read the database or sign-in secrets, or touch anything else in the account. Every role the ARBOR stack creates is
   capped by a permissions boundary, so a changed template can't widen what its servers can do.
 
 Parameters:
@@ -60,6 +60,10 @@ Resources:
               - Effect: Allow
                 Action: iam:CreateServiceLinkedRole
                 Resource: '*'
+              - Effect: Allow
+                Action: [ssm:CreateDocument, ssm:UpdateDocument, ssm:UpdateDocumentDefaultVersion, ssm:DeleteDocument,
+                         ssm:DescribeDocument, ssm:GetDocument, ssm:AddTagsToResource, ssm:RemoveTagsFromResource, ssm:ListTagsForResource]
+                Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/${StackName}-*'
 
   # The most any role in the ARBOR stack may do: what the app server and the build need.
   RoleBoundary:
@@ -168,10 +172,10 @@ Resources:
             Action: ssm:SendCommand
             Resource: !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*'
             Condition: {StringEquals: {'ssm:resourceTag/Name': !Sub '${StackName}-app'}}
-          - Sid: WithTheStandardShellDocument
+          - Sid: OnlyThroughTheArborToolDocument
             Effect: Allow
             Action: ssm:SendCommand
-            Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}::document/AWS-RunShellScript'
+            Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/${StackName}-ToolDocument-*'
           - Sid: ReadCommandResults
             Effect: Allow
             Action: ssm:GetCommandInvocation

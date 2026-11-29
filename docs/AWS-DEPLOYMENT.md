@@ -77,13 +77,13 @@ The easiest and least error-prone way to set this up is to let an AI coding agen
 
 ### Give the agent limited access
 
-Don't give the agent your own administrator sign-in.
+Don't give the agent your own administrator sign-in. On the computer the agent will use, install the [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) first; step 3 needs it.
 
-1. In the AWS console: **CloudFormation → Create stack → With new resources**. Upload `deploy/aws/agent-access.yaml`, name the stack exactly `arbor-agent-access` (the tool looks for that name), acknowledge that it creates IAM resources, and submit. It finishes in about a minute.
+1. In the AWS console, first check the region at the top right: **US East (N. Virginia)** unless your account only allows another one ([§4](#4-before-you-start)). Everything ARBOR uses must be in this one region. Then **CloudFormation → Create stack → With new resources**. Upload `deploy/aws/agent-access.yaml`, name the stack exactly `arbor-agent-access` (the tool looks for that name), acknowledge that it creates IAM resources, and submit. It finishes in about a minute.
 2. **IAM → Users → Create user** named `arbor-agent`, without console access. Choose **Attach policies directly** and pick **`arbor-agent`**.
-3. Open the user → **Security credentials → Create access key → Command Line Interface**. On the computer the agent uses, run `aws configure --profile arbor-agent`, paste the key yourself, and choose region `us-east-1`. The key stays in `~/.aws/credentials`, not in the chat.
+3. Open the user → **Security credentials → Create access key → Command Line Interface**. On the computer the agent uses, run `aws configure --profile arbor-agent`, paste the key yourself, and give the same region as step 1 (for example `us-east-1`). The key stays in `~/.aws/credentials`, not in the chat.
 
-With this access the agent can create and update the ARBOR stack, build releases, save integration keys and run the server tool. It can't delete the stack or the database, read the database password or the sign-in key, change IAM, or reach anything else in the account. Every role the stack creates is capped, so even a changed template can't widen what the servers can do.
+With this access the agent can create and update the ARBOR stack, build releases, save integration keys and run the `arbor` server commands listed in [§13](#13-day-to-day-operation) (not a general shell). It can't delete the stack or the database, read the database password or the sign-in key, change IAM, or reach anything else in the account. Every role the stack creates is capped, so even a changed template can't widen what the servers can do.
 
 These limits stop mistakes; they aren't a sandbox. Anyone who can deploy ARBOR can change what ARBOR does, so look over any change an agent proposes to `deploy/aws/` before it's deployed. If you'd rather give the agent administrator access, use a separate AWS account that holds only ARBOR (AWS Organizations), so nothing else is within reach.
 
@@ -91,7 +91,7 @@ When setup is done, delete the access key (**IAM → Users → arbor-agent → S
 
 ### Start the agent
 
-On the agent's computer, install the [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) and Node 24 ([GET-STARTED.md §2](GET-STARTED.md#2-install-the-tools)). Unzip the source package, open the agent in that folder, and paste:
+On the agent's computer, you need the AWS CLI v2 (from the step above) and Node 24 ([GET-STARTED.md §2](GET-STARTED.md#2-install-the-tools)). Unzip the source package, open the agent in that folder, and paste:
 
 > Set up ARBOR on AWS by following docs/AWS-DEPLOYMENT.md §3. Use the AWS profile arbor-agent. Ask me the setup questions first. Whenever the tool says NEEDS A PERSON, stop and tell me exactly what to do.
 
@@ -115,18 +115,21 @@ This section is for AI agents setting up or running ARBOR on AWS. The rules in [
 - Steps are slow: creating takes about 15 minutes, a build 10–15, the second pass 20–30. Run the command in the background, save its output to a file, and wait for it to finish. If it's interrupted, run it again; it waits for anything still in progress.
 - **Exit code 3** (`NEEDS A PERSON`): stop and pass the message on in plain words. Continue only after the person says it's done.
 - When the person has already done a step ahead of time (for example, signed up as the owner), check rather than assume: `npm run aws -- status`, and the output of each `server` command.
+- **Own domain with DNS outside Route 53:** the certificate must be in us-east-1. Request it with `aws acm request-certificate --region us-east-1 --domain-name <domain> --validation-method DNS`, read the validation record with `aws acm describe-certificate --region us-east-1 --certificate-arn <arn>`, and give it to the person to add at their DNS provider. When `describe-certificate` shows `ISSUED`, put the ARN in `parameters.CertificateArn` and deploy. After the deploy, the person adds the CNAME the tool prints.
 - **Exit code 1** (`FAILED`): read the reasons it printed and [§15](#15-troubleshooting). Fix only what's yours (settings, package), and don't retry the same thing more than once.
 
 ### Keys and member data
 
 - Keys arrive in files the person makes: `npm run aws -- secret SENDGRID_API_KEY < file`. Never put a key on a command line, in the settings file, in the chat or in a commit. Offer to delete the key file afterwards.
-- The RIT database dump: `npm run aws -- upload-dump arbor-to-aws.dump` (the file name from [§7](#7-choose-the-database-new-or-moved-from-the-rit-server)), then set `DatabaseSetup` to `restore` and `RestoreDumpKey` as it prints. Delete local copies afterwards; the file holds member data.
-- The card key: `npm run aws -- card-key < file`, only before the first deploy.
+- Moving the RIT records is decided before the first deploy, because a restore only loads into an empty database. Set `DatabaseSetup` to `restore` and `RestoreDumpKey` to `transfer/arbor-to-aws.dump` in the settings, then run `deploy`. It creates the stack, builds the release and stops twice, each with **NEEDS A PERSON**:
+  1. For the dump ([§7](#7-choose-the-database-new-or-moved-from-the-rit-server)): once the person hands it over, `npm run aws -- upload-dump arbor-to-aws.dump`, then `deploy` again. Delete local copies afterwards; the file holds member data.
+  2. For the card key: `npm run aws -- card-key < file`, then `deploy` again.
+- If a stack already made a new database, `deploy` refuses to switch to `restore`. The person deletes the stack ([§16](#removing-everything)) and you start again with `restore` set.
 
 ### Only with the person's explicit go-ahead
 
 - Deleting anything. The tool can't, and the limited access doesn't allow it; the person deletes in the console.
-- Setting `DeletionProtection` to `"false"`, restoring a backup (`RestoreFromSnapshot`), or `card-key --replace-running`.
+- Setting `DeletionProtection` to `"false"`, or `card-key --replace-running`. Restoring a backup ([§12](#12-backups-and-recovery)) is a console step for the person; the tool doesn't do it.
 - Anything that raises the monthly cost: a bigger `InstanceType` or `DatabaseInstanceClass`, `DatabaseMultiAz`, or new AWS resources.
 - Deploying changes to `deploy/aws/arbor.yaml` or `agent-access.yaml`. Show the person the change first.
 - Live payments. This release accepts Stripe test keys only.
@@ -154,7 +157,7 @@ Sections 4–10 are the manual route. `npm run aws -- deploy` ([§2](#2-set-up-w
 | You need | Notes |
 |---|---|
 | An AWS account owned by the studio | Root user with MFA; do the work as an IAM user or IAM Identity Center user with administrator access |
-| Region **us-east-1 (N. Virginia)** | Needed for an automatic certificate on your own domain. Other regions work with the CloudFront address or a certificate made separately in us-east-1 |
+| Region **us-east-1 (N. Virginia)** | Needed for an automatic certificate on your own domain. Other regions work with the CloudFront address or a certificate made separately in us-east-1. Some accounts only allow certain regions: AWS's multi-account sign-up and many company accounts lock them, and every other region then fails with "explicit deny in a service control policy". Use the region the console shows for that account |
 | The source package | The `.zip` file from the team whose name starts with `arbor-source` (see [SOURCE-HANDOFF.md](SOURCE-HANDOFF.md)) |
 | Optional: your own web address | A subdomain of the studio's website works well. Easiest if its DNS is in Route 53; otherwise you add one CNAME record |
 | A SendGrid account | Sign-up confirmation email needs it ([section 9](#9-email-payments-and-readers)) |
@@ -177,7 +180,7 @@ About 15 minutes. **Outputs** then shows `SourceBucket`, `BuildProject`, `CardKe
 
 ## 6. Build a release
 
-1. In **S3**, open the `SourceBucket`. Upload the source package as **`source/arbor-source.zip`** (rename it; the build always reads that key).
+1. On your computer, rename the source package to **`arbor-source.zip`**. In **S3**, open the `SourceBucket`, click **Create folder**, name it `source`, open it, and upload the renamed file. The build always reads `source/arbor-source.zip`.
 2. In **CodeBuild**, open the `BuildProject` → **Start build**. It takes 10–15 minutes.
 3. When it succeeds, the end of the build log shows:
 
@@ -346,9 +349,11 @@ Optional extras: Multi-AZ database (**DatabaseMultiAz**) about +$14; Route 53 ho
 
 | Symptom | Check |
 |---|---|
+| "explicit deny in a service control policy" | The account's organization blocks that region (or service). Switch the console to a region the account allows, and set `region` in `.local/aws/settings.json` to the same one. The `arbor-agent-access` stack must be in that region too |
+| `settings` didn't fill in `cloudFormationRoleArn` | The `arbor-agent-access` stack is in a different region from the AWS profile. Fix the profile's region (`aws configure --profile arbor-agent`), delete `.local/aws/settings.json` and run `settings` again |
 | Update fails with "Received FAILURE signal" | The **Events** tab shows the end of the new server's setup log as the reason. For the full log, retry and connect to the new server while it runs: `sudo cat /var/log/arbor-bootstrap.log` |
 | "the database is unreachable ... or this release has migrations that are not applied yet" | `npm run aws -- deploy` applies them for you. By hand: on the current server, `sudo arbor migrate` followed by the new tag, then update the stack again |
-| "the database already has tables; nothing restored" | DatabaseSetup `restore` only loads into an empty database. For a fresh retry, delete and recreate the stack (DeletionProtection off) |
+| `deploy` stops with "a restore only loads into an empty one" | The stack already made a new, empty database. To move the RIT records, delete the stack ([§16](#removing-everything)) and deploy again with `DatabaseSetup` `restore` set from the start |
 | Site shows the old version after an update | CloudFront caches pages for a few seconds; hard-refresh. Check the ImageTag in the stack parameters |
 | Sign-up email never arrives | `EmailEnabled` true? `SENDGRID_API_KEY` set and `sudo arbor restart` run? Sender domain authenticated? `sudo arbor logs` for "provider refused" |
 | SendGrid webhook 401 | Verification key in `SENDGRID_WEBHOOK_PUBLIC_KEY` doesn't match the one SendGrid shows |

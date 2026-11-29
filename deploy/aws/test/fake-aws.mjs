@@ -19,7 +19,12 @@ const now = () => new Date().toISOString();
 
 if (argv[0] === '--version') { process.stdout.write('aws-cli/2.17.0 Python/3.12 Linux/6 exe/x86_64\n'); process.exit(0); }
 const [service, action] = argv;
-state.calls.push([service, action, ...(service === 'ssm' && action === 'send-command' ? [JSON.parse(flag('--parameters')).commands[0]] : [])].join(' '));
+/** What a send-command runs, the same for the arbor tool document and the old shell one. */
+const commandLine = () => {
+  const p = JSON.parse(flag('--parameters'));
+  return p.commands ? p.commands[0] : ['arbor', `'${p.command[0]}'`, ...(p.argument?.[0] ? [`'${p.argument[0]}'`] : [])].join(' ');
+};
+state.calls.push([service, action, ...(service === 'ssm' && action === 'send-command' ? [commandLine()] : [])].join(' '));
 
 const templateParams = () => {
   const text = readFileSync(fileURLToPath(new URL('../arbor.yaml', import.meta.url)), 'utf8');
@@ -28,16 +33,21 @@ const templateParams = () => {
 const event = (logical, status, reason) => state.events.unshift({ EventId: String(Math.random()), Timestamp: now(), LogicalResourceId: logical, ResourceType: logical === state.stack?.name ? 'AWS::CloudFormation::Stack' : 'AWS::Thing', ResourceStatus: status, ...(reason ? { ResourceStatusReason: reason } : {}) });
 
 switch (`${service} ${action}`) {
+  case 'configure get':
+    if (!state.profileRegion) { save(); process.exit(1); }
+    out(`${state.profileRegion}\n`);
+    break;
   case 'sts get-caller-identity':
     if (state.noCredentials) fail('Unable to locate credentials. You can configure credentials by running "aws configure".', 253);
-    out({ Account: '123456789012', Arn: 'arn:aws:iam::123456789012:user/arbor-agent', UserId: 'AIDA' });
+    out({ Account: '123456789012', Arn: `arn:aws:iam::123456789012:user/${state.signedInAs ?? 'studio-admin'}`, UserId: 'AIDA' });
     break;
   case 'cloudformation get-template-summary':
     out({ Parameters: templateParams().map((ParameterKey) => ({ ParameterKey })) });
     break;
   case 'cloudformation describe-stacks': {
+    if (state.deniedRegion === flag('--region')) fail('An error occurred (AccessDenied) when calling the DescribeStacks operation: User: arn:aws:iam::123456789012:user/arbor-agent is not authorized to perform: cloudformation:DescribeStacks on resource: arn:aws:cloudformation:us-east-1:123456789012:stack/arbor/* with an explicit deny in a service control policy: arn:aws:organizations::111111111111:policy/o-x/service_control_policy/p-x');
     if (flag('--stack-name') === 'arbor-agent-access') {
-      if (!state.agentAccess) fail('An error occurred (ValidationError) when calling the DescribeStacks operation: Stack with id arbor-agent-access does not exist');
+      if (!state.agentAccess || (state.agentAccessRegion && flag('--region') !== state.agentAccessRegion)) fail('An error occurred (ValidationError) when calling the DescribeStacks operation: Stack with id arbor-agent-access does not exist');
       out({ Stacks: [{ StackName: 'arbor-agent-access', StackStatus: 'CREATE_COMPLETE', Parameters: [],
         Outputs: Object.entries(state.agentAccess).map(([OutputKey, OutputValue]) => ({ OutputKey, OutputValue })) }] });
     }
@@ -46,7 +56,8 @@ switch (`${service} ${action}`) {
     if (s.next) { s.status = s.next; delete s.next; event(s.name, s.status); }
     const hasImage = Boolean(s.params.ImageTag);
     const outputs = { SourceBucket: 'arbor-sourcebucket-abc', BuildProject: 'arbor-build', IntegrationsSecret: 'arn:secret:arbor/integrations', CardKeySecret: 'arn:secret:arbor/access-card-hash-key',
-      ...(hasImage ? { SiteUrl: s.params.DomainName ? `https://${s.params.DomainName}` : 'https://d1.cloudfront.net', CloudFrontDomain: 'd1.cloudfront.net', AppServerGroup: 'arbor-AppServers-1' } : {}) };
+      ...(hasImage ? { SiteUrl: s.params.DomainName ? `https://${s.params.DomainName}` : 'https://d1.cloudfront.net', CloudFrontDomain: 'd1.cloudfront.net', AppServerGroup: 'arbor-AppServers-1' } : {}),
+      ...(state.oldStackWithoutToolDocument ? {} : { ToolDocument: 'arbor-ToolDocument-abc123' }) };
     out({ Stacks: [{ StackName: s.name, StackStatus: s.status,
       Parameters: Object.entries(s.params).map(([ParameterKey, ParameterValue]) => ({ ParameterKey, ParameterValue })),
       Outputs: Object.entries(outputs).map(([OutputKey, OutputValue]) => ({ OutputKey, OutputValue })) }] });
@@ -134,7 +145,8 @@ switch (`${service} ${action}`) {
     out({ AutoScalingGroups: [{ Instances: [{ InstanceId: 'i-0abc', LifecycleState: 'InService', HealthStatus: 'Healthy' }] }] });
     break;
   case 'ssm send-command': {
-    const line = JSON.parse(flag('--parameters')).commands[0].replace(/'/g, '');
+    const line = commandLine().replace(/'/g, '');
+    state.lastDocument = flag('--document-name');
     let ok = true, output = 'ok';
     if (line.startsWith('arbor check-migrations')) { ok = !state.pendingMigrations; output = ok ? 'All migrations applied' : 'Pending migration 063_example.sql'; }
     if (line.startsWith('arbor migrate')) { state.pendingMigrations = false; output = '[arbor] Snapshot arbor-pre-migrate-x is available'; }

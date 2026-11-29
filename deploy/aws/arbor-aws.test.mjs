@@ -59,7 +59,7 @@ function writeSettings(parameters = {}) {
 function run(args, input, cwd) {
   return new Promise((resolve) => {
     const child = execFile(process.execPath, [tool, ...args], { cwd,
-      env: { ...process.env, ARBOR_AWS_CLI: fake, FAKE_AWS_STATE: path.join(dir, 'state.json'), ARBOR_AWS_SETTINGS: path.join(dir, 'settings.json'), ARBOR_AWS_POLL_MS: '1', ARBOR_AWS_HEALTH_BASE: healthBase },
+      env: { ...process.env, AWS_REGION: '', AWS_DEFAULT_REGION: '', ARBOR_AWS_CLI: fake, FAKE_AWS_STATE: path.join(dir, 'state.json'), ARBOR_AWS_SETTINGS: path.join(dir, 'settings.json'), ARBOR_AWS_POLL_MS: '1', ARBOR_AWS_HEALTH_BASE: healthBase },
     }, (error, stdout, stderr) => resolve({ code: error ? error.code : 0, out: stdout + stderr }));
     child.stdin.end(input ?? '');
   });
@@ -219,6 +219,11 @@ test('server commands are limited to the arbor tool and quote their arguments', 
   const ok = await run(['server', 'promote-owner', 'owner@studio.example']);
   assert.equal(ok.code, 0, ok.out);
   assert.ok(state().calls.includes("ssm send-command arbor 'promote-owner' 'owner@studio.example'"));
+  assert.equal(state().lastDocument, 'arbor-ToolDocument-abc123', 'the limited agent access only allows the arbor tool document');
+
+  patch({ oldStackWithoutToolDocument: true });
+  assert.equal((await run(['server', 'status'])).code, 0);
+  assert.equal(state().lastDocument, 'AWS-RunShellScript', 'a stack from before the tool document still works for an administrator');
 });
 
 test('a broken stack, a failed build and missing credentials say who has to act', async () => {
@@ -272,4 +277,71 @@ test('settings: created once with the questions to answer, then validated', asyn
   assert.equal(saved.cloudFormationRoleArn, 'arn:aws:iam::123456789012:role/arbor-agent-access-CloudFormationRole-X');
   assert.equal(saved.parameters.RolePermissionsBoundary, 'arn:aws:iam::123456789012:policy/arbor-role-boundary');
   assert.deepEqual(validateSettings(saved), []);
+});
+
+test('settings: takes the region from the AWS profile and finds agent access there', async () => {
+  rmSync(path.join(dir, 'settings.json'), { force: true });
+  freshAccount({ profileRegion: 'us-east-2', agentAccessRegion: 'us-east-2',
+    agentAccess: { CloudFormationRoleArn: 'arn:aws:iam::123456789012:role/arbor-agent-access-CloudFormationRole-X', RoleBoundaryArn: 'arn:aws:iam::123456789012:policy/arbor-role-boundary' } });
+  const filled = await run(['settings']);
+  assert.match(filled.out, /Region us-east-2 \(from your AWS profile\)/);
+  assert.match(filled.out, /filled in its role and boundary/);
+  const saved = JSON.parse(readFileSync(path.join(dir, 'settings.json'), 'utf8'));
+  assert.equal(saved.region, 'us-east-2');
+  assert.equal(saved.cloudFormationRoleArn, 'arn:aws:iam::123456789012:role/arbor-agent-access-CloudFormationRole-X');
+});
+
+test('an organization that blocks the region stops for a person with the fix', async () => {
+  writeSettings();
+  freshAccount({ deniedRegion: 'us-east-1' });
+  const result = await run(['check']);
+  assert.equal(result.code, 3, result.out);
+  assert.match(result.out, /NEEDS A PERSON/);
+  assert.match(result.out, /organization blocks it there/);
+  assert.match(result.out, /set "region" in \.local\/aws\/settings\.json/);
+});
+
+test('arbor-agent without the agent-access role is stopped before it touches the stack', async () => {
+  writeSettings();
+  freshAccount({ signedInAs: 'arbor-agent' });
+  const result = await run(['deploy', sourcePackage('arbor-source-handoff-01-aaaaaaaa.zip', 'a'.repeat(40))]);
+  assert.equal(result.code, 1, result.out);
+  assert.match(result.out, /"cloudFormationRoleArn" is empty/);
+  assert.ok(!state().calls.some((c) => c.startsWith('cloudformation create-stack')));
+});
+
+test('a domain without a zone or certificate is refused, since the stack would ignore it', () => {
+  assert.ok(validateSettings({ ...defaultSettings, parameters: { ...defaultSettings.parameters, DomainName: 'arbor.studio.example' } })
+    .some((p) => p.includes('without either the stack ignores the domain')));
+});
+
+test('switching to restore after a new database was made stops instead of silently keeping it', async () => {
+  freshAccount(); writeSettings();
+  const pkg = sourcePackage('arbor-source-handoff-01-ddd01988.zip', 'ddd01988aaaabbbbcccc');
+  assert.equal((await run(['deploy', pkg])).code, 0);
+  writeSettings({ DatabaseSetup: 'restore', RestoreDumpKey: 'transfer/arbor-to-aws.dump' });
+  const result = await run(['deploy', pkg]);
+  assert.equal(result.code, 3, result.out);
+  assert.match(result.out, /a restore only loads into an empty one/);
+});
+
+test('settings without credentials stops for a person instead of writing a file without agent access', async () => {
+  rmSync(path.join(dir, 'settings.json'), { force: true });
+  freshAccount({ noCredentials: true });
+  const result = await run(['settings']);
+  assert.equal(result.code, 3, result.out);
+  assert.match(result.out, /credentials/);
+});
+
+test('the build instructions are valid YAML for CodeBuild', () => {
+  // CodeBuild refuses the whole buildspec when a plain list item contains ": " (it reads a mapping),
+  // which only shows up on a real build. Plain items must avoid it, or be quoted.
+  const lines = template.split('\n');
+  const start = lines.findIndex((l) => /^\s+BuildSpec: \|$/.test(l));
+  assert.ok(start > 0, 'BuildSpec block not found');
+  const indent = lines[start + 1].match(/^\s*/)[0].length;
+  const block = lines.slice(start + 1).filter((l, i, all) => all.slice(0, i + 1).every((x) => !x.trim() || x.match(/^\s*/)[0].length >= indent));
+  const plainItems = block.filter((l) => /^\s*- (?!['"])/.test(l));
+  assert.ok(plainItems.length > 5, 'expected build commands');
+  for (const item of plainItems) assert.ok(!/: /.test(item), `plain YAML list item with ": " (quote it or avoid it): ${item.trim()}`);
 });

@@ -363,7 +363,8 @@ Resources:
             pre_build:
               commands:
                 - cd "$(dirname "$(find . -maxdepth 2 -name VERSION.txt | head -1)")"
-                - LABEL=$(sed -n 's/^Version label: //p' VERSION.txt); COMMIT=$(sed -n 's/^Commit: //p' VERSION.txt)
+                # No colon-space in plain YAML list items: CodeBuild reads it as a mapping and refuses the file.
+                - LABEL=$(sed -n 's/^Version label:[[:space:]]*//p' VERSION.txt); COMMIT=$(sed -n 's/^Commit:[[:space:]]*//p' VERSION.txt)
                 - '[[ -n "$LABEL" && -n "$COMMIT" ]] || { echo "VERSION.txt is missing; upload a package made by scripts/package-source.sh"; exit 1; }'
                 - export TAG="$LABEL-${COMMIT:0:8}"
                 - echo "Release tag $TAG"
@@ -665,6 +666,29 @@ Resources:
               - {Effect: Allow, Action: rds:DescribeDBSnapshots, Resource: '*'}
               - {Effect: Allow, Action: s3:GetObject, Resource: !Sub '${SourceBucket.Arn}/transfer/*'}
               - {Effect: Allow, Action: cloudformation:SignalResource, Resource: !Ref AWS::StackId}
+  # The one way the limited agent access (agent-access.yaml) can act on the app server: a fixed
+  # list of arbor commands with one plain argument, never a free-form shell.
+  ToolDocument:
+    Type: AWS::SSM::Document
+    Properties:
+      DocumentType: Command
+      Content:
+        schemaVersion: '2.2'
+        description: Run one arbor server command (status, logs, restart, backup, check-migrations, migrate, promote-owner).
+        parameters:
+          command:
+            type: String
+            allowedValues: [status, logs, restart, backup, check-migrations, migrate, promote-owner]
+          argument:
+            type: String
+            default: ''
+            allowedPattern: '^[A-Za-z0-9@._+-]{0,254}$'
+        mainSteps:
+          - action: aws:runShellScript
+            name: arbor
+            inputs:
+              timeoutSeconds: '3600'
+              runCommand: ['arbor {{command}} {{argument}}']
   AppInstanceProfile:
     Type: AWS::IAM::InstanceProfile
     Condition: HasImage
@@ -781,6 +805,9 @@ Outputs:
     Value: !Ref CardKeySecret
   AppLogGroup:
     Value: !Ref AppLogs
+  ToolDocument:
+    Description: The SSM document that runs arbor commands on the app server (used by npm run aws -- server)
+    Value: !Ref ToolDocument
   AppServerGroup:
     Condition: HasImage
     Description: Auto Scaling group of the app server (npm run aws -- server ... runs commands on it)

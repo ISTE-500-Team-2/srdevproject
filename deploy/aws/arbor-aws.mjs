@@ -69,6 +69,8 @@ export function validateSettings(settings) {
   if (p.DatabaseSetup === 'restore' && !/^transfer\/[A-Za-z0-9._/-]+$/.test(p.RestoreDumpKey ?? ''))
     problems.push('parameters.RestoreDumpKey: transfer/<file> (from npm run aws -- upload-dump)');
   if (p.HostedZoneId && !p.DomainName) problems.push('parameters.HostedZoneId needs DomainName');
+  if (p.DomainName && !p.HostedZoneId && !p.CertificateArn)
+    problems.push('parameters.DomainName needs HostedZoneId (DNS in Route 53) or CertificateArn (a certificate made in us-east-1); without either the stack ignores the domain');
   if (p.CertificateArn && !p.DomainName) problems.push('parameters.CertificateArn needs DomainName');
   if (p.DomainName && (p.HostedZoneId || p.CertificateArn) && settings.region !== 'us-east-1' && !p.CertificateArn)
     problems.push('region: a certificate made by the stack needs us-east-1 (or give CertificateArn from us-east-1)');
@@ -99,13 +101,15 @@ function withSecretFile(value, use) {
 }
 
 function makeAws(settings) {
-  return function aws(args, { input, json = true, allowFail = false } = {}) {
+  return Object.assign(aws, { settings });
+  function aws(args, { input, json = true, allowFail = false } = {}) {
     const result = spawnSync(awsCli, [...args, '--region', settings.region, '--output', 'json', '--no-cli-pager'],
       { encoding: 'utf8', input, maxBuffer: 64 * 1024 * 1024 });
     if (result.error) throw new Failed('The AWS CLI is not installed or not on PATH. Install AWS CLI v2: https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html');
     if (result.status !== 0) {
       const message = (result.stderr || result.stdout).trim();
       if (allowFail) return { failed: message };
+      explainOrganizationBlock(message, settings);
       throw new Failed(`aws ${args.slice(0, 2).join(' ')} failed:\n${message}`);
     }
     return json && result.stdout.trim() ? JSON.parse(result.stdout) : result.stdout;
@@ -118,14 +122,33 @@ function identity(aws) {
   return who;
 }
 
+/** An organization rule (service control policy) refusing a call is a person's problem, usually a region lock. */
+function explainOrganizationBlock(message, settings) {
+  if (!/explicit deny in a service control policy/.test(message)) return;
+  throw new NeedsPerson(`AWS refused a call in region ${settings.region} because the account's organization blocks it there (a service control policy):
+${message.split('\n').filter(Boolean).pop()}
+Most often the organization allows only certain regions. A person opens the AWS console for this account and notes the region it allows (top right). Then set "region" in .local/aws/settings.json to it. The arbor-agent-access stack must be in that same region.`);
+}
+
+/** The region the person's AWS profile or environment names, if any. */
+function profileRegion() {
+  const fromEnv = process.env.AWS_REGION || process.env.AWS_DEFAULT_REGION;
+  if (fromEnv) return fromEnv;
+  const result = spawnSync(awsCli, ['configure', 'get', 'region'], { encoding: 'utf8' });
+  const region = result.status === 0 ? result.stdout.trim() : '';
+  return /^[a-z]{2}-[a-z]+-\d$/.test(region) ? region : undefined;
+}
+
 /** A stack's outputs when credentials and the stack exist; otherwise nothing, without failing. */
 function describeStackQuietly(settings, name) {
-  try { const aws = makeAws(settings); return identity(aws) && describeStack(aws, name); } catch { return null; }
+  const aws = makeAws(settings);
+  identity(aws); // missing credentials stop here with NEEDS A PERSON
+  try { return describeStack(aws, name); } catch (error) { if (error instanceof NeedsPerson) throw error; return null; }
 }
 
 function describeStack(aws, name) {
   const found = aws(['cloudformation', 'describe-stacks', '--stack-name', name], { allowFail: true });
-  if (found.failed) { if (/does not exist/.test(found.failed)) return null; throw new Failed(found.failed); }
+  if (found.failed) { if (/does not exist/.test(found.failed)) return null; explainOrganizationBlock(found.failed, aws.settings); throw new Failed(found.failed); }
   const stack = found.Stacks[0];
   stack.outputs = Object.fromEntries((stack.Outputs ?? []).map((o) => [o.OutputKey, o.OutputValue]));
   stack.params = Object.fromEntries((stack.Parameters ?? []).map((p) => [p.ParameterKey, p.ParameterValue]));
@@ -276,9 +299,12 @@ async function onServer(aws, stack, args, { quiet = false } = {}) {
   if (!id) throw new Failed('No healthy app server right now (it may be starting). Try again in a few minutes.');
   const line = ['arbor', ...args].map((a, i) => (i ? quote(a) : a)).join(' ');
   if (!quiet) say(`  on ${id}: ${line}`);
-  const command = aws(['ssm', 'send-command', '--instance-ids', id, '--document-name', 'AWS-RunShellScript',
+  // Stacks from this release run commands through their own document, which allows only the arbor
+  // commands; the limited agent access can use nothing else. Older stacks used the general shell one.
+  const document = stack.outputs.ToolDocument;
+  const command = aws(['ssm', 'send-command', '--instance-ids', id, '--document-name', document ?? 'AWS-RunShellScript',
     '--comment', `arbor-aws ${args[0]}`, '--timeout-seconds', '120',
-    '--parameters', JSON.stringify({ commands: [line], executionTimeout: ['3600'] })]).Command.CommandId;
+    '--parameters', JSON.stringify(document ? { command: [args[0]], argument: [args[1] ?? ''] } : { commands: [line], executionTimeout: ['3600'] })]).Command.CommandId;
   for (;;) {
     await delay(Math.min(pollMs, 5000));
     const r = aws(['ssm', 'get-command-invocation', '--command-id', command, '--instance-id', id], { allowFail: true });
@@ -313,6 +339,7 @@ async function cmdSettings() {
     return problems.length ? 1 : 0;
   }
   const settings = structuredClone(defaultSettings);
+  settings.region = profileRegion() ?? settings.region;
   // Limited agent access (agent-access.yaml) leaves its two values in that stack's outputs.
   const access = describeStackQuietly(settings, 'arbor-agent-access');
   if (access?.outputs.CloudFormationRoleArn && access.outputs.RoleBoundaryArn) {
@@ -321,7 +348,9 @@ async function cmdSettings() {
   }
   mkdirSync(path.dirname(settingsPath), { recursive: true });
   writeFileSync(settingsPath, `${JSON.stringify(settings, null, 2)}\n`);
+  say(`Region ${settings.region}${profileRegion() ? ' (from your AWS profile)' : ' (the default; your AWS profile sets none)'}.`);
   if (settings.cloudFormationRoleArn) say('Found the arbor-agent-access stack and filled in its role and boundary.');
+  else say(`No arbor-agent-access stack in ${settings.region}. If the person created it in another region, set "region" to that one and run settings again after deleting the file.`);
   say(`Created ${settingsPath}. Confirm every value under "parameters" with the person, including the ones already filled in. In particular:
   - parameters.StudioContactEmail, StudioContactPhone, EmailFrom, EmailReplyTo, EmailFromName: the studio's details (EmailFrom must be verified in SendGrid)
   - parameters.EmailPostalAddress: printed at the foot of every email (pre-filled with The Crafty Studio's address)
@@ -378,6 +407,8 @@ async function cmdDeploy(given) {
   const who = identity(aws);
   say(`Deploying ${tag} to stack ${settings.stack} in ${settings.region} (account ${who.Account})`);
   const p = settings.parameters;
+  if (!settings.cloudFormationRoleArn && /:user\/arbor-agent$/.test(who.Arn))
+    throw new Failed('You are signed in as arbor-agent, which can only change the stack through the agent-access role, but "cloudFormationRoleArn" is empty in the settings. Delete .local/aws/settings.json and run: npm run aws -- settings (it reads the role from the arbor-agent-access stack, which must be in the same region).');
 
   let stack = describeStack(aws, settings.stack);
   if (stack && !stable(stack.StackStatus)) {
@@ -390,6 +421,8 @@ async function cmdDeploy(given) {
   await build(aws, settings, stack, path.resolve(pkg), tag);
 
   const running = stack.params.ImageTag;
+  if (running && p.DatabaseSetup === 'restore' && stack.params.DatabaseSetup !== 'restore')
+    throw new NeedsPerson('The settings now say DatabaseSetup "restore", but this stack already made a new database, and a restore only loads into an empty one. To move the RIT records, a person deletes this stack (AWS-DEPLOYMENT.md §16, "Removing everything") and the agent deploys again with "restore" set from the start. Otherwise set DatabaseSetup back to "new".');
   if (!running) {
     if (p.DatabaseSetup === 'restore') {
       step('Checking what the restore needs');
