@@ -234,7 +234,7 @@ Anything changed on the RIT server after the dump is not moved, so the team stop
 
    ```sh
    umask 077
-   docker exec arbor-email-db sh -c 'pg_dump -U "$POSTGRES_USER" -d arbor_email_dev -Fc --no-owner --no-privileges -n public' > ~/arbor-to-aws.dump
+   docker exec arbor-email-db pg_dump -U arbor_email -d arbor_email_dev -Fc --no-owner --no-privileges -n public > ~/arbor-to-aws.dump
    docker run --rm -i postgres:16.14-bookworm pg_restore --list < ~/arbor-to-aws.dump > /dev/null && echo dump OK
    ```
 
