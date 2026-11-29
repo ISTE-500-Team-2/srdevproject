@@ -81,15 +81,15 @@ A brand-new database starts with no member accounts, but it does come with start
 
 ### Backups and restores
 
-On AWS, the database is backed up automatically every day, and you can restore it to any minute in the last 14 days (the stack's **BackupRetentionDays** setting). ARBOR also takes a snapshot before applying database changes, whenever you run `arbor backup`, and when the database is replaced or removed. Those snapshots stay until you delete them. All of them stay in the same AWS account and region unless you copy them elsewhere.
+On AWS, the database is backed up automatically every day, and you can restore it to any minute in the last 14 days (the **BackupRetentionDays** setting in AWS). ARBOR also takes a snapshot before applying database changes, whenever whoever runs the site takes one by hand (`npm run aws -- server backup`), and when the database is replaced or removed. Those snapshots stay until you delete them. All of them stay in the same AWS account and region unless you copy them elsewhere.
 
 A restore builds a new database from a snapshot, and anything written after that snapshot is lost. Afterwards, check that members, memberships, payments, signatures (including opening a signed copy), permissions and the list of applied database updates all look right.
 
-Decide with whoever runs the website how much recent data you could afford to lose and how quickly the site has to be back after a failure. We haven't set those targets for you. As set up, you can go back to any minute in the last 14 days. Restoring a saved backup took about 20 minutes in our test; going back to a chosen minute has extra steps, wasn't tested, and is best planned as an hour or more. Whoever runs the website does it in the AWS console. Decide too whether you want copies of backups outside AWS.
+Decide with whoever runs the website how much recent data you could afford to lose and how quickly the site has to be back after a failure. We haven't set those targets for you. As set up, you can go back to any minute in the last 14 days. Restoring a saved backup took about 20 minutes in our test; going back to a chosen minute has extra steps, wasn't tested, and is best planned as an hour or more. Whoever runs the website does it in the AWS console. Decide too whether you want copies of backups in another AWS region or account (copies outside AWS need separate export work).
 
 ### Moving the records from RIT
 
-At RIT, test, demonstration and real records are kept in different places, and the database names don't tell you which is which. Before anything is moved, and before December 12, 2026, we'll agree with you which records are real. The move copies the whole RIT database, so test accounts we agree to drop are removed on the new site afterwards, before launch. The move copies the database once, from one export; anything changed at RIT afterwards isn't carried over. Pay particular attention to accounts, card enrollments, payment references and waiver versions when you check the result.
+At RIT, test, demonstration and real records are kept in different places, and the database names don't tell you which is which. Before anything is moved, and before December 12, 2026, we'll agree with you which records are real. The move copies the whole RIT database, so test accounts we agree to drop are closed on the new site afterwards, before launch. The move copies the database once, from one export; anything changed at RIT afterwards isn't carried over. Pay particular attention to accounts, card enrollments, payment references and waiver versions when you check the result.
 
 ### Who does what
 
@@ -125,7 +125,7 @@ All of these are in **Setting Up ARBOR on AWS**:
 | --- | --- |
 | Records and ownership | Which records are real, which to keep, who owns the hosting, and who may run it |
 | Policies | Membership terms, prices, permissions, waiver wording and training requirements. Waivers and certifications last 365 days; changing that needs a software change |
-| Backups | Who looks after them, how long they're kept, whether there are copies outside AWS, and your recovery targets. Do one practice restore on AWS, and note who did it, when, from which snapshot and release, and what they checked |
+| Backups | Who looks after them, how long they're kept, whether there are copies in another AWS region or account, and your recovery targets. Do one practice restore on AWS, and note who did it, when, from which snapshot and release, and what they checked |
 | Payments | Payments staff record in ARBOR are notes of money taken outside it. Stripe is in test mode in this release, so no real cards are charged |
 | Reports | Run a few staff reports and check their totals against your own records |
 | Launch and rollback | Who runs the launch and when, who can call a rollback, and what would trigger one |

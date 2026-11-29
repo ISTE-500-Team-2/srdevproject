@@ -71,10 +71,10 @@ Use an AI coding agent such as Claude Code, Codex or Cursor. The whole setup is 
 | Before | Answer the agent's setup questions: contact and sender addresses, the email service (Brevo or SendGrid), the web address, and whether to move the RIT records | 5 min |
 | If moving the RIT records | A team member exports the database and the card key from the RIT server ([§7](#7-choose-the-database-new-or-moved-from-the-rit-server)) and hands both files over privately | 15 min |
 | With your own domain | Add the DNS records the agent gives you at your domain provider (not needed when the domain's DNS is in Route 53) | 10 min |
-| After the site is up | Open an email account (Brevo's free plan is enough) and verify the sender; open a Stripe account if you want to try test payments ([§9](#9-email-payments-and-readers)). To hand a key over, run `AWS_PROFILE=arbor-agent npm run aws -- secret BREVO_API_KEY` yourself in a terminal in the package folder and paste it when asked (it isn't shown; in Windows PowerShell, first `$env:AWS_PROFILE='arbor-agent'`), or save it in a plain-text file with nothing else in it. Never paste keys into the chat | 30 min |
+| After the site is up | Open an email account (Brevo's free plan is enough) and verify the sender; open a Stripe account if you want to try test payments ([§9](#9-email-payments-and-readers)). To hand a key over, run `AWS_PROFILE=arbor-agent npm run aws -- secret BREVO_API_KEY` yourself in a terminal in the package folder and paste it when asked (it isn't shown; in Windows PowerShell, first `$env:AWS_PROFILE='arbor-agent'`), or save it in a plain-text file with nothing else in it. Never paste keys into the chat If you moved the RIT records, check the emails still waiting from RIT in a Session Manager shell before turning email on, and decide with the owner whether to cancel them (§7) | 30 min |
 | After the site is up | Sign up on the site as the owner; the agent then makes that account the administrator. If you're moving the RIT records, the team makes your existing account an administrator on the RIT site before the export instead ([§10](#10-first-administrator)) | 5 min |
 | After the first deploy | If you gave an alert address, click **Confirm subscription** in the email from AWS Notifications; no alarms arrive until you do | 1 min |
-| Any time | Approve anything that deletes data, restores a backup, raises the monthly cost or replaces the card key | — |
+| Any time | Do any stack delete or backup restore yourself in the AWS console (the agent can't); delete the `arbor-agent` access key when setup is done; approve anything that deletes data, restores a backup, raises the monthly cost or replaces the card key | — |
 
 ### Give the agent limited access
 
@@ -408,7 +408,7 @@ On November 28, 2026 we ran the whole setup in a real AWS account, using an agen
 2. Sign up with a real email address and confirm the email arrives. If you want to try payments, make one Stripe test payment.
 3. Take a backup and practice restoring it ([§12](#12-backups-and-recovery)); note who did it, when, and what was checked.
 4. Delete the test stack (below), then set up the real one.
-5. **On the real site,** before inviting members: check the owner can sign in, try a new sign-up through the final address, confirm the new alarm subscription, test the Stripe endpoint if you use it, and check the moved records (member counts, memberships, recent payments). Then delete the spare private copies of the records file.
+5. **On the real site,** before inviting members: check the owner can sign in; if you moved the RIT records, review and cancel the emails still waiting from RIT (§7) before setting **EmailEnabled** `true`; try a new sign-up through the final address, confirm the new alarm subscription, test the Stripe endpoint if you use it, and check the moved records (member counts, memberships, recent payments). Then delete the spare private copies of the records file, the `arbor-agent` access key (§2) and any temporary administrator sign-in made for the setup.
 
 ### Removing everything
 
