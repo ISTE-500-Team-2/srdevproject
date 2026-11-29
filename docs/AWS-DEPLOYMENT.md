@@ -74,14 +74,14 @@ Use an AI coding agent such as Claude Code, Codex or Cursor. The whole setup is 
 | After the site is up | Open an email account (Brevo's free plan is enough) and verify the sender; open a Stripe account if you want to try test payments ([§9](#9-email-payments-and-readers)). To hand a key over, run `AWS_PROFILE=arbor-agent npm run aws -- secret BREVO_API_KEY` yourself in a terminal in the package folder and paste it when asked (it isn't shown; in Windows PowerShell, first `$env:AWS_PROFILE='arbor-agent'`), or save it in a plain-text file with nothing else in it. Never paste keys into the chat. If you moved the RIT records, check the emails still waiting from RIT in a Session Manager shell before turning email on, and decide with the owner whether to cancel them (§7) | 30 min |
 | After the site is up | Sign up on the site as the owner; the agent then makes that account the administrator. If you're moving the RIT records, the team makes your existing account an administrator on the RIT site before the export instead ([§10](#10-first-administrator)) | 5 min |
 | With a fresh database | Add the studio's rooms in a Session Manager shell on the app server ([§1](#1-what-gets-built)), with the commands in [§7](#new-studio-database); the agent can't open a database shell. Until then rooms can't be booked or classes scheduled | 10 min |
-| After the first deploy | If you gave an alert address, click **Confirm subscription** in the email from AWS Notifications; no alarms arrive until you do | 1 min |
+| After the first deploy | If you gave an alert address, click **Confirm subscription** in the email from AWS Notifications within 48 hours; no alarms arrive until you do. If it was missed: **SNS → Subscriptions**, select the address → **Request confirmation**, or if it's gone, **SNS → Topics**, the `arbor-AlertTopic-…` topic → **Create subscription**, protocol **Email** | 1 min |
 | Any time | Do any stack delete or backup restore yourself in the AWS console (the agent can't); delete the `arbor-agent` access key when setup is done; approve anything that deletes data, restores a backup, raises the monthly cost or replaces the card key | — |
 
 ### Give the agent limited access
 
 Don't give the agent your own administrator sign-in. Before you start, unzip the source package (the files named below are inside it) and install the [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) on the computer the agent will use; step 3 needs it.
 
-1. In the AWS console, first check the region at the top right: **US East (N. Virginia)** unless your account only allows another one ([§4](#4-before-you-start)). Create both stacks (`arbor-agent-access` and `arbor`) in this one region. A certificate for your own domain is the exception: it's always made in us-east-1 (§8). Then **CloudFormation → Create stack → With new resources**. Upload `deploy/aws/agent-access.yaml`, name the stack exactly `arbor-agent-access` (the tool looks for that name), acknowledge that it creates IAM resources, and submit. It finishes in about a minute.
+1. In the AWS console, first check the region at the top right: **US East (N. Virginia)** unless your account only allows another one ([§4](#4-before-you-start)). Create both stacks (`arbor-agent-access` and `arbor`) in this one region. A certificate for your own domain is the exception: it's always made in us-east-1 (§8). Then **CloudFormation → Create stack → With new resources**. Upload `deploy/aws/agent-access.yaml`, name the stack exactly `arbor-agent-access` (the tool looks for that name), leave its one parameter, **StackName**, as `arbor` (that's the name of the ARBOR stack it gives access to, not this stack's name), acknowledge that it creates IAM resources, and submit. It finishes in about a minute.
 2. **IAM → Users → Create user** named `arbor-agent`, without console access. Choose **Attach policies directly** and pick **`arbor-agent`**.
 3. Open the user → **Security credentials → Create access key → Command Line Interface**. On the computer the agent uses, run `aws configure --profile arbor-agent`, paste the key yourself, and give the same region as step 1 (for example `us-east-1`). The key stays in `~/.aws/credentials`, not in the chat.
 
@@ -177,7 +177,7 @@ Set an AWS budget alert first (**Billing → Budgets**, for example $75 a month)
 3. Parameters:
    - **ImageTag:** leave blank.
    - **Studio settings:** your time zone, contact email and phone, and sender details. Use a typographic apostrophe (’), not a straight one ('), in names and addresses. Replace the default sender and reply-to addresses with the studio's own; someone at the studio has to be able to read that mailbox, because the email service sends its confirmation there. Keep **EmailEnabled** `false` for now.
-   - **Sizing and safety:** **CloudFrontPrefixList** is required: in a second tab open **VPC → Managed prefix lists**, search for `com.amazonaws.global.cloudfront.origin-facing`, and copy its **Prefix list ID** (`pl-…`). It lets CloudFront's requests through to the load balancer. The other defaults are fine. Keep **DeletionProtection** `true`. Add an **AlertEmail** to receive alarms; AWS emails that address once, and no alarms arrive until someone clicks its confirmation link.
+   - **Sizing and safety:** **CloudFrontPrefixList** is required: in a second tab open **VPC → Managed prefix lists**, search for `com.amazonaws.global.cloudfront.origin-facing`, and copy its **Prefix list ID** (`pl-…`). It lets CloudFront's requests through to the load balancer. The other defaults are fine. Keep **DeletionProtection** `true`. Add an **AlertEmail** to receive alarms; AWS emails that address once, and no alarms arrive until someone clicks its confirmation link within 48 hours (if it was missed, see the §2 table, *After the first deploy*).
    - Web address fields can wait until the second pass.
 4. Acknowledge that the stack creates IAM roles, then **Submit**.
 
@@ -390,6 +390,8 @@ Approximate monthly cost in us-east-1 at on-demand prices, with light traffic. C
 
 Optional extras: Multi-AZ database (**DatabaseMultiAz**) about +$14; Route 53 hosted zone $0.50; each build a few cents. Snapshots taken before updates, by hand or when the stack is removed are billed by size (about $0.10 per GB a month for the 20 GB database) until you delete them. The design avoids a NAT gateway (about $33/month) by giving the app server a public address with no open inbound ports.
 
+**The database version has an end date.** AWS supports PostgreSQL 16 on RDS until February 28, 2029. After that it keeps running, but AWS adds Extended Support charges automatically, at about $0.10 per vCPU-hour in the first years (about $146 a month for the default 2-vCPU database, twice that with the standby copy). Before then, have a developer move the template to a newer PostgreSQL version and test the upgrade on a copy.
+
 ## 15. Troubleshooting
 
 | Symptom | Check |
@@ -407,6 +409,7 @@ Optional extras: Multi-AZ database (**DatabaseMultiAz**) about +$14; Route 53 ho
 | Site shows the old version after an update | CloudFront caches pages for a few seconds; hard-refresh. Check the ImageTag in the stack parameters |
 | Sign-up email never arrives | `EmailEnabled` true and **EmailProvider** the service you set up? Its key (`BREVO_API_KEY` or `SENDGRID_API_KEY`) saved? Sender verified there? `npm run aws -- server logs 200` for "provider refused" |
 | Brevo webhook 401 | The Bearer token in Brevo doesn't match `BREVO_WEBHOOK_TOKEN` |
+| The site goes down right after a key was saved (the restart reports an error, or the "no healthy app server" alarm arrives) | The app won't start with a malformed key. The tool checks most keys before saving them, but not values edited by hand in **Secrets Manager**. `npm run aws -- server logs 50` names the key; save the right value again, or an empty one to switch that integration off. The server retries every few seconds and picks it up; then `npm run aws -- status` |
 | SendGrid webhook 401 | Verification key in `SENDGRID_WEBHOOK_PUBLIC_KEY` doesn't match the one SendGrid shows |
 | Stripe webhook 400 `INVALID_SIGNATURE` | `whsec_` from a different endpoint |
 | Readers stopped after the move | Card key not copied (section 7), or the Pi still points at the RIT server |

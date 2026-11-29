@@ -8,6 +8,7 @@
 // where things stand first, so rerunning one is always safe. It never prints secret values.
 // Exit codes: 0 done, 1 failed, 3 a person needs to act (the message says what).
 import { spawnSync } from 'node:child_process';
+import { createPublicKey } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { createInterface } from 'node:readline';
@@ -631,6 +632,29 @@ async function readSecretInput(label) {
   return value;
 }
 
+/** Same rules as the app's deviceAccess.ts, which won't start otherwise. */
+export function checkGatewayList(value) {
+  const example = '[{"id":"orange-pi-01","name":"Front desk Pi","secret":"..."}] (move_gateway.py gateway-key makes it)';
+  let list;
+  try { list = JSON.parse(value); } catch { throw new Failed(`ACCESS_SETUP_GATEWAYS_JSON must be JSON, e.g. ${example}`); }
+  const bad = !Array.isArray(list) || list.length > 20 || list.some((g) => !g || typeof g.id !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(g.id)
+    || typeof g.name !== 'string' || !g.name.trim() || g.name.length > 100 || typeof g.secret !== 'string' || g.secret.length < 32)
+    || new Set(list.map((g) => g.id)).size !== list.length;
+  if (bad) throw new Failed(`ACCESS_SETUP_GATEWAYS_JSON must be a list of up to 20 gateways, each with a unique id, a name and a secret of at least 32 characters, e.g. ${example}`);
+}
+
+/** Same rule as the app's readSendGridWebhookKey, which won't start otherwise. */
+export function checkSendGridKey(value) {
+  const text = value.trim();
+  let key;
+  try {
+    if (!text.includes('PRIVATE')) key = text.includes('-----BEGIN') ? createPublicKey(text)
+      : createPublicKey({ key: Buffer.from(text, 'base64'), format: 'der', type: 'spki' });
+  } catch { /* reported below */ }
+  if (!key || key.asymmetricKeyType !== 'ec' || key.asymmetricKeyDetails?.namedCurve !== 'prime256v1')
+    throw new Failed("SENDGRID_WEBHOOK_PUBLIC_KEY must be the verification key from SendGrid's signed Event Webhook settings (Settings → Mail Settings → Event Webhook, with Signed Event Webhook on).");
+}
+
 async function cmdSecret(name) {
   if (!INTEGRATION_KEYS.includes(name)) throw new Failed(`Usage: npm run aws -- secret <${INTEGRATION_KEYS.join('|')}> < file-with-the-value`);
   const settings = loadSettings();
@@ -641,7 +665,9 @@ async function cmdSecret(name) {
   const value = await readSecretInput(name);
   if (/^sk_live_|^rk_live_/.test(value)) throw new Failed('That is a live Stripe key. This release takes test keys only.');
   if (name === 'BREVO_WEBHOOK_TOKEN' && value && value.length < 32) throw new Failed('BREVO_WEBHOOK_TOKEN must be at least 32 characters (openssl rand -hex 32).');
-  if (name === 'ACCESS_SETUP_GATEWAYS_JSON' && value) { try { JSON.parse(value); } catch { throw new Failed('ACCESS_SETUP_GATEWAYS_JSON must be JSON, e.g. [{"id":"orange-pi-01","name":"Front desk Pi","secret":"..."}]'); } }
+  // The app refuses to start on a malformed value, so check it the same way before saving.
+  if (name === 'ACCESS_SETUP_GATEWAYS_JSON' && value) checkGatewayList(value);
+  if (name === 'SENDGRID_WEBHOOK_PUBLIC_KEY' && value) checkSendGridKey(value);
   const current = JSON.parse(aws(['secretsmanager', 'get-secret-value', '--secret-id', stack.outputs.IntegrationsSecret]).SecretString || '{}');
   if (name === 'STRIPE_TEST_SECRET_KEY' && value && !/^(sk|rk)_test_/.test(value)) throw new Failed('STRIPE_TEST_SECRET_KEY is Stripe\'s test secret key, starting with sk_test_ or rk_test_ (Developers → API keys, in test mode), not the publishable pk_test_ key.');
   if (name === 'STRIPE_STUDIO_WEBHOOK_SECRET' && value && !value.startsWith('whsec_')) throw new Failed('STRIPE_STUDIO_WEBHOOK_SECRET is the endpoint\'s signing secret and starts with whsec_.');

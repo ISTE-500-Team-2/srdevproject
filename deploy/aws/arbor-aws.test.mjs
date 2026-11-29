@@ -10,7 +10,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { crc32, deflateRawSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { packageTag, readZipEntry, validateSettings, defaultSettings } from './arbor-aws.mjs';
+import { packageTag, readZipEntry, validateSettings, defaultSettings, checkGatewayList, checkSendGridKey } from './arbor-aws.mjs';
+import { generateKeyPairSync } from 'node:crypto';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const tool = path.join(here, 'arbor-aws.mjs');
@@ -476,4 +477,20 @@ test('moving the RIT records with email already on is stopped before the first r
   const r = await run(['deploy', sourcePackage('arbor-source-handoff-01-ddd01988.zip', 'ddd01988aaaabbbbcccc')]);
   assert.equal(r.code, 3, r.out);
   assert.match(r.out, /would be sent as soon as the site starts/);
+});
+
+test('a gateway list or SendGrid key the app would refuse to start with is refused before it is saved', () => {
+  const good = JSON.stringify([{ id: 'orange-pi-01', name: 'Front desk Pi', secret: 'a'.repeat(64) }]);
+  assert.doesNotThrow(() => checkGatewayList(good));
+  for (const bad of ['{"id":"orange-pi-01"}', '[{"id":"orange-pi-01","name":"Pi","secret":"short"}]', '[{"id":"a b","name":"Pi","secret":"' + 'a'.repeat(40) + '"}]',
+    JSON.stringify([{ id: 'x', name: 'A', secret: 'a'.repeat(40) }, { id: 'x', name: 'B', secret: 'b'.repeat(40) }]), 'not json'])
+    assert.throws(() => checkGatewayList(bad), /ACCESS_SETUP_GATEWAYS_JSON/, bad);
+  const ec = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  const der = ec.publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
+  assert.doesNotThrow(() => checkSendGridKey(der));
+  assert.doesNotThrow(() => checkSendGridKey(ec.publicKey.export({ type: 'spki', format: 'pem' })));
+  assert.throws(() => checkSendGridKey(ec.privateKey.export({ type: 'pkcs8', format: 'pem' })), /SENDGRID_WEBHOOK_PUBLIC_KEY/);
+  assert.throws(() => checkSendGridKey('SG.not-a-key'), /SENDGRID_WEBHOOK_PUBLIC_KEY/);
+  const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 }).publicKey.export({ type: 'spki', format: 'pem' });
+  assert.throws(() => checkSendGridKey(rsa), /SENDGRID_WEBHOOK_PUBLIC_KEY/);
 });
