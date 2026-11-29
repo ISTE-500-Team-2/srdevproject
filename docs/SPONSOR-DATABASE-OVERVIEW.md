@@ -93,7 +93,7 @@ At RIT, test, demonstration and real records are kept in different places, and t
 
 ### Who does what
 
-Someone at the studio, or someone you hire, needs to look after backups, keep an eye on the site's health and disk space, apply updates and practice restores. Day to day, staff keep plans, permissions, training approvals, equipment and policies up to date through ARBOR's own screens.
+Someone at the studio, or someone you hire, needs to look after backups, keep an eye on the site's health and disk space, apply updates and practice restores. Day to day, these are kept up to date through ARBOR's own screens: staff look after plans and prices, an administrator handles roles, equipment, waivers and policies, and an administrator or instructor records training.
 
 <!-- pagebreak -->
 
