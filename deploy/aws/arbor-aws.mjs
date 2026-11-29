@@ -690,7 +690,7 @@ async function cmdUploadDump(file) {
   if (!stack) throw new Failed('No stack yet. Run deploy first; it creates the bucket and stops when it needs the dump.');
   const key = `transfer/${path.basename(file).replace(/[^A-Za-z0-9._-]/g, '-')}`;
   aws(['s3', 'cp', '--only-show-errors', file, `s3://${stack.outputs.SourceBucket}/${key}`], { json: false });
-  say(`Uploaded to ${key} (deleted automatically after 30 days). In settings set "DatabaseSetup": "restore" and "RestoreDumpKey": "${key}". Delete the local copy after the move: it holds member data.`);
+  say(`Uploaded to ${key} (deleted automatically after 30 days). In settings set "DatabaseSetup": "restore" and "RestoreDumpKey": "${key}". It holds member data: keep one private copy until the real site is running and checked (it can't be exported again once RIT's server is gone), and delete any others.`);
   return 0;
 }
 
