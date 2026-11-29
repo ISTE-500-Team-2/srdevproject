@@ -77,6 +77,6 @@ $PY move_gateway.py check                               # any time later
   ```
 
   PATH is a reader profile (`profiles/usb-<24 hex>.json`, where it sets `readerId` and `readerSecret`) or a big-reader controller config (it sets `backend_reader_id` and writes the secret to its `backend_reader_secret_file`). With `--to`, it first checks the new ID and secret against that site and changes nothing if the site rejects them (`--skip-precheck` writes anyway). It then backs up and rewrites the files the same way `apply` does, restarts only the services that use them, and checks the reader again. Delete FILE afterwards. Until `apply` moves the configs, that reader no longer works with the old site, so run `apply` straight after the last `reader`.
-- The backups contain reader secrets. Delete them once the move works. To undo the move, copy each backup over its file and restart the services that use it.
+- The backups contain reader secrets. Delete them once the move works. To undo the whole move, put back the private copy of the Pi's setup made before the move (see the hardware guide). If you use the `.before-move-*` files instead, a file changed more than once (for example by `reader` and then `apply`) has several: restore the earliest one, which predates the move. Stop the services that use the files first and start them again afterwards.
 - Only the website address changes. The mini reader still polls the Pi at the address and TLS certificate compiled into its firmware.
 - Exit codes: 0 done, 1 failed, 3 a person must act (the message says what).
