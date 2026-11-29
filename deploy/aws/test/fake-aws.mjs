@@ -41,6 +41,9 @@ switch (`${service} ${action}`) {
     if (state.noCredentials) fail('Unable to locate credentials. You can configure credentials by running "aws configure".', 253);
     out({ Account: '123456789012', Arn: `arn:aws:iam::123456789012:user/${state.signedInAs ?? 'studio-admin'}`, UserId: 'AIDA' });
     break;
+  case 'cloudformation get-template':
+    out({ TemplateBody: state.stack.template, StagesAvailable: ['Original', 'Processed'] });
+    break;
   case 'cloudformation get-template-summary':
     out({ Parameters: templateParams().map((ParameterKey) => ({ ParameterKey })) });
     break;
@@ -72,20 +75,21 @@ switch (`${service} ${action}`) {
     const params = {};
     for (const p of list) params[p.ParameterKey] = p.UsePreviousValue ? state.stack.params[p.ParameterKey] : p.ParameterValue;
     state.lastRoleArn = flag('--role-arn') ?? null;
-    state.lastTemplate = argv.includes('--use-previous-template') ? 'previous' : readFileSync(flag('--template-body').slice('file://'.length), 'utf8').split('\n').pop();
+    const templateText = argv.includes('--use-previous-template') ? state.stack.template : readFileSync(flag('--template-body').slice('file://'.length), 'utf8');
+    state.lastTemplate = argv.includes('--use-previous-template') ? 'previous' : templateText.split('\n').pop();
     if (action === 'create-stack') {
-      state.stack = { name: flag('--stack-name'), status: 'CREATE_IN_PROGRESS', next: 'CREATE_COMPLETE', params };
+      state.stack = { name: flag('--stack-name'), status: 'CREATE_IN_PROGRESS', next: 'CREATE_COMPLETE', params, template: templateText };
       event('Vpc', 'CREATE_COMPLETE');
       out({ StackId: 'arn:stack/arbor' });
     }
-    if (JSON.stringify(params) === JSON.stringify(state.stack.params)) fail('An error occurred (ValidationError) when calling the UpdateStack operation: No updates are to be performed.');
+    if (JSON.stringify(params) === JSON.stringify(state.stack.params) && templateText === state.stack.template) fail('An error occurred (ValidationError) when calling the UpdateStack operation: No updates are to be performed.');
     if (state.failNextUpdate) {
       delete state.failNextUpdate;
       state.stack.status = 'UPDATE_IN_PROGRESS'; state.stack.next = 'UPDATE_ROLLBACK_COMPLETE';
       event('AppServers', 'UPDATE_FAILED', 'Received 1 FAILURE signal(s) out of 1. Unable to satisfy 100% MinSuccessfulInstancesPercent requirement');
       out({ StackId: 'arn:stack/arbor' });
     }
-    state.stack.params = params; state.stack.status = 'UPDATE_IN_PROGRESS'; state.stack.next = 'UPDATE_COMPLETE';
+    state.stack.params = params; state.stack.template = templateText; state.stack.status = 'UPDATE_IN_PROGRESS'; state.stack.next = 'UPDATE_COMPLETE';
     out({ StackId: 'arn:stack/arbor' });
     break;
   }

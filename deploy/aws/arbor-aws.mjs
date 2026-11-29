@@ -193,7 +193,7 @@ function templateFrom(pkg) {
   const file = path.join(dir, 'arbor.yaml');
   writeFileSync(file, text);
   process.once('exit', () => rmSync(dir, { recursive: true, force: true }));
-  return { args: ['--template-body', `file://${file}`], summary: ['--template-body', `file://${file}`] };
+  return { text, args: ['--template-body', `file://${file}`], summary: ['--template-body', `file://${file}`] };
 }
 const previousTemplate = (settings) => ({ args: ['--use-previous-template'], summary: ['--stack-name', settings.stack] });
 
@@ -417,6 +417,13 @@ async function cmdDeploy(given) {
   }
   if (stack && broken(stack.StackStatus)) throw new NeedsPerson(failedStackAdvice(settings, stack));
   if (!stack) stack = await changeStack(aws, settings, null, { ...p, ImageTag: '' }, 'network, database and build pipeline', template);
+  else {
+    // The build runs on the stack's own build instructions, so a package that changes the
+    // template (build steps, permissions) is applied first, keeping the running release.
+    const deployed = aws(['cloudformation', 'get-template', '--stack-name', settings.stack, '--template-stage', 'Original']).TemplateBody;
+    if (typeof deployed === 'string' && deployed !== template.text)
+      stack = await changeStack(aws, settings, stack, {}, `the template from this package first (keeping ${stack.params.ImageTag || 'no release yet'})`, template);
+  }
 
   await build(aws, settings, stack, path.resolve(pkg), tag);
 

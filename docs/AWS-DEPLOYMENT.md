@@ -284,9 +284,10 @@ A new release arrives as a new source package from whoever maintains the code ([
 
 **By hand:**
 
-1. Upload the new package as `source/arbor-source.zip`, start the build, and note the new tag from the end of its log.
-2. **If the release adds migrations** (new files in `database/migrations/`), apply them first: in a Session Manager shell, run `sudo arbor migrate` followed by a space and the new tag. It takes an RDS snapshot, waits for it, then applies the migrations using the new release. The running site keeps working: migrations are written to work with the previous release.
-3. **Update the stack** with the new **ImageTag**. A new server starts; only if it passes its checks does it replace the old one. If you forgot step 2, the new server refuses to start, the update rolls back, and the old server keeps running.
+1. If the new package changes `deploy/aws/arbor.yaml`, first update the stack with **Replace existing template** (upload the new file), keeping every parameter as it is. The build uses the stack's own build steps, so this must come first. The tool does this for you.
+2. Upload the new package as `source/arbor-source.zip`, start the build, and note the new tag from the end of its log.
+3. **If the release adds migrations** (new files in `database/migrations/`), apply them first: in a Session Manager shell, run `sudo arbor migrate` followed by a space and the new tag. It takes an RDS snapshot, waits for it, then applies the migrations using the new release. The running site keeps working: migrations are written to work with the previous release.
+4. **Update the stack** with the new **ImageTag**. A new server starts; only if it passes its checks does it replace the old one. If you forgot step 3, the new server refuses to start, the update rolls back, and the old server keeps running.
 
 **Rolling back an app release:** update the stack with the previous ImageTag. Leave migrations in place; the older release runs on the newer schema. Don't restore a database backup to undo an app release.
 

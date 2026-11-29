@@ -130,7 +130,7 @@ test('a release with database changes snapshots and migrates before rolling out'
   const calls = state().calls;
   const check = calls.indexOf('ssm send-command arbor \'check-migrations\' \'handoff-01-eee02000\'');
   const migrate = calls.indexOf('ssm send-command arbor \'migrate\' \'handoff-01-eee02000\'');
-  assert.ok(check >= 0 && migrate > check && calls.indexOf('cloudformation update-stack') > migrate, `${calls.join('\n')}\n${r.out}`);
+  assert.ok(check >= 0 && migrate > check && calls.lastIndexOf('cloudformation update-stack') > migrate, `${calls.join('\n')}\n${r.out}`);
   assert.equal(state().stack.params.ImageTag, 'handoff-01-eee02000');
   assert.match(r.out, /Snapshot/);
 });
@@ -344,4 +344,21 @@ test('the build instructions are valid YAML for CodeBuild', () => {
   const plainItems = block.filter((l) => /^\s*- (?!['"])/.test(l));
   assert.ok(plainItems.length > 5, 'expected build commands');
   for (const item of plainItems) assert.ok(!/: /.test(item), `plain YAML list item with ": " (quote it or avoid it): ${item.trim()}`);
+});
+
+test('a package that changes the template applies it before building, so its build steps are used', async () => {
+  freshAccount(); writeSettings();
+  assert.equal((await run(['deploy', sourcePackage('arbor-source-handoff-01-ddd01988.zip', 'ddd01988aaaabbbbcccc')])).code, 0);
+  patch({ calls: [] });
+  const next = await run(['deploy', sourcePackage('arbor-source-handoff-01-fff03000.zip', 'fff03000aaaabbbbcccc')]);
+  assert.equal(next.code, 0, next.out);
+  const calls = state().calls;
+  const templateFirst = calls.indexOf('cloudformation update-stack');
+  assert.ok(templateFirst >= 0 && templateFirst < calls.indexOf('codebuild start-build'), calls.join('\n'));
+  assert.match(next.out, /the template from this package first \(keeping handoff-01-ddd01988\)/);
+  assert.equal(state().stack.params.ImageTag, 'handoff-01-fff03000');
+
+  patch({ calls: [] });
+  assert.equal((await run(['deploy', sourcePackage('arbor-source-handoff-01-fff03000.zip', 'fff03000aaaabbbbcccc')])).code, 0);
+  assert.equal(state().calls.filter((c) => c === 'cloudformation update-stack').length, 1, 'same template: no extra update');
 });
