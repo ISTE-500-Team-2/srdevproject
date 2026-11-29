@@ -215,6 +215,8 @@ Anything changed on the RIT server after the dump is not moved, so the team stop
 3. **Copy the card key.** In Secrets Manager open the `CardKeySecret` (`arbor/access-card-hash-key`) → **Retrieve secret value → Edit**, and replace the generated value with `ACCESS_CARD_HASH_KEY` from `/srv/arbor-full/arbor-email-app.env` on the RIT server (a team member copies it). Without it every enrolled card and reader stops working.
 4. In the second pass set **DatabaseSetup** `restore` and **RestoreDumpKey** `transfer/arbor-to-aws.dump`.
 
+The export copies the RIT site's whole database, test and demonstration accounts included; it doesn't pick records. If the studio wants some removed, the team and the studio agree which, and someone removes them on the AWS site before launch. The copy also holds emails that were waiting to go out at RIT. Before turning email on, whoever runs the site checks them: `sudo arbor psql`, then `SELECT kind, count(*) FROM app_notification_outbox WHERE status = 'pending' GROUP BY kind;`, and decides with the studio which, if any, should still be sent.
+
 Members keep their passwords. Everyone signs in again once, because the sign-in key is new.
 
 ## 8. Second pass: servers, load balancer and CloudFront
@@ -401,10 +403,11 @@ More app-level troubleshooting: [BACKEND-GUIDE.md §15](BACKEND-GUIDE.md#15-trou
 
 On November 28, 2026 we ran the whole setup in a real AWS account, using an agent with the limited access in §2, in US East (Ohio): first setup, a release update, a backup restore, a rollback, signed reader and gateway messages from the Orange Pi, and removing everything. The problems that run turned up are fixed in this version. Not tried there: email delivery (no email account was connected; sign-up was confirmed through the database), Stripe, a custom domain, and alarm emails. Before the studio's real launch:
 
-1. Do one complete test setup, with an agent or by hand, using the CloudFront address or a test domain.
+1. Do one complete test setup, with an agent or by hand, using the CloudFront address or a test domain, and a fresh database with test addresses the studio controls. If you also rehearse loading the RIT records, keep **EmailEnabled** `false` on that copy: it holds real members' addresses and emails that were waiting to go out.
 2. Sign up with a real email address and confirm the email arrives. If you want to try payments, make one Stripe test payment.
 3. Take a backup and practice restoring it ([§12](#12-backups-and-recovery)); note who did it, when, and what was checked.
 4. Delete the test stack (below), then set up the real one.
+5. **On the real site,** before inviting members: check the owner can sign in, try a new sign-up through the final address, confirm the new alarm subscription, test the Stripe endpoint if you use it, and check the moved records (member counts, memberships, recent payments). Then delete the spare private copies of the records file.
 
 ### Removing everything
 

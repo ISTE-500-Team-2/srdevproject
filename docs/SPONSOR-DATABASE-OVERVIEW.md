@@ -89,7 +89,7 @@ Decide with whoever runs the website how much recent data you could afford to lo
 
 ### Moving the records from RIT
 
-At RIT, test, demonstration and real records are kept in different places, and the database names don't tell you which is which. Before anything is moved, and before December 12, 2026, we'll agree with you which records are real. The move copies the database once, from one export; anything changed at RIT afterwards isn't carried over. Pay particular attention to accounts, card enrollments, payment references and waiver versions when you check the result.
+At RIT, test, demonstration and real records are kept in different places, and the database names don't tell you which is which. Before anything is moved, and before December 12, 2026, we'll agree with you which records are real. The move copies the whole RIT database, so test accounts we agree to drop are removed on the new site afterwards, before launch. The move copies the database once, from one export; anything changed at RIT afterwards isn't carried over. Pay particular attention to accounts, card enrollments, payment references and waiver versions when you check the result.
 
 ### Who does what
 
