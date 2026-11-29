@@ -1,6 +1,6 @@
 # ARBOR: Start Here
 
-ARBOR is your studio's member website and staff workspace. Members buy memberships and day passes, sign waivers, book equipment, rooms and studios, and sign up for classes. Staff manage members, plans, payments, training and check-ins, and every staff change is logged.
+ARBOR is your studio's member website and staff workspace. Members choose memberships and day passes (paid at the front desk for now; see the limits below), sign waivers, book equipment, rooms and studios, and sign up for classes. Staff manage members, plans, payments, training and check-ins, and every staff change is logged.
 
 ## What's in this folder
 
@@ -17,7 +17,7 @@ To check the source code file arrived undamaged, compare its checksum with the o
 
 ## Where ARBOR runs today
 
-While we built and tested ARBOR, it ran on a server at RIT. We lose access to that server on **December 12, 2026**, so ARBOR has to move before then. We planned from the start to move it to your own Amazon Web Services (AWS) account, and document 2 explains how to set it up there.
+While we built and tested ARBOR, it ran on a server at RIT. We lose access to that server on **December 12, 2026**. Before then, everything that involves RIT has to be done: exporting the records and the card key if you keep them, making your account an administrator there, and getting the readers and gateway, with access to the gateway, from us. The rest of the AWS setup can finish afterwards, but the site is offline in between. We planned from the start to move it to your own Amazon Web Services (AWS) account, and document 2 explains how to set it up there.
 
 ## Who should do the setup
 
@@ -29,22 +29,25 @@ Either way, you own every account, and nobody needs your own passwords. Document
 
 | When | Step | Time |
 |---|---|---|
-| First | Open an AWS account for the studio at aws.amazon.com (you'll need a credit or debit card and a phone). Choose the **paid plan**: the free plan closes the account after six months. Turn on two-step sign-in (AWS calls it MFA) and set a monthly budget alert | 20 minutes |
-| First | Decide whether to **start fresh** or **keep the records** from RIT's server (members, memberships, payments, waivers, check-ins). Those records include our test and demonstration accounts, so we'll go through which ones are real with you. If you want to keep them, tell us well before December 12, 2026; after that we can't reach the server | A conversation |
-| First | Choose the address emails come from, and someone at the studio needs to read that mailbox. An address at a domain you own is best, and needs access to wherever that domain's settings (DNS) are managed. A Yahoo or Gmail address works, but some messages may land in spam | A decision |
-| First | Choose the web address: a new address on your own domain (such as arbor.yourstudio.com) or, to start with, the address AWS provides | A decision |
+| First | Open an AWS account for the studio at aws.amazon.com (you'll need a credit or debit card and a phone). Choose the **paid plan**: the free plan closes the account after six months. Turn on two-step sign-in (AWS calls it MFA) and set a monthly budget alert of about $75. Do this a few days early: AWS sometimes takes a day or two to unlock a new account for building websites | 20 minutes, plus waiting |
+| First | Name who will look after the website: a technician, or someone comfortable running an AI coding agent for you. They do the setup, monthly updates and anything that breaks. Budget for their time or the agent's subscription | A decision |
+| First | Decide whether to **start fresh** or **keep the records** from RIT's server (members, memberships, payments, waivers, check-ins). Those records include our test and demonstration accounts, so we'll go through which ones are real with you. If you want to keep them, tell us well before December 12, 2026; after that we can't reach the server  You can't switch later without rebuilding the site. Starting fresh means members sign up again and every card is enrolled again; keeping the records keeps their accounts, passwords and cards, but nothing changed at RIT after the export comes across | A conversation |
+| First | Choose the address emails come from; someone at the studio needs to read that mailbox. Use an address at a domain you own, with the login for wherever that domain's settings (DNS) are managed. With a Yahoo or Gmail address, Brevo has to send from an address of its own on your behalf, and more messages land in spam. Also choose an address for outage alarms | A decision |
+| First | Choose the web address: a new address on your own domain (such as arbor.yourstudio.com), which needs the same DNS login, or, to start with, the address AWS provides. Changing it later means updating the email, Stripe and reader settings too | A decision |
 | During setup | Give an AI agent limited access to AWS (document 2, section 2). A technician working by hand needs an administrator sign-in of their own, not yours | 10 minutes |
 | During setup | Open an email account with **Brevo** (free for up to 300 emails a day) or SendGrid (paid after a trial). New members confirm their email address before they can sign in, so sign-up doesn't work until email does | 30 minutes |
-| During setup | Optional: open a **Stripe** account for card payments (see the limits below) | 20 minutes |
-| After setup | You sign up on the new site, and whoever set it up makes your account the administrator. If you keep the records from RIT's server, we give your account the administrator role before the move instead, and you switch off our accounts afterwards. Then you give your staff their roles: each person signs up and confirms their email first, then in the staff workspace go to **Members**, open them, and under **Account → Roles** choose **Edit** | 10 minutes |
-| Before the readers move | Have a Wi-Fi network the readers can join: 2.4 GHz with a password. A 5 GHz-only network, a guest network with a sign-in page, or one that asks for a username won't work. Most home and small-business routers already offer 2.4 GHz. You'll type the password into the setup yourself; nobody needs it in a message | A check |
+| During setup | Optional: open a **Stripe** account to try card payments in test mode; no real card is charged in this version (see the limits below) | 20 minutes |
+| During setup | Do one complete test setup first: check that a sign-up email arrives and practice restoring a backup, then delete the test and set up the real site (document 2, section 16) | An afternoon |
+| After setup | Click **Confirm subscription** in the email AWS sends to the alarm address; no outage alarms arrive until you do. Keep the settings file whoever set it up hands you (document 2, section 2) | 5 minutes |
+| After setup | Once email works, you sign up on the new site, and whoever set it up makes your account the administrator. If you keep the records from RIT's server, we give your account the administrator role before the move instead, and you switch off our accounts afterwards. Then you give your staff their roles: each person signs up and confirms their email first, then in the staff workspace go to **Members**, open them, and under **Account → Roles** choose **Edit** | 10 minutes |
+| Before the readers move | Have ready: a Wi-Fi network the readers can join (2.4 GHz with a password; a 5 GHz-only network, a guest network with a sign-in page, or one that asks for a username won't work), with the readers and gateway on the same network; the login to your router, to give each device a fixed address; an Ethernet port near the gateway; and cards or fobs for members (any ISO 14443A card, such as MIFARE or NTAG). You'll type the Wi-Fi password into the setup yourself; nobody needs it in a message | A check |
 | Before inviting members | Review the starting prices, plans, policies and waiver wording in the staff workspace (**Billing → Plans** for plans and prices, **Certifications & waivers** for waivers and training, **Equipment** and **Studios** for what can be booked). They're values we used during the project, such as a Monthly membership at $95 and a Day pass at $25, and only you can approve them | An afternoon |
 
 Passwords and keys never go by email or chat. If you keep the records from RIT's server, we'll hand over the records file and the card key privately.
 
 ## What it costs
 
-About **$55 a month** at Amazon's current prices with the recommended setup, plus a few cents for each update. A second standby copy of the database adds about $14 a month. Check Amazon's pricing calculator before you commit; the budget alert from the first step will warn you early.
+About **$55 a month** at Amazon's current prices with the recommended setup, plus a few cents for each update. A second standby copy of the database adds about $14 a month. Check Amazon's pricing calculator before you commit; the budget alert from the first step will warn you early. Not included: your technical contact or AI agent, SendGrid if you choose it over Brevo (about $20 a month after its trial), and backups you keep by hand (about $2 a month each until deleted). The standby copy keeps the site running if one of Amazon's data centers fails.
 
 ## Keeping it running
 
@@ -62,8 +65,8 @@ Document 2 covers each of these in detail.
 
 - **Card payments are in test mode.** You can try payments with Stripe's test cards and record payments taken at the front desk, but no real card is charged. Taking real card payments means changing the software to accept live Stripe keys, then testing real charges.
 - **Card readers only light up.** Green means allowed, flashing red means refused, and blinking yellow means a fault. They don't unlock doors or switch machines on.
-- **The card readers need setting up at the studio.** We built and tested two prototype readers and their gateway (a small Orange Pi computer that connects the readers to the website) on RIT's network. Both have been offline since November 19, so check that they power up and connect before you move them.
-- **Moving the readers is its own job.** It means joining them to your network, pointing them at the new site, and updating the smaller reader's software. An AI coding agent can do most of it, with someone to handle the hardware and your router. The instructions are in the hardware guide in the source code (`docs/HARDWARE-GUIDE.md`, "Moving the readers and gateway to the studio"), and we'll hand over the gateway's sign-in key with the hardware.
+- **The card readers need setting up at the studio.** We built and tested two prototype readers and their gateway (a small Orange Pi computer that connects the readers to the website) on RIT's network. Both have been offline since November 19, so we'll check they power up and connect before handing them over. The move to the studio hasn't been done on the real hardware yet.
+- **Moving the readers is its own job.** It means joining them to your network, pointing them at the new site, and updating the smaller reader's software. An AI coding agent can do most of it, with someone to handle the hardware and your router. The instructions are in the hardware guide in the source code (`docs/HARDWARE-GUIDE.md`, "Moving the readers and gateway to the studio"), and before December 12 we'll add your technical contact's sign-in to the gateway (and give them its password if it will use Wi-Fi).
 - **Waivers and certifications last one year.** The 365-day period is fixed in this version.
 - **We've tested the AWS setup once in a real AWS account.** On November 28, 2026 we set it up, updated it, restored it from a backup and removed it again, and fixed the problems we found. Email, payments, your own web address and alarm emails weren't connected in that test. Before the real launch, do one complete test setup, check that a sign-up email arrives, then delete the test and set up the real site (document 2, section 16).
 

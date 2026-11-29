@@ -57,7 +57,7 @@ Plans and certification types are defined once and shared. When a member gets a 
 
 ### Privacy and access
 
-Members can see their own records. Staff screens need the matching permission, and ARBOR rechecks a person's roles on every request, so removing a role takes effect right away. Passwords are stored as bcrypt hashes, never as text.
+Members can see their own records. Staff screens need the matching permission, and ARBOR rechecks a person's roles on every request, so removing a role takes effect right away. Passwords are scrambled one way (as bcrypt hashes) and never stored as readable text.
 
 On AWS, database passwords and other keys are kept in AWS Secrets Manager, and the database, its backups and the stored keys are all encrypted. Backups hold members' personal details, so only the people who run the website should have access to them.
 
@@ -85,11 +85,11 @@ On AWS, the database is backed up automatically every day, and you can restore i
 
 A restore builds a new database from a snapshot, and anything written after that snapshot is lost. Afterwards, check that members, memberships, payments, signatures (including opening a signed copy), permissions and the list of applied database updates all look right.
 
-Decide with whoever runs the website how much recent data you could afford to lose and how quickly the site has to be back after a failure. We haven't set those targets for you. Decide too whether you want copies of backups outside AWS.
+Decide with whoever runs the website how much recent data you could afford to lose and how quickly the site has to be back after a failure. We haven't set those targets for you. As set up, you can restore to any minute in the last 14 days, which takes about 20 minutes. Decide too whether you want copies of backups outside AWS.
 
 ### Moving the records from RIT
 
-At RIT, test, demonstration and real records are kept in different places, and the database names don't tell you which is which. Before anything is moved, we'll agree with you which records are real. The move copies the database once, from one export; anything changed at RIT afterwards isn't carried over. Pay particular attention to accounts, card enrollments, payment references and waiver versions when you check the result.
+At RIT, test, demonstration and real records are kept in different places, and the database names don't tell you which is which. Before anything is moved, and before December 12, 2026, we'll agree with you which records are real. The move copies the database once, from one export; anything changed at RIT afterwards isn't carried over. Pay particular attention to accounts, card enrollments, payment references and waiver versions when you check the result.
 
 ### Who does what
 
@@ -106,7 +106,7 @@ Someone at the studio, or someone you hire, needs to look after backups, keep an
 - **November 11:** a load test with 500 made-up members and 45,414 requests, mostly card-reader decisions, had no errors and no wrong access decisions, and all 390 backend integration tests passed. It ran on an earlier version of ARBOR on a 16-core computer, not on AWS or real readers.
 - **November 28:** we set ARBOR up in a real AWS account, created a new database, took a snapshot and restored it (records made after the snapshot were gone and earlier ones were intact), then deleted everything.
 
-We haven't repeated these tests against a live studio database. Run them again on the version you launch.
+We haven't run these tests against a live studio database. Before launch, have whoever sets up the website do the test setup, the sign-up email check and the practice restore in **Setting Up ARBOR on AWS** (sections 12 and 16).
 
 ### Where the steps are
 

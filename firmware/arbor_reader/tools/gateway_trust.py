@@ -317,6 +317,11 @@ def write_header(cert: Path, url: str, header: Path, also: list[Path], now: date
     parsed_url, parsed = parse_header(text)
     if parsed_url != url or parsed != [info.pem for info in infos]:
         raise TrustError("Internal error: the generated header does not read back.")
+    # Keep the header that was there first, so it can be put back without git (the source
+    # package has no repository history).
+    original = header.with_name(header.name + ".released")
+    if header.exists() and not original.exists():
+        original.write_text(header.read_text())
     temporary = header.with_name(f".{header.name}.tmp")
     temporary.write_text(text)
     os.replace(temporary, header)
@@ -334,7 +339,7 @@ def command_write_header(args: argparse.Namespace) -> None:
     for warning in warnings:
         print(f"Warning: {warning}")
     print("Next: python3 tools/build.py --out <folder> mini, then flash the mini over USB.")
-    print("Restore the released trust with: git checkout -- firmware/arbor_reader/direct_trust.h")
+    print(f"The previous header is saved as {header.name}.released; to go back, copy it over {header.name}.")
 
 
 # -------------------------------------------------------------------- show

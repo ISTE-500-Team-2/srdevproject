@@ -304,7 +304,7 @@ Don't rename the namespace; existing readers would lose their settings.
 
 ### Getting in
 
-At RIT, SSH as `orangepi@129.21.29.18` (`arbor.device.rit.edu`) with the team's Pi key; it's reachable only from RIT's network. At the studio, use its address on the studio network ([Moving the readers and gateway to the studio](#moving-the-readers-and-gateway-to-the-studio), step 1).
+At RIT, SSH as `orangepi@129.21.29.18` (`arbor.device.rit.edu`) with an SSH key the team has authorized; it's reachable only from RIT's network. At the studio, use its address on the studio network ([Moving the readers and gateway to the studio](#moving-the-readers-and-gateway-to-the-studio), step 1).
 
 ### Installing the setup gateway (mini-style readers)
 
@@ -338,9 +338,9 @@ From [reader-guided-setup.md](reader-guided-setup.md#one-time-operator-installat
 
 | Field | Value |
 |---|---|
-| `reader_url` | `http://nfc-reader.device.rit.edu`. Use the RIT DNS name, not an IP; campus DHCP moves the reader |
+| `reader_url` | At RIT, `http://nfc-reader.device.rit.edu` (the RIT DNS name, not an IP, because campus DHCP moves the reader). At the studio, the reader's reserved IP address, for example `http://192.168.1.31` |
 | `reader_link_key_file` | File holding the 32-byte link key as hex (same key as the reader's `ctlkey`) |
-| `backend_url` | `https://collaboratory.webdev.gccis.rit.edu` |
+| `backend_url` | The website's address: `https://collaboratory.webdev.gccis.rit.edu` at RIT, the AWS **SiteUrl** at the studio |
 | `backend_reader_id` | The reader's ID in the website (`arbor-pi-01-prod`) |
 | `backend_reader_secret_file` | File holding that reader's backend secret |
 | `status_file` | Where it writes its status JSON |
@@ -354,7 +354,7 @@ Update the controller **before** flashing a reader to a new protocol version (se
 
 **Reader access → Add reader** (admins only) pairs a mini reader (ESP32-C3) plugged into the Pi by USB: it backs up the chip, sets Wi-Fi, creates the reader's keys, and verifies a heartbeat. Steps are in [reader-guided-setup.md](reader-guided-setup.md).
 
-It accepts minis running firmware `1.7.1-c3-*` or `1.9.1` (`deploy/reader/setup_usb.py`). Other versions, and all big readers, are refused with `unsupported_firmware`. **The 1.9.1 path is tested against the firmware's own serial and gateway messages in unit tests (`deploy/reader/test_setup_arbor.py`), but has not yet been run on a real reader.** Check the first guided setup on a real reader with the checks in [§8](#8-verification).
+It accepts minis running firmware `1.7.1-c3-*` or `1.9.1` (`deploy/reader/setup_usb.py`). At the studio, flash the mini with the studio build first (see [Moving the readers and gateway to the studio](#moving-the-readers-and-gateway-to-the-studio), step 5); the released image only finds the Pi at RIT. Other versions, and all big readers, are refused with `unsupported_firmware`. **The 1.9.1 path is tested against the firmware's own serial and gateway messages in unit tests (`deploy/reader/test_setup_arbor.py`), but has not yet been run on a real reader.** Check the first guided setup on a real reader with the checks in [§8](#8-verification).
 
 Add big readers by hand (below), or a mini if guided setup fails.
 
@@ -364,7 +364,7 @@ We haven't run this sequence end to end on a brand-new reader yet, so check each
 
 1. **Build the hardware** (sections 2 and 3). Check the PN532 switches and the 3V3 supply.
 2. **At RIT only:** register the device by its Wi-Fi MAC address, choosing a hostname. That gives it `<hostname>.device.rit.edu`. At the studio, skip this and give it a DHCP reservation on the router instead.
-3. **Flash 1.9.1** for the right board (section 5).
+3. **Flash 1.9.1** for the right board (section 5). At the studio, a mini needs the studio build from step 5 of the move (with the studio's gateway name), not the released `dist/1.9.1` mini image, which only finds the Pi at RIT.
 4. **Set Wi-Fi and the hostname** with `provision.py` (§5; the agent walks the person through the Wi-Fi password).
 5. **Create the link key and load it over USB:** `(umask 077; openssl rand -hex 32 > link.key)`, then `python3 provision.py --port PORT --skip-wifi --link-key link.key`. It never prints the key and fails if the reader refuses it. Keep `link.key` as an owner-only file on the Pi (the controller config or the gateway profile points at it, step 7), and delete other copies.
 6. **Create the reader in the website:** Reader access → Add reader → *Advanced manual setup*. Choose its building, room and machine. Save the backend secret it shows into an owner-only file on the Pi.
@@ -415,7 +415,7 @@ A Mac or Linux computer (or an AI agent on one) with the unzipped source package
 **Before you start**
 
 - The AWS site is up ([AWS-DEPLOYMENT.md §2](AWS-DEPLOYMENT.md#2-set-up-with-an-ai-agent-recommended)), with the administrator account made.
-- **Readers and the database.** If the RIT records were moved to AWS (`DatabaseSetup` `restore` with the card key), the readers, their secrets and enrolled cards come along and keep working. With a fresh database, each reader is added again in the website (step 3) and cards are enrolled again; `move_gateway.py check` tells you which readers the site doesn't know.
+- **Readers and the database.** If the RIT records were moved to AWS (`DatabaseSetup` `restore` with the card key), the readers, their secrets and enrolled cards come along and keep working. With a fresh database, each reader is added again in the website (step 4) and cards are enrolled again; `move_gateway.py check` tells you which readers the site doesn't know.
 - **The studio router** can give fixed addresses (DHCP reservations, set by each device's MAC address, which the router's client list shows). Use the big reader's **IP address**, not a name your router makes up (such as `nfc-reader.lan`): its admin page answers only to its IP, `<hostname>`, `<hostname>.local` and `<hostname>.device.rit.edu`.
 - **Wi-Fi the readers can join:** a 2.4 GHz network with a password (WPA/WPA2-Personal). 5 GHz-only networks, guest networks with a sign-in page and logins that ask for a username don't work ([§5](#wi-fi-and-hostname)). Have the network name and password ready; the person types the password, never the agent.
 - **One network for all three.** The readers and the Pi must be on the same network, without guest or client isolation: the Pi calls the big reader, and the mini calls the Pi on port 18443.
@@ -423,7 +423,7 @@ A Mac or Linux computer (or an AI agent on one) with the unzipped source package
 
 **Steps**
 
-1. **Pi on the studio network.** Connect it by Ethernet (best; it takes an address automatically). For Wi-Fi instead, at the Pi's own keyboard and screen run `sudo nmcli dev wifi connect "<network>" --ask`. Find its address in the router's client list (named `arbor` or by its MAC), give it a DHCP reservation, and sign in with `ssh orangepi@<Pi address>` using the team's Pi key. Check from the Pi that the AWS site answers: `curl -sS https://SITE/api/health` shows `"status":"ok"`.
+1. **Pi on the studio network.** Connect it by Ethernet (best; it takes an address automatically). For Wi-Fi instead, at the Pi's own keyboard and screen run `sudo nmcli dev wifi connect "<network>" --ask`. Find its address in the router's client list (named `arbor` or by its MAC), give it a DHCP reservation, and sign in with `ssh orangepi@<Pi address>` using the key the team authorized before the move. Check from the Pi that the AWS site answers: `curl -sS https://SITE/api/health` shows `"status":"ok"`.
 2. **Readers on the studio Wi-Fi.** At the studio, plug each reader into a computer by USB and set its Wi-Fi with `provision.py --port PORT --ssid "<studio network>"` ([§5](#wi-fi-and-hostname)). The person types the password at the prompt; an agent asks them for the network name and walks them through it, and never sees the password. Each reader prints its new address (`RESULT_IP=`). In the router, give the big reader a DHCP reservation at that address; step 4 needs it. The mini can't reach the Pi yet; step 5 fixes that.
 3. **Gateway key for the AWS site.** Copy `deploy/reader/move_gateway.py` from the source package to the Pi, into the folder that holds `setup_agent.py` (`systemctl --user cat arbor-reader-setup` shows it). From that folder, with that installation's Python:
 
@@ -436,12 +436,14 @@ A Mac or Linux computer (or an AI agent on one) with the unzipped source package
    Copy `gateway-entry.json` privately (for example with `scp` over the studio network) to the computer that runs the AWS tool, and from its unzipped package folder run `npm run aws -- secret ACCESS_SETUP_GATEWAYS_JSON < gateway-entry.json`. That replaces the site's whole gateway list, which is right for the one Pi; with more than one gateway, put all their entries in one list. If the upload or the app restart fails, run it again with the same file; don't run `gateway-key` again, because that makes a new key. Delete the file on both computers once step 4's check passes.
 4. **Check, then move the Pi to the AWS site.** `$PY move_gateway.py check --to https://SITE` must pass for the gateway and every reader.
 
-   For each reader it says the site doesn't know (a fresh database): add it in the website (**Reader access → Add reader → Advanced manual setup**, same building, room or machine), save the secret it shows once into a one-line file on the Pi, and run `$PY move_gateway.py reader --config <profile or controller file from plan> --id <new reader ID> --secret-file <file> --to https://SITE`, then delete the file.
+   For each reader it says the site doesn't know (a fresh database): add it in the website (**Reader access → Add reader → Advanced manual setup**, same building, room or machine; in **Reader ID** type the reader's old ID, the name after `reader` in `check`'s output, such as `arbor-pi-01-prod`), save the secret it shows once into a one-line file on the Pi, and run `$PY move_gateway.py reader --config <profile or controller file from plan> --id <new reader ID> --secret-file <file> --to https://SITE`, then delete the file.
+
+   If `check` names a reader you no longer have, move its `profiles/usb-….json` file out of the `profiles` folder instead of adding or switching it on.
 
    If a reader says *switched off in the website*, switch it on under **Reader access → Readers**. With the moved RIT records, a reader the site doesn't know means the card key or that reader's secret didn't come across; sort that out rather than adding the reader again. A passing check proves the site accepts the Pi and each reader; the readers themselves are checked in step 6.
 
    Then `$PY move_gateway.py apply --to https://SITE --reader-url <big-reader controller config>=http://<big reader's studio address>`. It backs up each file, switches everything at once and runs the check again. Look at the files `plan` listed under "check by hand"; most are old backups.
-5. **Mini reader: new gateway name and certificate.** Follow [Changing the gateway's name or certificate](../firmware/arbor_reader/README.md#changing-the-gateways-name-or-certificate): make the certificate on the Pi, write the firmware header, build, back up and flash the mini by USB (its Wi-Fi from step 2 is kept), then switch the Pi's gateway to the new certificate. Do the flash and the Pi switch together; in between, the mini blinks yellow.
+5. **Mini reader: new gateway name and certificate.** Keep the studio build (the `--out` folder), the new `direct_trust.h` and `server.crt` with the studio's private files when you're done: every mini you add later needs that same build. Follow [Changing the gateway's name or certificate](../firmware/arbor_reader/README.md#changing-the-gateways-name-or-certificate): make the certificate on the Pi, write the firmware header, build, back up and flash the mini by USB (its Wi-Fi from step 2 is kept), then switch the Pi's gateway to the new certificate. Do the flash and the Pi switch together; in between, the mini blinks yellow.
 
    *Stopgap without a rebuild:* if the studio router can answer `arbor.device.rit.edu` with the Pi's address (a local DNS entry), the current firmware should keep working, since its certificate names that host and the Pi keeps serving the same certificate. This hasn't been tried, and the mini hasn't reported in since its 1.9.1 flash on November 19, so check it first. Plan the rebuild anyway.
 6. **Verify** with the table below, using each reader's studio IP address (`http://<address>/api/status`) and the AWS site's **Reader access** page. Power each reader off and on once and check it rejoins the Wi-Fi. `reader_admin.py identify` works only for the big reader (its controller config); for the mini, check `direct_gateway` in its `/api/status`.

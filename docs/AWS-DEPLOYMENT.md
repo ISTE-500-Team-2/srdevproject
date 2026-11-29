@@ -66,7 +66,7 @@ Use an AI coding agent such as Claude Code, Codex or Cursor. The whole setup is 
 
 | When | What | Time |
 |---|---|---|
-| Before | Open the studio's AWS account, turn on MFA for the root user, and set a budget alert ([§4](#4-before-you-start)) | 20 min |
+| Before | Open the studio's AWS account on the paid plan, turn on two-step sign-in (MFA) for the account owner's login (the root user), and set a budget alert ([§4](#4-before-you-start)). Allow a day or two in case AWS has to unlock a new account | 20 min |
 | Before | Give the agent limited access (below) | 10 min |
 | Before | Answer the agent's setup questions: contact and sender addresses, the email service (Brevo or SendGrid), the web address, and whether to move the RIT records | 5 min |
 | If moving the RIT records | A team member exports the database and the card key from the RIT server ([§7](#7-choose-the-database-new-or-moved-from-the-rit-server)) and hands both files over privately | 15 min |
@@ -287,7 +287,7 @@ To check, sign up with a real address. The confirmation should arrive, and SendG
 
 The Orange Pi gateway and the readers move with a tool: [HARDWARE-GUIDE.md, Moving the readers and gateway to the studio](HARDWARE-GUIDE.md#moving-the-readers-and-gateway-to-the-studio). In short, on the Pi `move_gateway.py gateway-key` makes the gateway's entry, you save it here with `npm run aws -- secret ACCESS_SETUP_GATEWAYS_JSON < gateway-entry.json`, and `move_gateway.py apply`, with `--to` set to the stack's **SiteUrl**, points the gateway and every reader at this site. The mini reader also needs a new gateway name and certificate for the studio's network, which means a firmware rebuild and a USB flash (the guide covers it).
 
-If records were moved from the RIT server with the old card key, existing readers and cards keep working once the Pi points here. With a fresh database, add the readers again in the website, enroll members' cards again, and give the Pi their new IDs and secrets with `move_gateway.py reader` (the hardware guide's step 3).
+If records were moved from the RIT server with the old card key, existing readers and cards keep working once the Pi points here. With a fresh database, add the readers again in the website, enroll members' cards again, and give the Pi their new IDs and secrets with `move_gateway.py reader` (the hardware guide's step 4).
 
 ## 10. First administrator
 
@@ -414,6 +414,6 @@ Deleting a stack is permanent and only a person with administrator access can do
 3. **Empty both buckets:** in **S3**, select `arbor-sitebucket-…` → **Empty**, confirm; then the same for `arbor-sourcebucket-…` (it keeps old versions of each file, and **Empty** removes those too). CloudFormation can't delete a bucket that still holds anything.
 4. **Delete the stack:** **CloudFormation → arbor → Delete**. About 15 minutes. If it ends in `DELETE_FAILED`, the **Events** tab names what's left; fix that (usually step 3) and delete again.
 5. **Delete the snapshots** you no longer need under **RDS → Snapshots**: the final one (`arbor-snapshot-…`), manual ones (`arbor-manual-…`) and pre-update ones (`arbor-pre-migrate-…`). Each is billed monthly while it's kept.
-6. **Remove the agent's access** (if you made it): **IAM → Users → arbor-agent → Security credentials** → delete its access keys; **Permissions** → remove the `arbor-agent` policy; delete the user. Then **CloudFormation → arbor-agent-access → Delete** (it must come after the `arbor` stack, which uses its role).
+6. **Remove the agent's access** (if you made it, and you're not setting up the real site next with the same access): **IAM → Users → arbor-agent → Security credentials** → delete its access keys; **Permissions** → remove the `arbor-agent` policy; delete the user. Then **CloudFormation → arbor-agent-access → Delete** (it must come after the `arbor` stack, which uses its role).
 7. **Clean up outside AWS:** remove the CNAME records you added at your DNS provider, the Brevo or SendGrid webhook and the Stripe endpoint. If you copied snapshots to another region or account, delete those too.
 8. **Check** the next day under **Billing → Bills** that no ARBOR charges continue. A certificate you made by hand in ACM can stay (it's free) or be deleted.

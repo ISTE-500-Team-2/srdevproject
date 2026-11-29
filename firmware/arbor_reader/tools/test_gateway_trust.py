@@ -157,8 +157,13 @@ class GatewayTrustTests(unittest.TestCase):
         folder, _ = self.make_cert()
         cert = folder / "server.crt"
         url = "https://arbor-gateway.studio.lan:18443/v1/poll"
+        shutil.copyfile(Path(__file__).resolve().parents[1] / "direct_trust.h", self.header)
+        released = self.header.read_text()
         code, out, err = run("write-header", "--cert", str(cert), "--url", url, "--header", str(self.header))
         self.assertEqual(code, 0, err)
+        # The header that was there first is kept for undoing without git.
+        self.assertEqual(self.header.with_name(self.header.name + ".released").read_text(), released)
+        self.assertIn(".released", out)
         self.assertIn("arbor-gateway.studio.lan, 192.168.50.10", out)
         text = self.header.read_text()
         self.assertNotIn("PRIVATE KEY", text)
