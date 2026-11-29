@@ -15,7 +15,7 @@ Metadata:
       - Label: {default: Studio settings}
         Parameters: [AppTimeZone, StudioContactEmail, StudioContactPhone, EmailEnabled, EmailProvider, EmailFrom, EmailReplyTo, EmailFromName, EmailPostalAddress]
       - Label: {default: Sizing and safety}
-        Parameters: [InstanceType, AmiId, DatabaseInstanceClass, DatabaseStorageGiB, DatabaseMultiAz, BackupRetentionDays, DeletionProtection, AlertEmail, RolePermissionsBoundary]
+        Parameters: [CloudFrontPrefixList, InstanceType, AmiId, DatabaseInstanceClass, DatabaseStorageGiB, DatabaseMultiAz, BackupRetentionDays, DeletionProtection, AlertEmail, RolePermissionsBoundary]
 
 Parameters:
   ImageTag:
@@ -117,6 +117,13 @@ Parameters:
     Type: String
     Default: ''
     Description: Optional address for health alarms (confirm the subscription email AWS sends).
+  CloudFrontPrefixList:
+    Type: String
+    AllowedPattern: '^pl-[0-9a-f]{8,17}$'
+    ConstraintDescription: the ID of the managed prefix list com.amazonaws.global.cloudfront.origin-facing in this region (pl-...)
+    Description: >-
+      CloudFront's addresses in this region, so the load balancer accepts its requests. npm run aws fills it in.
+      By hand, VPC -> Managed prefix lists -> com.amazonaws.global.cloudfront.origin-facing -> its Prefix list ID.
   RolePermissionsBoundary:
     Type: String
     Default: ''
@@ -208,10 +215,12 @@ Resources:
   LoadBalancerSecurityGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:
-      GroupDescription: Internal load balancer, reached only by the CloudFront VPC origin inside this VPC
+      GroupDescription: Internal load balancer, reached only through the CloudFront VPC origin
       VpcId: !Ref Vpc
       SecurityGroupIngress:
-        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 10.20.0.0/16, Description: CloudFront VPC origin}
+        # Requests from a CloudFront VPC origin keep CloudFront's own source addresses, so the
+        # VPC's range alone blocks them (every API call then times out with a 504 from CloudFront).
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, SourcePrefixListId: !Ref CloudFrontPrefixList, Description: CloudFront origin-facing addresses (VPC origin)}
   AppSecurityGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:

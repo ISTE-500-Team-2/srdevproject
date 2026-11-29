@@ -145,6 +145,9 @@ switch (`${service} ${action}`) {
     out({ VersionId: 'v2' });
     break;
   }
+  case 'ec2 describe-managed-prefix-lists':
+    out({ PrefixLists: [{ PrefixListId: 'pl-0123abcd', PrefixListName: 'com.amazonaws.global.cloudfront.origin-facing' }] });
+    break;
   case 'autoscaling describe-auto-scaling-groups':
     out({ AutoScalingGroups: [{ Instances: [{ InstanceId: 'i-0abc', LifecycleState: 'InService', HealthStatus: 'Healthy' }] }] });
     break;

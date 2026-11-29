@@ -172,7 +172,7 @@ Set an AWS budget alert first (**Billing → Budgets**, e.g. $75/month) so surpr
 3. Parameters:
    - **ImageTag:** leave blank.
    - **Studio settings:** your time zone, contact email/phone, sender details. Keep **EmailEnabled** `false` for now.
-   - **Sizing and safety:** defaults are fine. Keep **DeletionProtection** `true`. Add an **AlertEmail** to receive alarms.
+   - **Sizing and safety:** **CloudFrontPrefixList** is required: in a second tab open **VPC → Managed prefix lists**, search for `com.amazonaws.global.cloudfront.origin-facing`, and copy its **Prefix list ID** (`pl-…`). It lets CloudFront's requests through to the load balancer. The other defaults are fine. Keep **DeletionProtection** `true`. Add an **AlertEmail** to receive alarms.
    - Web address fields can wait until the second pass.
 4. Acknowledge that the stack creates IAM roles, then **Submit**.
 
@@ -379,6 +379,7 @@ Optional extras: Multi-AZ database (**DatabaseMultiAz**) about +$14; Route 53 ho
 | Update fails with "Received FAILURE signal" | The **Events** tab shows the end of the new server's setup log as the reason. For the full log, retry and connect to the new server while it runs: `sudo cat /var/log/arbor-bootstrap.log` |
 | "the database is unreachable ... or this release has migrations that are not applied yet" | `npm run aws -- deploy` applies them for you. By hand: on the current server, `sudo arbor migrate` followed by the new tag, then update the stack again |
 | `deploy` stops with "a restore only loads into an empty one" | The stack already made a new, empty database. To move the RIT records, delete the stack ([§16](#removing-everything)) and deploy again with `DatabaseSetup` `restore` set from the start |
+| The site loads, but sign-in and every page with data fail; `/api/health` gives a 504 from CloudFront after 30 seconds | CloudFront can't reach the load balancer. Check that the stack's **CloudFrontPrefixList** is the `com.amazonaws.global.cloudfront.origin-facing` list of the stack's region (**VPC → Managed prefix lists**). Packages from before December 2026 allowed only the VPC's own range, which blocks CloudFront |
 | Site shows the old version after an update | CloudFront caches pages for a few seconds; hard-refresh. Check the ImageTag in the stack parameters |
 | Sign-up email never arrives | `EmailEnabled` true and **EmailProvider** the service you set up? Its key (`BREVO_API_KEY` or `SENDGRID_API_KEY`) saved? Sender verified there? `npm run aws -- server logs 200` for "provider refused" |
 | Brevo webhook 401 | The Bearer token in Brevo doesn't match `BREVO_WEBHOOK_TOKEN` |

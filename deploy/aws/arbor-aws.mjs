@@ -140,6 +140,14 @@ function profileRegion() {
   return /^[a-z]{2}-[a-z]+-\d$/.test(region) ? region : undefined;
 }
 
+/** The region's managed prefix list of CloudFront's origin-facing addresses, for the load balancer's firewall. */
+function cloudFrontPrefixList(aws) {
+  const found = aws(['ec2', 'describe-managed-prefix-lists', '--filters', 'Name=prefix-list-name,Values=com.amazonaws.global.cloudfront.origin-facing']);
+  const id = found.PrefixLists?.[0]?.PrefixListId;
+  if (!id) throw new Failed(`No CloudFront prefix list (com.amazonaws.global.cloudfront.origin-facing) in ${aws.settings.region}.`);
+  return id;
+}
+
 /** The email service the settings choose, with the names of its keys. */
 function emailService(p) {
   return p.EmailProvider === 'brevo'
@@ -209,6 +217,7 @@ function parameterList(aws, stack, overrides, template) {
   const keys = aws(['cloudformation', 'get-template-summary', ...template.summary]).Parameters.map((p) => p.ParameterKey);
   return keys.flatMap((key) => {
     if (Object.hasOwn(overrides, key)) return [{ ParameterKey: key, ParameterValue: overrides[key] }];
+    if (key === 'CloudFrontPrefixList' && !stack?.params?.CloudFrontPrefixList) return [{ ParameterKey: key, ParameterValue: cloudFrontPrefixList(aws) }];
     if (stack && Object.hasOwn(stack.params, key)) return [{ ParameterKey: key, UsePreviousValue: true }];
     return []; // the template default
   });
@@ -328,13 +337,16 @@ async function onServer(aws, stack, args, { quiet = false } = {}) {
 const healthUrl = (stack) => `${process.env.ARBOR_AWS_HEALTH_BASE || `https://${stack.outputs.CloudFrontDomain}`}/api/health`;
 
 async function health(stack, attempts = 40) {
+  let last = 'no answer';
   for (let i = 0; i < attempts; i++) {
     try {
-      const r = await fetch(healthUrl(stack), { signal: AbortSignal.timeout(10000) });
+      const r = await fetch(healthUrl(stack), { signal: AbortSignal.timeout(40000) });
       if (r.ok) return true;
-    } catch { /* CloudFront may still be spreading the new address */ }
+      last = `HTTP ${r.status}`;
+    } catch { last = 'no answer'; /* CloudFront may still be spreading the new address */ }
     if (i + 1 < attempts) await delay(Math.min(pollMs, 15000));
   }
+  health.last = last;
   return false;
 }
 
@@ -469,7 +481,9 @@ async function cmdDeploy(given) {
   stack = await changeStack(aws, settings, stack, { ...p, ImageTag: tag },
     running ? (running === tag ? 'settings' : `release ${running} → ${tag}`) : 'servers, load balancer and CloudFront (20 to 30 minutes)', template);
   step('Checking the site answers');
-  if (!(await health(stack))) throw new Failed('The stack is up but /api/health doesn\'t answer yet. CloudFront can take a few more minutes; run npm run aws -- status.');
+  if (!(await health(stack))) throw new Failed(health.last === 'HTTP 504'
+    ? 'The stack is up, but CloudFront times out reaching the app (HTTP 504). The app server passed its own checks, so the load balancer is refusing CloudFront: its security group must allow the CloudFront prefix list (AWS-DEPLOYMENT.md §15).'
+    : `The stack is up but /api/health doesn't answer yet (${health.last}). CloudFront can take a few more minutes; run npm run aws -- status.`);
   say(`  Healthy. ARBOR ${tag} is live at ${stack.outputs.SiteUrl}`);
   printNextSteps(stack, p, integrations);
   return 0;

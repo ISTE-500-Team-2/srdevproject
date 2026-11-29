@@ -104,6 +104,7 @@ test('first deploy builds everything in order, and rerunning it changes nothing'
   assert.equal(s.stack.status, 'UPDATE_COMPLETE');
   assert.equal(s.stack.params.ImageTag, 'handoff-01-ddd01988');
   assert.equal(s.stack.params.StudioContactEmail, 'owner@studio.example');
+  assert.equal(s.stack.params.CloudFrontPrefixList, 'pl-0123abcd', 'the load balancer must let CloudFront in');
   const order = ['cloudformation create-stack', 's3 cp', 'codebuild start-build', 'cloudformation update-stack'].map((c) => s.calls.indexOf(c));
   assert.deepEqual([...order].sort((a, b) => a - b), order, s.calls.join('\n'));
   assert.ok(!s.calls.some((c) => c.startsWith('ssm send-command')), 'a first deploy has no running server to migrate');

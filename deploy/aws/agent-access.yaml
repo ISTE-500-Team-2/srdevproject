@@ -180,6 +180,10 @@ Resources:
             Effect: Allow
             Action: ssm:GetCommandInvocation
             Resource: '*'
+          - Sid: FindCloudFrontAddresses
+            Effect: Allow
+            Action: ec2:DescribeManagedPrefixLists
+            Resource: '*'
           - Sid: CertificateAndDomainLookups
             Effect: Allow
             Action: [acm:RequestCertificate, acm:DescribeCertificate, acm:ListCertificates,
