@@ -63,7 +63,7 @@ Document 2 covers each of these in detail.
 - **Card readers show green or red only.** They don't unlock doors or switch machines on.
 - **The card readers need setting up at the studio.** Two prototype readers and their gateway (a small Orange Pi computer) were built and tested on RIT's network. Moving them means connecting them to the studio's network and to the new site, and updating the smaller reader's built-in software so it can find the gateway there. Tools for each step and the instructions are inside the source code (`docs/HARDWARE-GUIDE.md`, "Moving the readers and gateway to the studio"). An AI coding agent can do most of it, with a reader plugged into a computer and someone to handle the hardware and the studio's router.
 - **Waivers and certifications last one year.** The 365-day period is fixed in this version.
-- **The AWS setup hasn't been run in a real AWS account yet.** It has been checked thoroughly on the team's computers. Do one complete test setup, check that email arrives, then delete the test and set up the real site (document 2, section 16).
+- **The AWS setup has been tested once in a real AWS account, without email or payments.** On November 28, 2026 it was set up, updated, restored from a backup and removed again, and the problems found were fixed. Email delivery and card payments weren't connected in that test. Before the real launch, do one complete test setup, check that a sign-up email arrives, then delete the test and set up the real site (document 2, section 16).
 
 ## Version
 

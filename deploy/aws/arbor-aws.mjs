@@ -412,9 +412,9 @@ async function cmdCheck() {
 }
 
 function failedStackAdvice(settings, stack) {
-  return `Stack ${settings.stack} is in ${stack.StackStatus} and can't be changed. A person deletes it in the CloudFormation console ` +
-    '(set DeletionProtection to false first if the update allows it; a final database snapshot is kept), then reruns deploy. ' +
-    'Agents are not allowed to delete stacks.';
+  return `Stack ${settings.stack} is in ${stack.StackStatus} and can't be changed. A person deletes it, following ` +
+    'AWS-DEPLOYMENT.md §16 "Removing everything" (empty both S3 buckets first; if the database blocks the delete, turn off its ' +
+    'deletion protection under RDS → Modify), then the agent reruns deploy. Agents are not allowed to delete stacks.';
 }
 
 /**

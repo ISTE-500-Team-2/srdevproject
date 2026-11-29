@@ -322,7 +322,7 @@ A new release arrives as a new source package from whoever maintains the code ([
 | Manual snapshot | `sudo arbor backup` | Until deleted |
 | Final snapshot when the database is replaced or the stack deleted | CloudFormation `Snapshot` policy | Until deleted |
 | Website files and images | Rebuilt from the source package; the S3 source bucket is versioned | — |
-| Secrets | Secrets Manager (deleted secrets recoverable for 7 days) | — |
+| Secrets | Secrets Manager. Deleting the stack deletes them at once; copy the card key first ([§16](#removing-everything)) | — |
 
 Copy snapshots to another region or account for disaster recovery (**RDS → Snapshots → Copy**), if the studio's recovery plan needs it.
 
@@ -381,6 +381,7 @@ Optional extras: Multi-AZ database (**DatabaseMultiAz**) about +$14; Route 53 ho
 | The site loads, but sign-in and every page with data fail; `/api/health` gives a 504 from CloudFront after 30 seconds | CloudFront can't reach the load balancer. Check that the stack's **CloudFrontPrefixList** is the `com.amazonaws.global.cloudfront.origin-facing` list of the stack's region (**VPC → Managed prefix lists**). Packages built before November 29, 2026 allowed only the VPC's own range, which blocks CloudFront |
 | `deploy` fails with "Parameters: [CloudFrontPrefixList] must have values" (or another parameter) | The tool in your folder predates the package and can't hand over to it (tools from before November 29, 2026). Unzip the new package, copy `.local/aws/settings.json` into the new folder, and run `npm run aws -- deploy` from there |
 | An update finishes with "Update successful. One or more resources could not be deleted" | A replaced database was still deletion-protected (§12 step 2 was skipped). It keeps running outside the stack. Delete it by hand as in §12 step 5 |
+| A failed first setup leaves the stack in `ROLLBACK_COMPLETE` or `ROLLBACK_FAILED`, which can't be updated | Delete it ([§16](#removing-everything)); if the database blocks the delete, open it under **RDS → Databases → Modify**, untick **Enable deletion protection**, **Apply immediately**, then delete the stack again. Then fix the cause and run `deploy` again |
 | Site shows the old version after an update | CloudFront caches pages for a few seconds; hard-refresh. Check the ImageTag in the stack parameters |
 | Sign-up email never arrives | `EmailEnabled` true and **EmailProvider** the service you set up? Its key (`BREVO_API_KEY` or `SENDGRID_API_KEY`) saved? Sender verified there? `npm run aws -- server logs 200` for "provider refused" |
 | Brevo webhook 401 | The Bearer token in Brevo doesn't match `BREVO_WEBHOOK_TOKEN` |
@@ -393,7 +394,7 @@ More app-level troubleshooting: [BACKEND-GUIDE.md §15](BACKEND-GUIDE.md#15-trou
 
 ## 16. Before launch
 
-This setup has been checked thoroughly on the team's computers but has not yet been run in a real AWS account. Before the studio's real launch:
+On November 28, 2026 the whole setup was run in a real AWS account, by an agent with the limited access in §2, in US East (Ohio): first setup, a release update, a backup restore, a rollback, signed reader and gateway messages from the Orange Pi, and removing everything. The problems it found are fixed in this version. Not tried there: email delivery (no email account was connected; sign-up was confirmed through the database), Stripe, a custom domain, and alarm emails. Before the studio's real launch:
 
 1. Do one complete test setup, with an agent or by hand, using the CloudFront address or a test domain.
 2. Sign up with a real email address and confirm the email arrives. If you take payments, make one Stripe test payment.
@@ -401,4 +402,12 @@ This setup has been checked thoroughly on the team's computers but has not yet b
 
 ### Removing everything
 
-Set **DeletionProtection** `false` (stack update), then **Delete** the stack. A final database snapshot is kept; delete it under **RDS → Snapshots** when no longer needed. Empty and delete the two S3 buckets if CloudFormation reports them not empty.
+Deleting a stack is permanent and only a person with administrator access can do it; the agent's limited access can't. In this order:
+
+1. **Keep what you need.** Deleting the stack deletes its secrets **at once** (no recovery window), including the **card key**: without it, cards and readers enrolled on this site can't be used anywhere else. Copy it first if you might need it (**Secrets Manager → arbor/access-card-hash-key → Retrieve secret value**). The database gets a final snapshot automatically.
+2. **Turn off deletion protection:** **CloudFormation → arbor → Update → Use current template**, set **DeletionProtection** `false`, submit, wait for `UPDATE_COMPLETE`.
+3. **Empty both buckets:** in **S3**, select `arbor-sitebucket-…` → **Empty**, confirm; then the same for `arbor-sourcebucket-…` (it keeps old versions of each file, and **Empty** removes those too). CloudFormation can't delete a bucket that still holds anything.
+4. **Delete the stack:** **CloudFormation → arbor → Delete**. About 15 minutes. If it ends in `DELETE_FAILED`, the **Events** tab names what's left; fix that (usually step 3) and delete again.
+5. **Delete the snapshots** you no longer need under **RDS → Snapshots**: the final one (`arbor-snapshot-…`), manual ones (`arbor-manual-…`) and pre-update ones (`arbor-pre-migrate-…`). Each is billed monthly while it's kept.
+6. **Remove the agent's access** (if you made it): **IAM → Users → arbor-agent → Security credentials** → delete its access keys; **Permissions** → remove the `arbor-agent` policy; delete the user. Then **CloudFormation → arbor-agent-access → Delete** (it must come after the `arbor` stack, which uses its role).
+7. **Check** the next day under **Billing → Bills** that no ARBOR charges continue. A certificate you made by hand in ACM can stay (it's free) or be deleted.
