@@ -37,7 +37,7 @@ You don't need any passwords, keys or server access for §2–§4. Everything ru
 | Node.js | 24.22.1 or newer in the 24 line (not 22, not 25+) | `node -v` |
 | Docker | Docker Desktop (Mac, Windows) or Docker Engine with Compose v2 (Linux), running | `docker info` |
 | Git | any recent | `git --version` |
-| Python 3 | 3.10+ (only for the deployment-script tests) | `python3 --version` |
+| Python 3 | 3.10+ (`npm run verify` needs it in every mode; `--full` also needs `python3 -m venv`) | `python3 --version` |
 
 With [nvm](https://github.com/nvm-sh/nvm), run `nvm install && nvm use` in the project folder; `.nvmrc` picks the right Node. On Windows, use WSL 2 for the test command in §4; `npm run dev` also works in PowerShell.
 
@@ -121,8 +121,8 @@ This section is written for AI coding agents. Follow it exactly.
 ### Set up
 
 1. Check tools: `node -v` must be 24.22.1 or newer and below 25; `docker info` must succeed. If Node is wrong and nvm is available, run `nvm install && nvm use`. If Docker isn't running, tell the user; you can still use `npm run verify -- --quick`.
-2. Pick a name for your own sample database, such as `agent-` plus your branch name (lowercase letters, digits and dashes), and put `ARBOR_DEV_DB=<that name>` in front of every `npm run dev` and `npm run dev:stop`, as the commands below do. Without it, every copy of the project on the computer shares one database, and your new migrations reach the one people use. Only one copy's site can run at a time, because they all use ports 8080 and 5173.
-3. Run `npm run verify` once before changing anything, so you know which failures (if any) were already there. It always uses its own throwaway database, so it's safe in any copy.
+2. Pick a name for your own sample database, such as `agent-` plus a short form of your branch name (lowercase letters, digits and dashes only, at most 31 characters, no slashes), and put `ARBOR_DEV_DB=<that name>` in front of every `npm run dev` and `npm run dev:stop`, as the commands below do. Without it, every copy of the project on the computer shares one database, and your new migrations reach the one people use. Only one copy's site can run at a time, because they all use ports 8080 and 5173.
+3. Run `npm run verify` once before changing anything, so you know which failures (if any) were already there. It always uses its own throwaway database, so it's safe in any copy. Don't run two at once on one computer, even from different copies: they share the test database container `arbor-verify-db`, and the first to finish removes it.
 4. If the copy isn't on a branch (`git status` says "Not currently on any branch"), create one before you commit: `git switch -c <short-name>`.
 
 Don't run `npm ci` or `npm install` yourself unless a check tells you to. `npm run dev` and `npm run verify` install packages when the lockfiles change.
@@ -156,7 +156,7 @@ CSRF=$(node -p 'require("./.local/session.json").data.csrfToken')
 curl -sf http://localhost:8080/api/me/overview -H "Authorization: Bearer $TOKEN"
 ```
 
-Requests that change data (POST, PUT, PATCH, DELETE) also need `-H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json'` and a JSON body. The token lasts 15 minutes; sign in again when you get a 401. Endpoints are wired in `backend/src/routes.ts`, which also mounts the feature route modules it imports (`billing/routes.ts`, `trainingClasses.ts` and others). Routes are written without the `/api` prefix, so search for `"/health"`, not `/api/health`.
+Requests that change data (POST, PUT, PATCH, DELETE) also need `-H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json'` and a JSON body. The token lasts 15 minutes; sign in again when you get a 401. Endpoints are wired in `backend/src/routes.ts`, which also mounts the feature route modules it imports (`billing/routes.ts`, `trainingClasses.ts` and others). Routes are written without the `/api` prefix, so search for `"/health"`, not `/api/health`. Reader, gateway and webhook routes (`/api/devices/*`, `/api/webhooks/*`) are mounted in `backend/src/app.ts`, with the `/api` prefix.
 
 ### Test
 
@@ -165,6 +165,7 @@ Requests that change data (POST, PUT, PATCH, DELETE) also need `-H "X-CSRF-Token
 | Everything, before you report back | `npm run verify` |
 | Fast, no Docker | `npm run verify -- --quick` |
 | You changed `deploy/`, `Dockerfile` or `deploy/aws/` | `npm run verify -- --full` |
+| You changed `firmware/` | The host-side tests in [HARDWARE-GUIDE.md §5](HARDWARE-GUIDE.md#build) (`npm run verify` doesn't run them) |
 | One backend unit test | `cd backend && npx tsx --test test/permissions.test.ts` |
 | One frontend unit test | `cd frontend && npx vitest run src/lib/analytics.test.ts` |
 | One integration test | `npm run test:db`, then the command it prints; `npm run test:db -- stop` when done. The test database listens on 127.0.0.1 only and needs no password |
@@ -179,7 +180,7 @@ Add or update tests with every behavior change:
 
 ### Rules
 
-- **Never connect to anything outside this computer** for development and tests: no RIT server (RLES, `arbor_email_dev`), no Orange Pi, no AWS, no Stripe or SendGrid with real keys. Use only the local Docker databases. Two exceptions, only when the person asks: setting up or running the AWS hosting ([AWS-DEPLOYMENT.md §3](AWS-DEPLOYMENT.md#3-instructions-for-agents)), and setting up readers or the Orange Pi ([HARDWARE-GUIDE.md](HARDWARE-GUIDE.md#instructions-for-agents)).
+- **Never connect to anything outside this computer** for development and tests: no RIT server (RLES, `arbor_email_dev`), no Orange Pi, no AWS, no Stripe, Brevo or SendGrid with real keys. Use only the local Docker databases. Two exceptions, only when the person asks: setting up or running the AWS hosting ([AWS-DEPLOYMENT.md §3](AWS-DEPLOYMENT.md#3-instructions-for-agents)), and setting up readers or the Orange Pi ([HARDWARE-GUIDE.md](HARDWARE-GUIDE.md#instructions-for-agents)).
 - **Never run the `ddl/` scripts** against any database you didn't just create. They drop and recreate tables.
 - **Never edit an existing file in `database/migrations/`**, not even a comment: the migration runner checks each file's exact contents. To change the schema, add a new file whose name sorts after every existing one (files run in alphabetical order; some numbers appear twice, which is fine), e.g. `063_short_description.sql`, and a test for it.
 - **Keep the database design.** The members table is `"user"`: singular and quoted. Don't rename tables or columns to fit a naming convention, and change the schema only through a new migration.

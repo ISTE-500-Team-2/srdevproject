@@ -87,7 +87,7 @@ What carries over and what doesn't:
 | Bad release | `npm run aws -- rollback <previous tag>`, or update the stack with the previous `ImageTag`; leave the database alone | [AWS-DEPLOYMENT §11](AWS-DEPLOYMENT.md#11-releasing-updates) |
 | Lost or damaged data | Rebuild the database from a snapshot or a point in time with `RestoreFromSnapshot` | [AWS-DEPLOYMENT §12](AWS-DEPLOYMENT.md#12-backups-and-recovery) |
 | App server fails | Replaced automatically by its Auto Scaling group | [AWS-DEPLOYMENT §1](AWS-DEPLOYMENT.md#1-what-gets-built) |
-| Lost JWT key | Generate a new secret value and `sudo arbor restart`; everyone signs in again | [AWS-DEPLOYMENT §9](AWS-DEPLOYMENT.md#9-email-payments-and-readers) |
+| Lost JWT key | In **Secrets Manager → arbor/jwt-signing-key**, set a new random value of 64+ characters, then `npm run aws -- server restart`; everyone signs in again | [AWS-DEPLOYMENT §13](AWS-DEPLOYMENT.md#13-day-to-day-operation) |
 | Lost `ACCESS_CARD_HASH_KEY` | No recovery: re-enroll every card and set up every reader again | HARDWARE-GUIDE §7 |
 | Reader stopped working | Power cycle, then the hardware troubleshooting table | HARDWARE-GUIDE §9 |
 
@@ -96,7 +96,7 @@ What carries over and what doesn't:
 ### Payments and email
 
 - **Stripe is test mode only.** Live card payments need a code change and review. Payments taken at the front desk can be recorded, but a recorded payment is not proof a card was charged.
-- **Sign-up needs working email.** Without Brevo configured, new members can't confirm their accounts.
+- **Sign-up needs working email.** Without email (Brevo or SendGrid) configured, new members can't confirm their accounts.
 
 ### Readers and hardware
 
@@ -106,7 +106,7 @@ What carries over and what doesn't:
 
 ### Hosting and operations
 
-- **The AWS stack hasn't been deployed into a real AWS account yet.** It passes AWS's template checks, and its tools were tested against stand-ins for RDS, ECR and the AWS command line ([BACKEND-GUIDE.md §14](BACKEND-GUIDE.md#how-the-aws-setup-was-tested)). Do one end-to-end run before launch.
+- **Email, Stripe, a custom domain and alarm emails haven't been tried on AWS.** The rest of the setup was run in a real AWS account on November 28, 2026 ([BACKEND-GUIDE.md §14](BACKEND-GUIDE.md#how-the-aws-setup-was-tested)). Do one end-to-end run with real email before launch.
 - **Sign-in rate limits are per process and in memory.** They reset on restart and aren't shared between servers.
 - **Annual validity is fixed.** Waivers and certifications expire after 365 days; changing that needs a new migration.
 

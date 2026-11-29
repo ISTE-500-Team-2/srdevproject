@@ -34,7 +34,7 @@ To send real confirmation email, configure the
 > [!CAUTION]
 > `compose.mvc.yml` has development-only database authentication and sample
 > accounts. Never expose it as the live site. Use the
-> [sponsor hosting files](docs/hosting/) instead.
+> [AWS setup](docs/AWS-DEPLOYMENT.md) or the [single-server files](docs/hosting/) instead.
 
 ## What’s in it
 
@@ -50,7 +50,7 @@ To send real confirmation email, configure the
 ## Before you invite members
 
 ARBOR works today, but a few launch steps are still open. Check these against the
-[launch checklist](docs/SPONSOR-HANDOFF.md#10-launch-checklist).
+[launch checklist](docs/AWS-DEPLOYMENT.md#16-before-launch).
 
 | Area | Status | What that means |
 | --- | --- | --- |
@@ -67,7 +67,7 @@ flowchart LR
     Pi[Orange Pi reader gateway] -->|HTTPS| CF
     CF -->|website| S3[(S3)]
     CF -->|/api| ALB[Load balancer] --> EC2[API on EC2] --> RDS[(RDS PostgreSQL)]
-    EC2 --> SendGrid
+    EC2 --> Email[Brevo or SendGrid]
     EC2 --> Stripe
 ```
 
@@ -77,10 +77,9 @@ flowchart LR
 | Backend | Express 5, Node.js 24, signed JWT authentication; on EC2 behind a load balancer |
 | Data | PostgreSQL 16 on RDS, versioned migrations, audited staff changes, daily backups |
 | Hosting | One CloudFormation stack ([deploy/aws](deploy/aws/)), set up and updated with `npm run aws` |
-| Integrations | SendGrid email, Stripe (test mode), NFC readers through an Orange Pi gateway |
+| Integrations | Brevo or SendGrid email, Stripe (test mode), NFC readers through an Orange Pi gateway |
 
-During the project the site ran on a server at RIT ([RLES](docs/rles-team-quick-start.md)) with Brevo
-for email. A single-server setup with Docker Compose is kept as a cheaper alternative
+During the project the site ran on a server at RIT ([RLES](docs/rles-team-quick-start.md)). A single-server setup with Docker Compose is kept as a cheaper alternative
 ([sponsor guide](docs/SPONSOR-HANDOFF.md)).
 
 ## Documentation

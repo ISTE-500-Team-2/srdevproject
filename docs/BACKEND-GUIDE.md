@@ -2,7 +2,7 @@
 
 **For:** developers and operators taking over the ARBOR backend  
 **Prepared by:** Team ARBOR · RIT Senior Development Project  
-**Describes:** `main` at commit `e03fce49` (November 23, 2026)
+**Describes:** the code in this package (`VERSION.txt` gives the commit); RLES server facts checked November 23, 2026
 
 The database itself is covered in [ARBOR Database Overview](SPONSOR-DATABASE-OVERVIEW.md). This guide covers what a developer or operator needs around it. Paths are relative to the repository root; `src/` means `backend/src/`.
 
@@ -19,7 +19,7 @@ The database itself is covered in [ARBOR Database Overview](SPONSOR-DATABASE-OVE
 9. [Testing and CI](#9-testing-and-ci)
 10. [PostgreSQL](#10-postgresql)
 11. [Stripe](#11-stripe)
-12. [Email (Brevo)](#12-email-brevo)
+12. [Email (Brevo or SendGrid)](#12-email-brevo-or-sendgrid)
 13. [Production deployment (RLES server)](#13-production-deployment-rles-server)
 14. [Sponsor hosting (AWS)](#14-sponsor-hosting-aws)
 15. [Troubleshooting](#15-troubleshooting)
@@ -32,9 +32,9 @@ flowchart TB
     Edge --> App[ARBOR app<br/>Node + Express]
     App --> DB[(PostgreSQL 16)]
     App -->|test mode only| Stripe
-    App -->|email API| Brevo
+    App -->|email API| Email[Brevo or SendGrid]
     Stripe -->|webhook| App
-    Brevo -->|webhook| App
+    Email -->|webhook| App
     Reader[NFC reader ESP32] -->|TLS + HMAC| Pi[Orange Pi gateway]
     Pi -->|HMAC-signed| App
 ```
@@ -46,11 +46,11 @@ flowchart TB
 | Database driver | `pg` 8, one connection pool per process (`src/db.ts`) |
 | Sign-in tokens | `jose` (HS256 JWT) and `bcryptjs` (cost 12) |
 | Payments | `stripe` SDK, **test keys only** |
-| Email | Brevo HTTP API (`src/notifications/transport.ts`) |
+| Email | Brevo or SendGrid HTTP API, chosen by `EMAIL_PROVIDER` (`src/notifications/transport.ts`) |
 | Frontend | React 19 + Vite 8, built to `frontend/dist` and served by the same Express process |
 | Container | `Dockerfile`, image `node:24.22.1-bookworm-slim`, runs as user `node` on `0.0.0.0:8080` |
 
-One process serves the API (`/api/...`) and the built website. There is no separate frontend server in production. In development, Vite runs on port 5173 and forwards `/api` to the backend on 8080.
+On the RLES server and the single-server setup, one process serves the API (`/api/...`) and the built website. On AWS the website is served from S3 through CloudFront and the app serves only `/api`. In development, Vite runs on port 5173 and forwards `/api` to the backend on 8080.
 
 ### Startup (`src/server.ts`)
 
@@ -102,15 +102,15 @@ More than one app container can point at the same database, for example during a
 | `backend/src/middleware/` | `auth.ts` (sign-in, CSRF, staff check, origin check, rate limits), `permissions.ts`, `knownRoutes.ts` |
 | `backend/src/billing/` | Stripe memberships, day passes, equipment checkout, refunds, pricing |
 | `backend/src/studios/` | Studio rentals, the Stripe client and the Stripe webhook |
-| `backend/src/notifications/` | Brevo email, outbox worker, templates, Brevo webhook |
+| `backend/src/notifications/` | Brevo and SendGrid email, outbox worker, templates, webhooks |
 | `backend/src/confirmation/` | Sign-up confirmation, password reset, email change |
 | `backend/src/reports/`, `reports.ts` | Staff reports and CSV/PDF export |
 | `backend/src/scripts/` | `migrate`, `online-migrations`, `verify-migrations`, `seed-demo`, `init-demo`, `configure-mvp-catalog`, `backup-environment`, `environment-inventory` |
-| `backend/src/*.ts` (other) | Feature modules that each export their own router: `deviceAccess`, `readerSetup`, `readerRegistry`, `readerHealth`, `readerManagement`, `accessCards`, `trainingClasses`, `classManagement`, `certifications`, `minorSupervision`, `serviceNotices`, `accountMode`, `equipmentManagement`, `policyLifecycle` |
+| `backend/src/*.ts` (other) | Feature modules that each export their own router: `deviceAccess`, `readerSetup`, `readerHealth`, `readerManagement`, `accessCards`, `trainingClasses`, `classManagement`, `certifications`, `minorSupervision`, `serviceNotices`, `accountMode`, `equipmentManagement` (`readerRegistry` and `policyLifecycle` are helpers with no router) |
 | `backend/test/` | Unit and integration tests |
 | `database/migrations/` | Versioned SQL migrations (79 files) |
 | `ddl/` | Original schema and sample-data scripts (see [PostgreSQL](#10-postgresql)) |
-| `deploy/` | Production release tooling (Python) and the Orange Pi reader code (`deploy/reader/`) |
+| `deploy/` | Production release tooling (Python), the AWS setup (`deploy/aws/`) and the Orange Pi reader code (`deploy/reader/`) |
 | `docs/hosting/` | Sponsor self-hosting template |
 
 The older controllers → services → models layering ([MVC.md](MVC.md)) still holds for the original features. Newer features live in single modules that define their own router and run SQL directly (for example `trainingClasses.ts`, `billing/routes.ts`). [MVC.md](MVC.md) is out of date: it lists only four controllers and calls payments, email, password reset and readers "not implemented".
@@ -124,7 +124,7 @@ Everything is under `/api`. Mounting order in `src/routes.ts`: public routes, th
 | `GET /health` | `routes.ts` | Database ping | Anyone |
 | `GET /config` | `routes.ts` | Demo-login flag and time zone | Anyone |
 | `/auth/login`, `register`, `confirm`, `confirmation`, `password-reset`, `password-reset/check`, `password-reset/confirm`, `email-change/confirm`, `csrf`, `refresh` | `controllers/AuthController.ts` | Sign-in, sign-up, recovery | Anyone (rate-limited) |
-| `/auth/demo` | same | Demo sign-in, only when `DEMO_LOGIN` is on | Anyone |
+| `/auth/demo` | same | Demo sign-in, only when `ENABLE_DEMO_LOGIN=true` | Anyone |
 | `GET /auth/session`, `POST /auth/logout` | same | Current session, sign-out | Member |
 | `GET /equipment-images/:version`, `/class-images/:version` | `routes.ts` | Images | Anyone |
 | `/equipment`, `/rooms`, `/reservations…` | controllers | Catalog and own bookings | Member |
@@ -184,7 +184,7 @@ Everything is under `/api`. Mounting order in `src/routes.ts`: public routes, th
 1. `POST /api/auth/register` returns **202** with `confirmationRequired: true`. No account exists yet; the details wait in `app_pending_registration` for 24 hours.
 2. The confirmation email links to the site. `POST /api/auth/confirm` with the token **and** the password creates the account and signs the person in.
 
-New accounts cannot sign in until the email is confirmed, so working email (Brevo) is required for public sign-up.
+New accounts cannot sign in until the email is confirmed, so working email (Brevo or SendGrid) is required for public sign-up.
 
 ### Sign-in
 
@@ -204,7 +204,7 @@ New accounts cannot sign in until the email is confirmed, so working email (Brev
 | Lifetime | `JWT_ACCESS_SECONDS`, default 900 (max 3600) | `JWT_REFRESH_SECONDS`, default 30 days (max 90) with "remember me"; 12 hours without |
 
 - JWT claims: `sub`, `role`, `roles`, `jti`, `iss=arbor-collaboratory`, `aud=arbor-collaboratory-api`, `iat`, `nbf`, `exp`. Verification pins the algorithm and requires every claim (`src/jwt.ts`).
-- Signing key: `JWT_SECRET_FILE` in production (at least 32 bytes). In development the app creates `.local/jwt-signing.key` itself (`src/jwtKey.ts`).
+- Signing key: `JWT_SECRET_FILE` in production (at least 32 bytes). In development `npm run dev` uses `.local/demo-jwt.key` (`dev:email`: `.local/email-jwt.key`) at the repository root, created automatically (`src/jwtKey.ts`).
 - A token is only accepted if its session row exists and its refresh family is not revoked (`src/models/SessionModel.ts`). The user is reloaded from the database on every request; suspended accounts are refused immediately.
 - **Refresh:** `POST /api/auth/refresh` with the cookie and `X-CSRF-Token` rotates both tokens. Reusing an old refresh token within 15 seconds is allowed (parallel tabs). Reuse after that revokes the whole family. The frontend coordinates refreshes across tabs with a browser lock (`frontend/src/lib/api.ts`).
 - **Sign-out** revokes the family and clears the cookie.
@@ -292,10 +292,10 @@ All settings come from environment variables. The backend does not read `.env` f
 | Variable | Required | Purpose |
 |---|---|---|
 | `JWT_SECRET_FILE` | Production | Path to the signing key file, at least 32 bytes. Replacing it signs everyone out |
-| `JWT_DEV_KEY_FILE` | | Development key path (default `.local/jwt-signing.key`, created automatically) |
+| `JWT_DEV_KEY_FILE` | | Development key path (`npm run dev` sets `.local/demo-jwt.key`, `dev:email` `.local/email-jwt.key`; created automatically) |
 | `JWT_ACCESS_SECONDS`, `JWT_REFRESH_SECONDS` | | Token lifetimes (section 4) |
 
-Only the JWT key has a `_FILE` form. The database URL, Stripe keys and Brevo key are plain environment values, so keep the env file readable only by its owner.
+Only the JWT key has a `_FILE` form. The database URL, Stripe keys and email keys are plain environment values, so keep the env file readable only by its owner.
 
 ### Database
 
@@ -371,7 +371,7 @@ Open http://localhost:5173. Stopping either process stops both.
 |---|---|---|
 | Database | `arbor_mvc_dev` on port 25434 | `arbor_email_mvc_dev` on port 25435 |
 | Demo login buttons | On | Off |
-| Email | Off | On; needs `BREVO_API_KEY` in `.env.local` |
+| Email | Off | On; needs `BREVO_API_KEY` (or `SENDGRID_API_KEY` with `EMAIL_PROVIDER=sendgrid`) in `.env.local` |
 | Stripe | From `.env.local` if present | From `.env.local` if present |
 
 **Demo data:** `demo.member@collaboratory.invalid` (Jordan Demo) and `demo.admin@collaboratory.invalid` (Alex Demo), used through the demo buttons; nine machines, two rooms, waivers, a Monthly plan and a Day pass. The accounts in [sample-data-login.md](sample-data-login.md) come from the legacy `ddl/collaboratory-insert.sql` and are **not** loaded by `npm run dev`.
@@ -384,29 +384,28 @@ Open http://localhost:5173. Stopping either process stops both.
 
 ### Running tests
 
-**One command for everything CI runs:** `npm run verify` (needs Docker; `-- --quick` skips Docker, `-- --full` adds the reader, Docker image and AWS checks). It starts and removes its own test database. See [GET-STARTED.md §4](GET-STARTED.md#4-check-your-work). The table below is for running one suite on its own.
+**One command for CI's checks:** `npm run verify` (needs Docker; `-- --quick` skips Docker, `-- --full` adds the reader, Docker image and AWS checks). It starts and removes its own test database. See [GET-STARTED.md §4](GET-STARTED.md#4-check-your-work). The table below is for running one suite on its own.
 
 | Suite | Command | Needs |
 |---|---|---|
-| Backend unit (43 files) | `npm test --prefix backend` | Nothing |
+| Backend unit (45 files) | `npm test --prefix backend` | Nothing |
 | Backend build + types + unit | `npm run check --prefix backend` | Nothing |
-| Backend integration (108 files) | `npm run test:db` starts a throwaway database and prints the `PG*` settings; then `npm run test:integration --prefix backend` with those settings | PostgreSQL that allows `CREATE DATABASE` |
+| Backend integration (110 files) | `npm run test:db` starts a throwaway database and prints the `PG*` settings; then `npm run test:integration --prefix backend` with those settings | PostgreSQL that allows `CREATE DATABASE` |
 | Frontend unit (127 files) + build | `npm run check --prefix frontend` | Nothing |
 | Frontend integration (16 files) | Same `PG*` variables, then `npm run test:integration --prefix frontend` | PostgreSQL and `backend/node_modules` |
 | Deploy tooling | `python3 deploy/test_<name>.py`; `node --test deploy/rles-edge.test.mjs` | Python 3 |
 | Orange Pi reader code | In a virtualenv: `pip install -r deploy/reader/setup-requirements.txt`, then `python -m unittest discover -s deploy/reader` | Python 3 |
 | Load (smoke) | `npm run test:load --prefix backend -- --profile smoke` | PostgreSQL |
-| Everything, in Docker | `docker build --target verify .` | Docker |
 
 - Integration tests create a throwaway database (`..._mvc_test`) per suite and drop it afterwards. They refuse to run if `DATABASE_URL` is set, so they can't hit a shared database by mistake.
 - Stripe is never called in tests. Webhooks are signed with Stripe's test helper (`backend/test/helpers/stripeFixtures.ts`).
-- With the `compose.mvc.yml` database, use port 25432 instead of 25434.
+- `npm run test:db` listens on 127.0.0.1:25436; set `ARBOR_TEST_DB_PORT` to change it.
 
 ### CI workflows (`.github/workflows/`)
 
 | Workflow | Runs on | What it does |
 |---|---|---|
-| `mvc-verify.yml` | Pull requests touching app, database or deploy code; pushes to `main` | Three lanes, each with its own PostgreSQL 16.14: **backend** (check, integration, load smoke, deploy tests), **frontend** (check, integration), **deployment** (reader tests, edge proxy, all `deploy/test_*.py`, Docker build, container restart test). The final **`verify`** job passes only if all three pass |
+| `mvc-verify.yml` | Pull requests touching app, database or deploy code; pushes to `main` | Three lanes, each with its own PostgreSQL 16.14: **backend** (check, integration, load smoke, deploy tests), **frontend** (check, integration), **deployment** (reader tests, edge proxy, the AWS tool tests, the `deploy/test_*.py` release tests except `test_auto_release_checks.py`, shellcheck and cfn-lint, Docker build, container restart test). The final **`verify`** job passes only if all three pass |
 | `dev-setup.yml` | Every pull request; pushes to `main` | `npm run dev` launcher tests on Ubuntu, Windows and macOS |
 | `sponsor-hosting.yml` | Pull requests touching docs or app code; pushes to `main` | Rehearses the sponsor installation (`docs/hosting/verify-ci.sh`) |
 | `sql-verify.yml` | Changes to `ddl/` | Applies the legacy DDL scripts and checks table, key and row counts |
@@ -508,12 +507,12 @@ stripe listen --forward-to localhost:8080/api/webhooks/stripe-studios
 
 Put the printed `whsec_...` and a test key in `.env.local`, then run `npm run dev`. Requirements and history: [stripe-requirements.md](stripe-requirements.md). [equipment-payments.md](equipment-payments.md) still says equipment refunds are out of scope; staff refunds now exist.
 
-## 12. Email (Brevo)
+## 12. Email (Brevo or SendGrid)
 
 - Sends through Brevo's HTTP API, or SendGrid's with `EMAIL_PROVIDER=sendgrid`. Messages are queued in `app_notification_outbox` and sent by the background worker (up to 5 attempts each).
 - With email off, the startup log says `Email delivery: OFF (signup confirmation cannot be delivered)`. **New sign-ups need email to work.**
 - If Brevo refuses the account (bad key, IP not authorised, no credits), the log says so and emails stay queued until it is fixed.
-- Brevo accepting a message does not prove delivery. Delivery status is in the `app_notification_delivery_status` view, updated by the Brevo webhook.
+- Brevo accepting a message does not prove delivery. Delivery status is in the `app_notification_delivery_status` view, updated by the Brevo or SendGrid webhook.
 - Details: [EMAIL-NOTIFICATIONS.md](EMAIL-NOTIFICATIONS.md).
 
 ## 13. Production deployment (RLES server)
