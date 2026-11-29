@@ -28,7 +28,7 @@ We recommend doing reader setup with an AI coding agent (Claude Code, Codex, Cur
 | A person | The agent |
 |---|---|
 | Wires the reader ([§3](#3-wiring)) and plugs it into the agent's computer by USB | Finds the port, checks it's the right chip, backs up the whole chip, flashes 1.9.1 and checks the image against `SHA256SUMS` ([§5](#5-reader-firmware)) |
-| Registers the device with RIT by its MAC address (the agent reads the MAC from the chip) | Sets the hostname, and gives the person the exact `provision.py` command for Wi-Fi, which they run so they type the password themselves |
+| Gives the reader a fixed address: a DHCP reservation on the studio router (at RIT, a device registration), by the MAC address the agent reads from the chip. Tells the agent the Wi-Fi network's name | Sets the hostname, and walks the person through the Wi-Fi password: they type it at `provision.py`'s prompt, or save it in a private file for `--password-file` |
 | Creates the reader in the website (Reader access → Add reader → *Advanced manual setup*) and saves the backend secret in a file | Generates the link key, loads it over USB, and writes the Pi's controller config or profile ([§7](#7-adding-another-reader)). The person sets up the agent's SSH access to the Pi |
 | Taps cards and watches the LEDs | Runs the checks in [§8](#8-verification) and reads the statuses back |
 
@@ -405,7 +405,7 @@ An AI agent can do all of the computer work. A person carries the hardware, plug
 
 - The AWS site is up ([AWS-DEPLOYMENT.md §2](AWS-DEPLOYMENT.md#2-set-up-with-an-ai-agent-recommended)), with the administrator account made.
 - **Readers and the database.** If the RIT records were moved to AWS (`DatabaseSetup` `restore` with the card key), the readers, their secrets and enrolled cards come along and keep working. With a fresh database, each reader is added again in the website (step 3) and cards are enrolled again; `move_gateway.py check` tells you which readers the site doesn't know.
-- **The studio router** can give fixed addresses (DHCP reservations, set by each device's MAC address, which the router's client list shows). Use the big reader's **IP address**, not a local name: its admin page answers only to its IP, `<hostname>`, `<hostname>.local` and `<hostname>.device.rit.edu`.
+- **The studio router** can give fixed addresses (DHCP reservations, set by each device's MAC address, which the router's client list shows). Use the big reader's **IP address**, not a name your router makes up (such as `nfc-reader.lan`): its admin page answers only to its IP, `<hostname>`, `<hostname>.local` and `<hostname>.device.rit.edu`.
 - **Wi-Fi the readers can join:** a 2.4 GHz network with a password (WPA/WPA2-Personal). 5 GHz-only networks, guest networks with a sign-in page and logins that ask for a username don't work ([§5](#wi-fi-and-hostname)). Have the network name and password ready; the person types the password, never the agent.
 - **One network for all three.** The readers and the Pi must be on the same network, without guest or client isolation: the Pi calls the big reader, and the mini calls the Pi on port 18443.
 - **Internet access:** the Pi needs outbound HTTPS to the AWS site; the readers need the internet time servers (`time.cloudflare.com`, `pool.ntp.org`, `time.google.com`), and the mini won't poll until it has the time. Nothing needs to reach the studio from outside.

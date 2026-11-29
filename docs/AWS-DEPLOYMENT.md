@@ -45,7 +45,7 @@ flowchart TB
     EC2 -->|payments| Stripe
 ```
 
-| Original plan | What the stack creates |
+| Part | What the stack creates |
 |---|---|
 | React frontend on S3 + CloudFront | Private S3 bucket served only through CloudFront (origin access control). CloudFront also forwards `/api/*` to the API, so the site and API share one address |
 | Node.js/Express API on EC2 behind an Application Load Balancer | An Auto Scaling group keeping one Graviton EC2 server running (replaced automatically if it fails), behind an **internal** load balancer that only CloudFront can reach (CloudFront VPC origin) |
@@ -159,7 +159,7 @@ Sections 4–10 are the manual route. `npm run aws -- deploy` ([§2](#2-set-up-w
 | An AWS account owned by the studio | Root user with MFA; do the work as an IAM user or IAM Identity Center user with administrator access |
 | Region **us-east-1 (N. Virginia)** | Needed for an automatic certificate on your own domain. Other regions work with the CloudFront address or a certificate made separately in us-east-1. Some accounts only allow certain regions: AWS's multi-account sign-up and many company accounts lock them, and every other region then fails with "explicit deny in a service control policy". Use the region the console shows for that account |
 | The source package | The `.zip` file from the team whose name starts with `arbor-source` (see [SOURCE-HANDOFF.md](SOURCE-HANDOFF.md)) |
-| Optional: your own web address | A subdomain of the studio's website works well. Easiest if its DNS is in Route 53; otherwise you add one CNAME record |
+| Optional: your own web address | A subdomain of the studio's website works well. Easiest if its DNS is in Route 53; otherwise you add two CNAME records (one to verify the certificate, one to point the address at CloudFront) |
 | A Brevo or SendGrid account | Sign-up confirmation email needs one ([section 9](#9-email-payments-and-readers)). Brevo's free plan is enough for the studio |
 | Optional: Stripe test keys | Payments are test mode only in this release |
 
@@ -278,7 +278,7 @@ To check, sign up with a real address. The confirmation should arrive, and SendG
 
 ### Stripe (test mode)
 
-**Developers → Webhooks → Add endpoint:** the site address followed by `/api/webhooks/stripe-studios`, events listed in [BACKEND-GUIDE.md §11](BACKEND-GUIDE.md#11-stripe). Put the signing secret and test key in the secret, then `sudo arbor restart`.
+**Developers → Webhooks → Add endpoint:** the site address followed by `/api/webhooks/stripe-studios`, events listed in [BACKEND-GUIDE.md §11](BACKEND-GUIDE.md#11-stripe). Put the signing secret and the test key in the `IntegrationsSecret`, then run `sudo arbor restart` (or save each with `npm run aws -- secret`, which restarts the app for you).
 
 ### Card readers
 

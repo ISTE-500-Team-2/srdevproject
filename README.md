@@ -89,13 +89,11 @@ During the project the site ran on a server at RIT ([RLES](docs/rles-team-quick-
 - [Source handoff](docs/SOURCE-HANDOFF.md): package contents, moving off RIT's server, recovery, known limitations
 - [Backend and server guide](docs/BACKEND-GUIDE.md): architecture, API, sign-in, configuration, testing, Stripe, PostgreSQL, production
 - [Hardware guide](docs/HARDWARE-GUIDE.md): parts, wiring, firmware, Orange Pi gateway, adding readers
-- [Database overview](docs/SPONSOR-DATABASE-OVERVIEW.md)
+- [Database overview](docs/SPONSOR-DATABASE-OVERVIEW.md): what ARBOR stores, how records are protected, backups and pre-launch checks
 
 <details open>
 <summary><strong>Run the studio</strong></summary>
 
-- [AWS deployment](docs/AWS-DEPLOYMENT.md) sets up and runs the studio's site on AWS,
-  with an AI agent or by hand.
 - [Single-server alternative](docs/SPONSOR-HANDOFF.md) runs ARBOR on one Ubuntu server
   instead, at lower cost.
 - [Team handoff](docs/TEAM-HANDOFF.md) walks through membership and access workflows.
