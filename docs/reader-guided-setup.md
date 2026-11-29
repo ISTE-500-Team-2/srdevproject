@@ -22,7 +22,7 @@ The TLS listener supports independent HMAC/backend identities per device. Profil
 
 ## Supported hardware and recovery
 
-Guided USB setup accepts two kinds of ESP32-C3 mini reader. The Pi identifies the firmware from its own startup output before it backs up or writes anything; anything else is refused with `unsupported_firmware`.
+Guided USB setup accepts two kinds of ESP32-C3 mini reader. The Pi identifies the firmware from its own startup output before it backs up or writes anything; anything else is refused, and the website says "This reader needs compatible firmware before automatic setup is available." (code `unsupported_firmware`).
 
 | | Firmware 1.7.1-c3-* (retained Fieldnote build) | Firmware 1.9.1, mini board (`firmware/arbor_reader/`) |
 |---|---|---|
