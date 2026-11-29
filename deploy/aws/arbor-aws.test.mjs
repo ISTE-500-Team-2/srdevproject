@@ -422,6 +422,7 @@ test('a Stripe key without its webhook secret is saved but does not restart the 
   assert.match(key.out, /Not restarting yet/);
   assert.ok(!state().calls.some((c) => c.includes("'restart'")));
   assert.equal((await run(['secret', 'STRIPE_STUDIO_WEBHOOK_SECRET'], 'not-a-secret\n')).code, 1);
+  assert.equal((await run(['secret', 'STRIPE_TEST_SECRET_KEY'], 'pk_test_publishable\n')).code, 1, 'a publishable key would crash the app');
   const both = await run(['secret', 'STRIPE_STUDIO_WEBHOOK_SECRET'], 'whsec_123\n');
   assert.equal(both.code, 0, both.out);
   assert.ok(state().calls.includes("ssm send-command arbor 'restart'"));

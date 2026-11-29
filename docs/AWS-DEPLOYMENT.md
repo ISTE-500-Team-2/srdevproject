@@ -71,7 +71,7 @@ Use an AI coding agent such as Claude Code, Codex or Cursor. The whole setup is 
 | Before | Answer the agent's setup questions: contact and sender addresses, the email service (Brevo or SendGrid), the web address, and whether to move the RIT records | 5 min |
 | If moving the RIT records | A team member exports the database and the card key from the RIT server ([§7](#7-choose-the-database-new-or-moved-from-the-rit-server)) and hands both files over privately | 15 min |
 | With your own domain | Add the DNS records the agent gives you at your domain provider (not needed when the domain's DNS is in Route 53) | 10 min |
-| After the site is up | Open an email account (Brevo's free plan is enough) and verify the sender; open a Stripe account if you want to try test payments ([§9](#9-email-payments-and-readers)). To hand a key over, run `npm run aws -- secret BREVO_API_KEY` yourself in a terminal and paste it when asked (it isn't shown), or save it in a plain-text file with nothing else in it. Never paste keys into the chat | 30 min |
+| After the site is up | Open an email account (Brevo's free plan is enough) and verify the sender; open a Stripe account if you want to try test payments ([§9](#9-email-payments-and-readers)). To hand a key over, run `AWS_PROFILE=arbor-agent npm run aws -- secret BREVO_API_KEY` yourself in a terminal in the package folder and paste it when asked (it isn't shown; in Windows PowerShell, first `$env:AWS_PROFILE='arbor-agent'`), or save it in a plain-text file with nothing else in it. Never paste keys into the chat | 30 min |
 | After the site is up | Sign up on the site as the owner; the agent then makes that account the administrator. If you're moving the RIT records, the team makes your existing account an administrator on the RIT site before the export instead ([§10](#10-first-administrator)) | 5 min |
 | After the first deploy | If you gave an alert address, click **Confirm subscription** in the email from AWS Notifications; no alarms arrive until you do | 1 min |
 | Any time | Approve anything that deletes data, restores a backup, raises the monthly cost or replaces the card key | — |
@@ -123,7 +123,7 @@ This section is for AI agents setting up or running ARBOR on AWS. The rules in [
 
 ### Keys and member data
 
-- Keys come from the person: either they run `npm run aws -- secret BREVO_API_KEY` in their own terminal and paste it at the hidden prompt, or they save it in a plain-text file and you run `npm run aws -- secret BREVO_API_KEY < file`. Never put a key on a command line, in the settings file, in the chat or in a commit. Offer to delete the key file afterwards.
+- Keys come from the person: either they run `AWS_PROFILE=arbor-agent npm run aws -- secret BREVO_API_KEY` in their own terminal and paste it at the hidden prompt, or they save it in a plain-text file and you run `npm run aws -- secret BREVO_API_KEY < file`. Never put a key on a command line, in the settings file, in the chat or in a commit. Offer to delete the key file afterwards.
 - Moving the RIT records is decided before the first deploy, because a restore only loads into an empty database. Set `DatabaseSetup` to `restore` and `RestoreDumpKey` to `transfer/arbor-to-aws.dump` in the settings, then run `deploy`. It creates the stack, builds the release and stops twice, each with **NEEDS A PERSON**:
   1. For the dump ([§7](#7-choose-the-database-new-or-moved-from-the-rit-server)): once the person hands it over, `npm run aws -- upload-dump arbor-to-aws.dump`, then `deploy` again. The file holds member data: keep one copy in a private place until the real (not test) site is running and checked, because it can't be exported again once RIT's server is gone. Delete the other copies.
   2. For the card key: `npm run aws -- card-key < file`, then `deploy` again.
@@ -226,7 +226,7 @@ Members keep their passwords. Everyone signs in again once, because the sign-in 
    - **Web address (optional):**
      - Domain with DNS in Route 53 (stack in us-east-1): **DomainName** + **HostedZoneId** of the public hosted zone that already serves the domain. The certificate and DNS record are created for you.
      - Domain elsewhere: request a certificate for it in **ACM in us-east-1**, validate it with the CNAME ACM gives you, then set **DomainName** + **CertificateArn**. After the update, add a CNAME from your domain to the `CloudFrontDomain` output.
-     - No domain yet: leave all three blank and use the `xxxx.cloudfront.net` address. You can add a domain later; every site URL in Stripe and the email service's webhook must then be updated.
+     - No domain yet: leave all three blank and use the `xxxx.cloudfront.net` address. You can add a domain later; every site URL in Stripe, the email service's webhook and the Orange Pi gateway ([§9](#card-readers)) must then be updated.
 3. Submit. 15–20 minutes: CloudFront takes the longest.
 
 When the stack reaches `UPDATE_COMPLETE`, the server has set up the database, checked that every migration is applied, started the app and passed its health check. If any of that fails, CloudFormation rolls the update back on its own. **Outputs → SiteUrl** is your site.
@@ -281,7 +281,7 @@ To check, sign up with a real address. The confirmation should arrive, and SendG
 
 ### Stripe (test mode)
 
-**Developers → Webhooks → Add endpoint:** the site address followed by `/api/webhooks/stripe-studios`, events listed in [BACKEND-GUIDE.md §11](BACKEND-GUIDE.md#11-stripe). Save the endpoint's signing secret as `STRIPE_STUDIO_WEBHOOK_SECRET` and the test key as `STRIPE_TEST_SECRET_KEY`. The app won't start with the key but no signing secret: by hand, add both to the `IntegrationsSecret` before running `sudo arbor restart`; with the tool, `npm run aws -- secret` waits to restart until both are saved. Then make one test payment and check it appears in both Stripe and ARBOR.
+Switch Stripe to **Test mode**. Under **Developers → Webhooks → Add endpoint**, set the URL to the site address followed by `/api/webhooks/stripe-studios`, and select the events `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`, `invoice.upcoming`, `refund.created`, `refund.updated` and `refund.failed`. The test key is the **Secret key** (`sk_test_…`) under **Developers → API keys**, not the publishable `pk_test_` key. Save the endpoint's signing secret as `STRIPE_STUDIO_WEBHOOK_SECRET` and the test key as `STRIPE_TEST_SECRET_KEY`. The app won't start with the key but no signing secret: by hand, add both to the `IntegrationsSecret` before running `sudo arbor restart`; with the tool, `npm run aws -- secret` waits to restart until both are saved. Then make one test payment and check it appears in both Stripe and ARBOR.
 
 ### Card readers
 
@@ -347,11 +347,11 @@ From a Session Manager shell on the app server, or from your computer with `npm 
 | Command | Does |
 |---|---|
 | `sudo arbor status` | Service state, health check, running release |
-| `sudo arbor logs [N]` | The service's start and stop messages. For the app's own output (errors, email, payments), use `npm run aws -- server logs` from your computer, or CloudWatch |
+| `sudo arbor logs 200` | The service's start and stop messages. For the app's own output (errors, email, payments), use `npm run aws -- server logs` from your computer, or CloudWatch |
 | `sudo arbor restart` | Re-reads secrets and restarts the app |
 | `sudo arbor backup` | Manual database snapshot |
-| `sudo arbor migrate TAG` | Snapshot, then apply a release's migrations |
-| `sudo arbor promote-owner EMAIL` | First administrator |
+| `sudo arbor migrate handoff-01-1f55ffd3` | Snapshot, then apply that release's migrations |
+| `sudo arbor promote-owner owner@yourstudio.com` | First administrator |
 | `sudo arbor psql` | Database shell (careful) |
 
 - **Logs:** CloudWatch → Log groups → `/arbor/arbor/app` (kept 30 days) and `/arbor/arbor/build`.

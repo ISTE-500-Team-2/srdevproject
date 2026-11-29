@@ -636,6 +636,7 @@ async function cmdSecret(name) {
   if (name === 'BREVO_WEBHOOK_TOKEN' && value && value.length < 32) throw new Failed('BREVO_WEBHOOK_TOKEN must be at least 32 characters (openssl rand -hex 32).');
   if (name === 'ACCESS_SETUP_GATEWAYS_JSON' && value) { try { JSON.parse(value); } catch { throw new Failed('ACCESS_SETUP_GATEWAYS_JSON must be JSON, e.g. [{"id":"orange-pi-01","name":"Front desk Pi","secret":"..."}]'); } }
   const current = JSON.parse(aws(['secretsmanager', 'get-secret-value', '--secret-id', stack.outputs.IntegrationsSecret]).SecretString || '{}');
+  if (name === 'STRIPE_TEST_SECRET_KEY' && value && !/^(sk|rk)_test_/.test(value)) throw new Failed('STRIPE_TEST_SECRET_KEY is Stripe\'s test secret key, starting with sk_test_ or rk_test_ (Developers → API keys, in test mode), not the publishable pk_test_ key.');
   if (name === 'STRIPE_STUDIO_WEBHOOK_SECRET' && value && !value.startsWith('whsec_')) throw new Failed('STRIPE_STUDIO_WEBHOOK_SECRET is the endpoint\'s signing secret and starts with whsec_.');
   current[name] = value;
   withSecretFile(JSON.stringify(current), (url) => aws(['secretsmanager', 'put-secret-value', '--secret-id', stack.outputs.IntegrationsSecret, '--secret-string', url]));
