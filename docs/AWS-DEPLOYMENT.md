@@ -72,14 +72,12 @@ Use an AI coding agent such as Claude Code, Codex or Cursor. The whole setup is 
 | If moving the RIT records | A team member exports the database and the card key from the RIT server ([§7](#7-choose-the-database-new-or-moved-from-the-rit-server)) and hands both files over privately | 15 min |
 | With your own domain | Add the DNS records the agent gives you at your domain provider (not needed when the domain's DNS is in Route 53) | 10 min |
 | After the site is up | Open an email account (Brevo's free plan is enough) and verify the sender; open a Stripe account if you take payments ([§9](#9-email-payments-and-readers)). Save each key in a file for the agent; never paste keys into the chat | 30 min |
-| After the site is up | Sign up on the site as the owner; the agent then makes that account the administrator | 5 min |
+| After the site is up | Sign up on the site as the owner; the agent then makes that account the administrator. If you're moving the RIT records, the team makes your existing account an administrator on the RIT site before the export instead ([§10](#10-first-administrator)) | 5 min |
 | Any time | Approve anything that deletes data, restores a backup, raises the monthly cost or replaces the card key | — |
 
 ### Give the agent limited access
 
-Don't give the agent your own administrator sign-in. On the computer the agent will use, install the [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) first; step 3 needs it.
-
-Unzip the source package first: the files named below are inside it.
+Don't give the agent your own administrator sign-in. Before you start, unzip the source package (the files named below are inside it) and install the [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) on the computer the agent will use; step 3 needs it.
 
 1. In the AWS console, first check the region at the top right: **US East (N. Virginia)** unless your account only allows another one ([§4](#4-before-you-start)). Everything ARBOR uses must be in this one region. Then **CloudFormation → Create stack → With new resources**. Upload `deploy/aws/agent-access.yaml`, name the stack exactly `arbor-agent-access` (the tool looks for that name), acknowledge that it creates IAM resources, and submit. It finishes in about a minute.
 2. **IAM → Users → Create user** named `arbor-agent`, without console access. Choose **Attach policies directly** and pick **`arbor-agent`**.
@@ -113,11 +111,11 @@ This section is for AI agents setting up or running ARBOR on AWS. The rules in [
 
 ### Set up and update
 
-- `npm run aws -- deploy` does the first setup and every later update. It uses the newest `arbor-source-….zip` in the project folder or the folder above it; give a path after `deploy` if the package is elsewhere. Rerun it after each step the person finishes. The stack template, the code and the deploy steps all come from the package (the tool hands over to the package's own copy of itself), so the folder you run it from can be an older version.
+- `npm run aws -- deploy` does the first setup and every later update. It uses the newest `arbor-source-….zip` in the project folder or the folder above it; give a path after `deploy` if the package is elsewhere. Rerun it after each step the person finishes. The stack template, the code and the deploy steps all come from the package (the package's own copy of the tool does the deploy), so the folder you run it from can be an older version.
 - Steps are slow: creating takes about 10 minutes, a build 2–5, the second pass 15–20, a release update about 10. Run the command in the background, save its output to a file, and wait for it to finish. If it's interrupted, run it again; it waits for anything still in progress.
 - **Exit code 3** (`NEEDS A PERSON`): stop and pass the message on in plain words. Continue only after the person says it's done.
 - When the person has already done a step ahead of time (for example, signed up as the owner), check rather than assume: `npm run aws -- status`, and the output of each `server` command.
-- **Own domain with DNS outside Route 53:** the certificate must be in us-east-1. Request it with `aws acm request-certificate --region us-east-1 --validation-method DNS --domain-name arbor.yourstudio.com` (the studio's web address), read the validation record with `aws acm describe-certificate --region us-east-1 --certificate-arn` and the ARN the request printed, and give it to the person to add at their DNS provider. When `describe-certificate` shows `ISSUED`, put the ARN in `parameters.CertificateArn` and deploy. After the deploy, the person adds the CNAME the tool prints.
+- **Own domain with DNS outside Route 53:** the certificate must be in us-east-1. Request it with `aws acm request-certificate --region us-east-1 --validation-method DNS --domain-name arbor.yourstudio.com` (the studio's web address), read the validation record with `aws acm describe-certificate --region us-east-1`, passing the ARN the request printed as `--certificate-arn`, and give it to the person to add at their DNS provider. When `describe-certificate` shows `ISSUED`, put the ARN in `parameters.CertificateArn` and deploy. After the deploy, the person adds the CNAME the tool prints.
 - **Exit code 1** (`FAILED`): read the reasons it printed and [§15](#15-troubleshooting). Fix only what's yours (settings, package), and don't retry the same thing more than once.
 
 ### Keys and member data
@@ -150,7 +148,7 @@ This section is for AI agents setting up or running ARBOR on AWS. The rules in [
 
 ### Reporting back
 
-Give the site address, the release tag, the commands you ran, and what still waits on the person. Don't say email works until the person has received a real sign-up email, or that payments work until a Stripe test payment shows up in Stripe.
+Give the site address, the release tag, the commands you ran, and what the person still has to do. Don't say email works until the person has received a real sign-up email, or that payments work until a Stripe test payment shows up in Stripe.
 
 ## 4. Before you start
 
@@ -165,7 +163,7 @@ Sections 4–10 are the manual route. `npm run aws -- deploy` ([§2](#2-set-up-w
 | A Brevo or SendGrid account | Sign-up confirmation email needs one ([section 9](#9-email-payments-and-readers)). Brevo's free plan is enough for the studio |
 | Optional: Stripe test keys | Payments are test mode only in this release |
 
-Set an AWS budget alert first (**Billing → Budgets**, e.g. $75/month) so surprises show up early.
+Set an AWS budget alert first (**Billing → Budgets**, for example $75 a month), so AWS warns you when spending passes that amount.
 
 ## 5. First pass: network, database and build pipeline
 
@@ -244,7 +242,7 @@ With the tool, save each key from a file and it restarts the app for you: `npm r
 | `SENDGRID_WEBHOOK_PUBLIC_KEY` | SendGrid's signed-webhook verification key |
 | `STRIPE_TEST_SECRET_KEY` | `sk_test_...` or `rk_test_...` (live keys are refused) |
 | `STRIPE_STUDIO_WEBHOOK_SECRET` | `whsec_...` from the Stripe webhook endpoint |
-| `ACCESS_SETUP_GATEWAYS_JSON` | `[{"id":"orange-pi-01","name":"Front desk Pi","secret":"<32+ random characters>"}]` |
+| `ACCESS_SETUP_GATEWAYS_JSON` | A list with one entry per gateway: `id` (for example `orange-pi-01`), `name` and a random `secret` of 32 or more characters. On the Pi, `move_gateway.py gateway-key` writes it for you |
 
 ### Choose an email service (required for sign-up)
 
@@ -267,7 +265,7 @@ Check each service's current prices before choosing. The studio's volume (sign-u
 5. **Transactional → Settings → Webhooks → Add a new webhook:** the URL is the site address (the stack's **SiteUrl** output) followed by `/api/webhooks/brevo`. Choose the events Delivered, Hard bounce, Soft bounce, Blocked, Spam, Invalid email and Unsubscribed. Under authentication choose **Bearer token** and paste the token from step 4. Don't put the token in the URL.
 6. Set **EmailProvider** `brevo` and **EmailEnabled** `true` (the tool: in the settings, then `npm run aws -- deploy`; by hand: a stack update with all other parameters unchanged). The server is replaced with one that has email on; the site stays up.
 
-Check: sign up with a real address; the confirmation arrives; Brevo's **Transactional → Logs** shows it delivered.
+To check, sign up with a real address. The confirmation should arrive, and Brevo's **Transactional → Logs** should show it as delivered.
 
 ### SendGrid
 
@@ -276,7 +274,7 @@ Check: sign up with a real address; the confirmation arrives; Brevo's **Transact
 3. **Settings → Mail Settings → Event Webhook:** the URL is the site address (the stack's **SiteUrl** output) followed by `/api/webhooks/sendgrid`; events Delivered, Bounced, Dropped, Spam Reports, Unsubscribes, Group Unsubscribes; turn on **Signed Event Webhook** and copy its verification key into `SENDGRID_WEBHOOK_PUBLIC_KEY`.
 4. Update the stack with **EmailProvider** `sendgrid` and **EmailEnabled** `true` (all other parameters unchanged). The server is replaced with one that has email on; the site stays up.
 
-Check: sign up with a real address; the confirmation arrives; the SendGrid activity feed shows it delivered.
+To check, sign up with a real address. The confirmation should arrive, and SendGrid's activity feed should show it as delivered.
 
 ### Stripe (test mode)
 
@@ -312,7 +310,7 @@ A new release arrives as a new source package from whoever maintains the code ([
 1. If the new package changes `deploy/aws/arbor.yaml`, first update the stack with **Replace existing template** (upload the new file), keeping every parameter as it is. The build uses the stack's own build steps, so this must come first. The tool does this for you.
 2. Upload the new package as `source/arbor-source.zip`, start the build, and note the new tag from the end of its log.
 3. **If the release adds migrations** (new files in `database/migrations/`), apply them first: in a Session Manager shell, run `sudo arbor migrate` with the new tag, for example `sudo arbor migrate handoff-01-1f55ffd3`. It takes an RDS snapshot, waits for it, then applies the migrations using the new release. The running site keeps working: migrations are written to work with the previous release.
-4. **Update the stack** with the new **ImageTag**. A new server starts; only if it passes its checks does it replace the old one. If you forgot step 3, the new server refuses to start, the update rolls back, and the old server keeps running.
+4. **Update the stack** with the new **ImageTag**. A new server starts, and it replaces the old one only after it passes its checks. If you forgot step 3, the new server refuses to start, the update rolls back, and the old server keeps running.
 
 **Rolling back an app release:** update the stack with the previous ImageTag. Leave migrations in place; the older release runs on the newer schema. Don't restore a database backup to undo an app release.
 
@@ -356,7 +354,7 @@ From a Session Manager shell on the app server, or from your computer with `npm 
 - **Logs:** CloudWatch → Log groups → `/arbor/arbor/app` (kept 30 days) and `/arbor/arbor/build`.
 - **Alarms** (with **AlertEmail**): no healthy app server for 5 minutes, more than 20 server errors in 5 minutes, database CPU over 80% for 15 minutes, database under 2 GB free.
 - **Patching:** RDS applies minor PostgreSQL updates in the Sunday maintenance window. Every stack update re-reads the latest Amazon Linux 2023 image; when a newer one exists, the app server is replaced with a patched one (rolling, the site stays up). Run a stack update with unchanged parameters once a month (with the tool: `npm run aws -- deploy` with the same package).
-- **Scaling:** one server is expected to be enough. The load test (500 members, 45,000 requests, no errors) ran on a 16-core computer, not on the AWS server. Sign-in rate limits are kept per server, so add servers only together with a shared limit store.
+- **Scaling:** one server is expected to be enough. The load test (500 members, 45,000 requests, no errors) ran on a 16-core computer, not on the AWS server. Sign-in rate limits are tracked per server, so don't add servers without also adding a shared rate-limit store.
 
 ## 14. Costs
 

@@ -6,9 +6,9 @@
 
 ## 1. What the database is for
 
-Everything ARBOR knows lives in one database: member accounts, memberships and day passes, payments, reservations, training, signed waivers and card taps. Because these records are linked, staff see a member's whole history in one place instead of across spreadsheets.
+ARBOR keeps its records in one database: member accounts, memberships and day passes, payments, reservations, training, signed waivers and card taps. Because these records are linked, staff see a member's whole history in one place.
 
-ARBOR's server checks the database before it approves a booking or a card tap. It looks up their membership or pass, waiver, training, account status and the booking rules, and decides from those records.
+Before ARBOR approves a booking or a card tap, its server checks the member's membership or pass, waiver, training and account status, and the booking rules, in the database.
 
 The database also:
 
@@ -45,7 +45,7 @@ Plans and certification types are defined once and shared. When a member gets a 
 
 <!-- pagebreak -->
 
-## 3. How it keeps records right and private
+## 3. Keeping records accurate and private
 
 ### Correct records
 
@@ -73,7 +73,7 @@ Waiver signatures are kept with a copy of the document as it was signed. Signatu
 
 ### Database updates
 
-Each ARBOR release can include changes to the database's structure. ARBOR applies them in order, all at once, and keeps a record of each one with a fingerprint, so an update that was changed after being applied is refused. A few slow changes (building indexes, checking existing rows, two large data updates) run straight afterwards, without blocking the site. On AWS, ARBOR takes a database snapshot before applying any update, and a new release won't start until its database changes are in place.
+Each ARBOR release can include changes to the database's structure. ARBOR applies them in order as a single step, so either all of them apply or none do, and keeps a record of each one with a fingerprint, so an update that was changed after being applied is refused. A few slow changes (building indexes, checking existing rows, and two large data updates) run right after, without blocking the site. On AWS, ARBOR takes a database snapshot before applying any update, and a new release won't start until its database changes are in place.
 
 If those follow-up changes fail, the main ones stay applied, and running the update again finishes the rest. So after every update, check that the command reported success and that the site works.
 
@@ -101,12 +101,12 @@ Someone at the studio, or someone you hire, needs to look after backups, keep an
 
 ### What we tested
 
-- **September 8:** we checked that memberships are issued in one step, repeated requests aren't double-counted, outdated edits are refused, two people can't book the same slot, waiver versions are kept, database updates can be re-run safely, and records survive a restart.
+- **September 8:** we checked that a membership is issued in one step and a repeated request isn't counted twice, that outdated edits are refused and two people can't book the same slot, and that waiver versions are kept. We also checked that database updates can be run again safely and records survive a restart.
 - **October 16:** we restored a database backup into a separate, empty database and checked the update history and audit log came through. There were 19 database updates then; there are 79 now.
 - **November 11:** a load test with 500 made-up members and 45,414 requests, mostly card-reader decisions, had no errors and no wrong access decisions, and all 390 backend integration tests passed. It ran on an earlier version of ARBOR on a 16-core computer, not on AWS or real readers.
 - **November 28:** we set ARBOR up in a real AWS account, created a new database, took a snapshot and restored it (records made after the snapshot were gone and earlier ones were intact), then deleted everything.
 
-These results come from our test runs at the time. We didn't rerun them against a live studio database, so check them again on the version you launch.
+We haven't repeated these tests against a live studio database. Run them again on the version you launch.
 
 ### Where the steps are
 
@@ -127,15 +127,15 @@ All of these are in **Setting Up ARBOR on AWS**:
 | Policies | Membership terms, prices, permissions, waiver wording and training requirements. Waivers and certifications last 365 days; changing that needs a software change |
 | Backups | Who looks after them, how long they're kept, whether there are copies outside AWS, and your recovery targets. Do one practice restore on AWS, and note who did it, when, from which snapshot and release, and what they checked |
 | Payments | Payments staff record in ARBOR are notes of money taken outside it. Stripe is in test mode in this release, so no real cards are charged |
-| Reports | Run a few staff reports and check them against what you know |
-| Launch and rollback | Who runs the launch and when, who decides to roll back, and what would make them |
+| Reports | Run a few staff reports and check their totals against your own records |
+| Launch and rollback | Who runs the launch and when, who can call a rollback, and what would trigger one |
 | Staff training | Who trained staff, and who has practiced issuing memberships, recording payments, and checking waivers and training |
-| Support | Who handles updates, backups, restores and staff questions, how to reach them, and confirm the next maintainer has the source code |
+| Support | Who handles updates, backups, restores and staff questions, and how to reach them. Confirm the next maintainer has the source code |
 | Sign-off | Check moved records, permissions, reports and everyday tasks. Sign off the card readers separately, at the studio |
 
 ### Where to look in the source code
 
-For whoever maintains ARBOR next, these files back up what this overview says:
+For whoever maintains ARBOR next, these files hold the details behind this overview:
 
 - `ddl/collaboratory-db-create.sql` and `database/migrations/`: the tables, rules, change log, 365-day validity and signed copies
 - `backend/src/db.ts`, `backend/src/scripts/migrate.ts` and `backend/src/scripts/online-migrations.ts`: saving changes together, and how database updates run

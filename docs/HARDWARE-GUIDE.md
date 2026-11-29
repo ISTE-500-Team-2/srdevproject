@@ -350,7 +350,7 @@ Update the controller **before** flashing a reader to a new protocol version (se
 
 **Reader access → Add reader** (admins only) pairs a mini reader (ESP32-C3) plugged into the Pi by USB: it backs up the chip, sets Wi-Fi, creates the reader's keys, and verifies a heartbeat. Steps are in [reader-guided-setup.md](reader-guided-setup.md).
 
-It accepts minis running firmware `1.7.1-c3-*` or `1.9.1` (`deploy/reader/setup_usb.py`). Other versions, and all big readers, are refused with `unsupported_firmware`. **The 1.9.1 path is tested against the firmware's own serial and gateway messages in unit tests (`deploy/reader/test_setup_arbor.py`), but has not yet been run on a real reader.** Watch the first one closely.
+It accepts minis running firmware `1.7.1-c3-*` or `1.9.1` (`deploy/reader/setup_usb.py`). Other versions, and all big readers, are refused with `unsupported_firmware`. **The 1.9.1 path is tested against the firmware's own serial and gateway messages in unit tests (`deploy/reader/test_setup_arbor.py`), but has not yet been run on a real reader.** Check the first guided setup on a real reader with the checks in [§8](#8-verification).
 
 Add big readers by hand (below), or a mini if guided setup fails.
 
@@ -417,7 +417,11 @@ An AI agent can do all of the computer work. A person carries the hardware, plug
    ```
 
    Copy `gateway-entry.json` privately to the computer that runs the AWS tool and run `npm run aws -- secret ACCESS_SETUP_GATEWAYS_JSON < gateway-entry.json` there, then delete the file on both computers.
-3. **Check, then move the Pi to the AWS site.** `$PY move_gateway.py check --to https://SITE` must pass for the gateway and every reader. For each reader it says the site doesn't know (a fresh database): add it in the website (**Reader access → Add reader → Advanced manual setup**, same building, room or machine), save the secret it shows once into a one-line file on the Pi, and run `$PY move_gateway.py reader --config <profile or controller file from plan> --id <new reader ID> --secret-file <file> --to https://SITE`, then delete the file. Then `$PY move_gateway.py apply --to https://SITE --reader-url <big-reader controller config>=http://<big reader's studio address>`. It backs up each file, switches everything at once and runs the check again. Look at the files `plan` listed under "check by hand"; most are old backups.
+3. **Check, then move the Pi to the AWS site.** `$PY move_gateway.py check --to https://SITE` must pass for the gateway and every reader.
+
+   For each reader it says the site doesn't know (a fresh database): add it in the website (**Reader access → Add reader → Advanced manual setup**, same building, room or machine), save the secret it shows once into a one-line file on the Pi, and run `$PY move_gateway.py reader --config <profile or controller file from plan> --id <new reader ID> --secret-file <file> --to https://SITE`, then delete the file.
+
+   Then `$PY move_gateway.py apply --to https://SITE --reader-url <big-reader controller config>=http://<big reader's studio address>`. It backs up each file, switches everything at once and runs the check again. Look at the files `plan` listed under "check by hand"; most are old backups.
 4. **Big reader.** Plug it into a computer by USB and set the studio Wi-Fi with `provision.py --port PORT --ssid "<network>"` (the person types the password; §5). Give it a DHCP reservation at the address used in step 3. Its admin page answers at that address.
 5. **Mini reader: new gateway name and certificate.** Follow [Changing the gateway's name or certificate](../firmware/arbor_reader/README.md#changing-the-gateways-name-or-certificate): make the certificate on the Pi, write the firmware header, build, back up and flash the mini by USB, set its Wi-Fi with `provision.py`, then switch the Pi's gateway to the new certificate. Do the flash and the Pi switch together; in between, the mini blinks yellow.
 
@@ -451,7 +455,7 @@ To undo a step, `move_gateway.py` keeps a `.before-move-<time>` backup of each f
 | Repeated restarts (`crash`, `other_watchdog`) and weak signal | Poor Wi-Fi at the mounting spot | Move the reader or add coverage; check `wifi_disconnects` and `wifi_last_disconnect_reason` in `/api/status` |
 | Reader refuses commands with 401 | It has latched to protocol 2 and the tool sent protocol 1 | Use the 1.9 `wifi_controller.py` / `reader_admin.py` |
 | Website Add reader says `unsupported_firmware` | Not a mini running `1.7.1-c3-*` or `1.9.1` (big readers are always manual) | Flash 1.9.1 to a mini, or use the manual setup (section 7) |
-| Mini can't reach the gateway | Port 18443 blocked, the Pi serves a certificate the mini's firmware doesn't trust, or the gateway name in the firmware doesn't resolve to the Pi (off RIT's network, `arbor.device.rit.edu` doesn't) | Check `arbor-reader-network` is running; compare `python3 tools/gateway_trust.py show` with the Pi's certificate; see [Moving the readers and gateway to the studio](#moving-the-readers-and-gateway-to-the-studio) |
+| Mini can't reach the gateway | Port 18443 blocked, the Pi serves a certificate the mini's firmware doesn't trust, or the gateway name in the firmware doesn't resolve to the Pi (off RIT's network, `arbor.device.rit.edu` doesn't resolve) | Check `arbor-reader-network` is running; compare `python3 tools/gateway_trust.py show` with the Pi's certificate; see [Moving the readers and gateway to the studio](#moving-the-readers-and-gateway-to-the-studio) |
 | `move_gateway.py check`: *doesn't know this gateway key* / *database doesn't have this reader* | The AWS site lacks the gateway entry, or started from a fresh database | Save the entry with `npm run aws -- secret ACCESS_SETUP_GATEWAYS_JSON`; add the reader again in the website |
 | Writing to the serial port reboots the big reader | DTR/RTS auto-reset on the ESP32 dev board | Expected. Use USB as power only in normal operation |
 | Flashed image doesn't run | Board is booting the other OTA slot | Erase `otadata` (`0xe000`, `0x2000`) and flash again |

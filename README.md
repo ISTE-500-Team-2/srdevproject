@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/assets/arbor-banner.svg" alt="ARBOR: a home for your creative community. The Collaboratory, White Hall, Maryland." width="100%"></p>
 
-ARBOR is The Collaboratory’s member site and staff workspace. Members buy
+ARBOR is The Collaboratory's member site and staff workspace. Members buy
 memberships, book equipment and sign waivers. Staff run the studio from a
 workspace with per-role permissions, and every staff change is logged.
 
@@ -36,7 +36,7 @@ To send real confirmation email, configure the
 > accounts. Never expose it as the live site. Use the
 > [AWS setup](docs/AWS-DEPLOYMENT.md) or the [single-server files](docs/hosting/) instead.
 
-## What’s in it
+## What's in it
 
 | For members | For the studio team |
 | --- | --- |
@@ -54,10 +54,10 @@ A few launch steps are still open. Check them against the
 
 | Area | Status | What that means |
 | --- | --- | --- |
-| Card payments | **Test mode only** | The current configuration rejects live Stripe payments. |
-| Door and reader access | **Needs a site test** | Physical hardware needs its own configuration and acceptance test. |
-| Email, DNS and recovery | **Verify per install** | Confirm email delivery (sign-up and password reset depend on it), real DNS and a data restore on your server. |
-| Policies and prices | **Studio approval** | The studio reviews the starting plans, prices and waivers before members see them. |
+| Card payments | **Test mode only** | This release rejects live Stripe keys; live payments need a code change |
+| Door and reader access | **Needs a site test** | The readers only light LEDs. No door or machine hardware is connected, and they haven't been tested at the studio |
+| Email, DNS and recovery | **Verify per install** | Confirm email delivery (sign-up and password reset depend on it), real DNS and a data restore on your server |
+| Policies and prices | **Studio approval** | The studio reviews the starting plans, prices and waivers before members see them |
 
 ## How it fits together
 
@@ -85,7 +85,7 @@ During the project the site ran on a server at RIT ([RLES](docs/rles-team-quick-
 ## Documentation
 
 - [Get started](docs/GET-STARTED.md): set up, run, test (`npm run verify`), and instructions for AI agents
-- [AWS deployment](docs/AWS-DEPLOYMENT.md): the studio's hosting: S3 + CloudFront, EC2 behind a load balancer, RDS, one CloudFormation stack, set up with `npm run aws` or by hand
+- [AWS deployment](docs/AWS-DEPLOYMENT.md): the studio's hosting (S3 and CloudFront, EC2 behind a load balancer, RDS, one CloudFormation stack), set up with `npm run aws` or by hand
 - [Source handoff](docs/SOURCE-HANDOFF.md): package contents, moving off RIT's server, recovery, known limitations
 - [Backend and server guide](docs/BACKEND-GUIDE.md): architecture, API, sign-in, configuration, testing, Stripe, PostgreSQL, production
 - [Hardware guide](docs/HARDWARE-GUIDE.md): parts, wiring, firmware, Orange Pi gateway, adding readers
@@ -155,8 +155,8 @@ Schema files live in `ddl/`. Incremental changes live in `database/migrations/`.
 > The legacy creation scripts **drop and recreate objects**, and the insert script
 > loads synthetic data. Never run them on shared or production records. To install
 > or restore, follow the [AWS guide](docs/AWS-DEPLOYMENT.md#7-choose-the-database-new-or-moved-from-the-rit-server)
-> (or the [single-server guide](docs/SPONSOR-HANDOFF.md)), which separate an empty
-> new install from a restore into a new empty database.
+> (or the [single-server guide](docs/SPONSOR-HANDOFF.md)), which separate a fresh
+> install from restoring records into an empty database.
 
 ## Maintaining the code
 
