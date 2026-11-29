@@ -69,7 +69,14 @@ $PY move_gateway.py check                               # any time later
 - `--reader-url CONFIG_PATH=http://ADDRESS` also changes that controller's `reader_url`, for when the big reader has a new address on the new network.
 - `plan` also lists other files under the home folder, `/etc/arbor-gateway` and `/opt/arbor-*` that still mention the old site. The tool doesn't change those; look at each one.
 - `check` failures: *doesn't know this gateway key* means the site's `ACCESS_SETUP_GATEWAYS_JSON` lacks this gateway (or the Pi's clock is off by more than 15 seconds); *database doesn't have this reader* means the site started from a fresh database instead of the moved records, so add the reader again in the website; *can't reach the site* is a network or DNS problem on the Pi's side.
-- `gateway-key` replaces the Pi's `gateway_secret_file` (backed up the same way). The running services keep the old key until `apply` restarts them. The AWS tool sets `ACCESS_SETUP_GATEWAYS_JSON` as a whole, so the file holds only this gateway.
+- `gateway-key` replaces the Pi's `gateway_secret_file` (backed up the same way). `arbor-reader-setup` reads that key only when it starts. Before the move, `apply` restarts it. If the configs already point at the new site, `apply` has nothing to change and restarts nothing, so restart it yourself (`systemctl --user restart arbor-reader-setup.service`) or run `gateway-key` with `--restart`. The AWS tool sets `ACCESS_SETUP_GATEWAYS_JSON` as a whole, so the file holds only this gateway.
+- If the new site started from a fresh database, `check` and `apply` fail with *database doesn't have this reader*. Add each reader again in the website. It shows a new reader ID and a one-time secret: save the secret on the Pi in a file by itself, then run
+
+  ```sh
+  $PY move_gateway.py reader --config PATH --id NEW_READER_ID --secret-file FILE --to https://NEW-SITE
+  ```
+
+  PATH is a reader profile (`profiles/usb-<24 hex>.json`, where it sets `readerId` and `readerSecret`) or a big-reader controller config (it sets `backend_reader_id` and writes the secret to its `backend_reader_secret_file`). With `--to`, it first checks the new ID and secret against that site and changes nothing if the site rejects them (`--skip-precheck` writes anyway). It then backs up and rewrites the files the same way `apply` does, restarts only the services that use them, and checks the reader again. Delete FILE afterwards. Until `apply` moves the configs, that reader no longer works with the old site, so run `apply` straight after the last `reader`.
 - The backups contain reader secrets. Delete them once the move works. To undo the move, copy each backup over its file and restart the services that use it.
 - Only the website address changes. The mini reader still polls the Pi at the address and TLS certificate compiled into its firmware.
 - Exit codes: 0 done, 1 failed, 3 a person must act (the message says what).

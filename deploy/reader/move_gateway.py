@@ -7,6 +7,9 @@
   check [--to URL]      one signed gateway poll and one signed heartbeat per reader
   gateway-key --out F   new gateway secret, plus the ACCESS_SETUP_GATEWAYS_JSON
                         value the new website needs
+  reader --config P --id ID --secret-file F
+                        put a reader ID and secret the website issued into one
+                        reader profile or big-reader controller config
 
 Configs are found from the user's arbor-* systemd units (their --config
 argument); --config adds more. Every reader profile moves together with its host
@@ -66,6 +69,7 @@ class Discovery:
     other_dirs: set = field(default_factory=set)    # folders of configs this tool doesn't manage
     active: dict = field(default_factory=dict)      # unit -> running?
     pythons: list = field(default_factory=list)     # interpreters the units run, for check's imports
+    scripts: dict = field(default_factory=dict)     # unit -> file names on its command lines
 
 
 # ---------------------------------------------------------------- systemd
@@ -139,6 +143,7 @@ def discover(extra=(), use_units=True):
             argvs, active, workdir = exec_lines(name)
             found.active[name] = active
             for argv in argvs:
+                found.scripts.setdefault(name, set()).update(Path(a).name for a in argv)
                 configs = list(config_args(argv))
                 if configs and argv and 'python' in Path(argv[0]).name and argv[0] not in found.pythons:
                     # The setup services' interpreter has the modules check needs (pyserial); list it first.
@@ -383,6 +388,45 @@ def utc_stamp():
     return datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
 
 
+def rewrite(found, units, writes):
+    """Stop the running units, back up and write each (path, bytes, mode), start them again.
+
+    All or nothing: a failed write puts every earlier file back. Returns
+    ([(path, backup or None)], units that did not come back up).
+    """
+    units = sorted(u for u in units if found.active.get(u))
+    if units and systemctl('stop', *units, timeout=900).returncode != 0:
+        systemctl('start', *units)
+        raise Stop(FAILED, 'Could not stop ' + ', '.join(units) + '; nothing changed.')
+    stamp, written = utc_stamp(), []
+    try:
+        for path, data, mode in writes:
+            saved = backup(path, stamp) if path.exists() else None
+            write_private(path, data, mode)
+            written.append((path, saved, mode))
+    except OSError as error:
+        for path, saved, mode in reversed(written):
+            try:
+                if saved:
+                    write_private(path, saved.read_bytes(), mode)
+                else:
+                    path.unlink()
+            except OSError:
+                pass
+        if units:
+            systemctl('start', *units, timeout=900)
+        raise Stop(FAILED, f'Could not write {getattr(error, "filename", "") or "a file"} '
+                           f'({error.strerror or type(error).__name__}); every file was put back.')
+    down = []
+    if units:
+        systemctl('start', *units, timeout=900)
+        down = [u for u in units if systemctl('is-active', u).stdout.strip() != 'active']
+        print('Restarted: ' + (', '.join(u for u in units if u not in down) or 'none'))
+    else:
+        print('No running service uses these files; nothing restarted.')
+    return [(path, saved) for path, saved, _ in written], down
+
+
 # ---------------------------------------------------------------- checking
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -468,8 +512,8 @@ def check_targets(found, to=None):
     return targets
 
 
-def run_check(found, to=None):
-    targets = check_targets(found, to)
+def run_check(found, to=None, targets=None):
+    targets = check_targets(found, to) if targets is None else targets
     if not targets:
         raise Stop(PERSON, 'No gateway or reader configs found. Pass --config with the host or controller config.')
     try:
@@ -605,45 +649,24 @@ def cmd_apply(args, found):
                 print_check(results)
                 raise Stop(PERSON, f'Nothing changed: {new} does not accept everything yet (see above). Fix that on '
                                    'the website, or pass --skip-precheck to move anyway.')
-        restart = restart_set(found, entries)
-        if restart and systemctl('stop', *restart, timeout=900).returncode != 0:
-            systemctl('start', *restart)
-            raise Stop(FAILED, 'Could not stop ' + ', '.join(restart) + '; nothing changed.')
-        stamp, written = utc_stamp(), []
         # Profiles first, host config last: an interrupted run leaves the host on
         # the old site, so a rerun still knows which profiles to move.
         order = {'profile': 0, 'controller': 1, 'host': 2}
-        try:
-            for item, changes in sorted(work, key=lambda w: order[w[0].kind]):
-                data = dict(item.data)
-                for name, _old, value in changes:
-                    data[name] = value
-                mode = owner_mode(item.path)
-                saved = backup(item.path, stamp)
-                write_private(item.path, render(data, item.text).encode(), mode)
-                written.append((item, saved, mode))
-                for name, old, value in changes:
-                    print(f'{item.path}: {name} {old} -> {value}')
-                print(f'  backup: {saved}')
-        except OSError as error:
-            for item, saved, mode in reversed(written):
-                try:
-                    write_private(item.path, saved.read_bytes(), mode)
-                except OSError:
-                    pass
-            if restart:
-                systemctl('start', *restart, timeout=900)
-            raise Stop(FAILED, f'Could not write {getattr(error, "filename", "") or "a config"} '
-                               f'({error.strerror or type(error).__name__}); every file was put back.')
-        if restart:
-            systemctl('start', *restart, timeout=900)
-            down = [u for u in restart if systemctl('is-active', u).stdout.strip() != 'active']
-            print('Restarted: ' + ', '.join(u for u in restart if u not in down))
-            if down:
-                print_check(run_check(found_after(found, work, new), None))
-                raise Stop(FAILED, 'Did not come back up: ' + ', '.join(down) + '. See journalctl --user -u ' + down[0])
-        else:
-            print('No running service uses these files; nothing restarted.')
+        work.sort(key=lambda w: order[w[0].kind])
+        writes = []
+        for item, changes in work:
+            data = dict(item.data)
+            for name, _old, value in changes:
+                data[name] = value
+            writes.append((item.path, render(data, item.text).encode(), owner_mode(item.path)))
+        written, down = rewrite(found, restart_set(found, entries), writes)
+        for (item, changes), (_path, saved) in zip(work, written):
+            for name, old, value in changes:
+                print(f'{item.path}: {name} {old} -> {value}')
+            print(f'  backup: {saved}')
+        if down:
+            print_check(run_check(found_after(found, work, new), None))
+            raise Stop(FAILED, 'Did not come back up: ' + ', '.join(down) + '. See journalctl --user -u ' + down[0])
     results = run_check(found_after(found, work, new), None)
     print_check(results)
     if not all(r['ok'] for r in results):
@@ -704,7 +727,101 @@ def cmd_gateway_key(args, found):
     print(f'Wrote {out}')
     print('Next: copy it to the computer that runs the AWS tool and run there')
     print(f'  npm run aws -- secret ACCESS_SETUP_GATEWAYS_JSON < {out.name}')
-    print(f'then delete {out.name} on both computers. Running services keep the old key until apply restarts them.')
+    print(f'then delete {out.name} on both computers.')
+    # setup_agent reads the key only when it starts; setup_gateway never reads it.
+    agents = sorted(u for u in host.units if 'setup_agent.py' in found.scripts.get(u, ()))
+    running = [u for u in agents if found.active.get(u)]
+    if args.restart and running:
+        result = systemctl('restart', *running, timeout=900)
+        down = [u for u in running if result.returncode != 0 or systemctl('is-active', u).stdout.strip() != 'active']
+        if down:
+            raise Stop(FAILED, 'The new key is written, but ' + ', '.join(down) + ' did not restart. '
+                               'See journalctl --user -u ' + down[0])
+        print('Restarted ' + ', '.join(running) + ' so it uses the new key.')
+    elif running:
+        print(f'{", ".join(running)} still uses the old key until it restarts. The host config points at '
+              f'{host.data.get("backend_url")}: if that is still the old site, apply restarts it. If it is already '
+              'the new site, restart it now: systemctl --user restart ' + ' '.join(running))
+    elif not agents:
+        print('The service that runs setup_agent.py reads the key only when it starts: restart it once the configs '
+              'point at the new site (apply does that when it changes them).')
+    return DONE
+
+
+def read_reader_secret(value):
+    path = Path(value).expanduser()
+    try:
+        secret = path.read_text().strip()
+    except OSError as error:
+        raise Stop(FAILED, f'Could not read {path} ({error.strerror or "error"}).') from None
+    if not re.fullmatch('[a-f0-9]{64}', secret):
+        raise Stop(FAILED, f'{path} must hold only the 64-character secret the website showed (lowercase 0-9 and a-f).')
+    return secret
+
+
+def reader_target(found, value):
+    """The profile or controller config named by --config, with the services that use it."""
+    path = Path(value).expanduser().absolute().resolve()
+    item = next((f for f in found.files if f.path == path), None)
+    if item is None:
+        try:
+            data, text = load_json(path)
+        except (OSError, ValueError):
+            raise Stop(FAILED, f'{path} is not a readable JSON config.') from None
+        kind = 'controller' if 'backend_reader_id' in data else 'profile' if 'readerSecret' in data else None
+        item = Found(path, kind, data, text, via='--config') if kind else None
+    if item is None or item.kind not in ('profile', 'controller'):
+        raise Stop(FAILED, f'{path} is neither a reader profile nor a big-reader controller config.')
+    if item.kind == 'profile':
+        # Keep the name: the gateway loads only usb-<24 hex>.json.
+        if not re.fullmatch(r'usb-[a-f0-9]{24}\.json', path.name) or not isinstance(item.data.get('linkKey'), str):
+            raise Stop(FAILED, f'{path} is not a reader profile (profiles/usb-<24 hex>.json).')
+    elif not Path(str(item.data.get('backend_reader_secret_file', ''))).is_absolute():
+        raise Stop(FAILED, f'{path} has no absolute backend_reader_secret_file.')
+    return item
+
+
+def cmd_reader(args, found):
+    item = reader_target(found, args.target)
+    reader_id = args.id
+    if not re.fullmatch('[a-zA-Z0-9_-]{1,64}', reader_id or ''):
+        raise Stop(FAILED, '--id must be the reader ID the website showed (letters, digits, - and _, up to 64).')
+    secret = read_reader_secret(args.secret_file)
+    to = target(args.to) if args.to else None
+    id_field = 'readerId' if item.kind == 'profile' else 'backend_reader_id'
+    probe = [('reader', f'reader {reader_id} ({item.path})', to, reader_id, lambda: secret)]
+    if to and not args.skip_precheck:
+        results = run_check(found, targets=probe)
+        if not results[0]['ok']:
+            print_check(results)
+            raise Stop(PERSON, f'Nothing changed: {to} does not accept reader {reader_id} with that secret (see above). '
+                               'Check the ID and secret file, or pass --skip-precheck to write them anyway.')
+    data = dict(item.data)
+    data[id_field] = reader_id
+    writes = []
+    if item.kind == 'profile':
+        data['readerSecret'] = secret
+    else:
+        secret_file = Path(item.data['backend_reader_secret_file'])
+        ending = '\n' if not secret_file.exists() or secret_file.read_bytes().endswith(b'\n') else ''
+        writes.append((secret_file, (secret + ending).encode(), 0o600))
+    writes.append((item.path, render(data, item.text).encode(), owner_mode(item.path)))
+    written, down = rewrite(found, item.units, writes)
+    for path, saved in written:
+        if path == item.path:
+            print(f'{path}: {id_field} {item.data.get(id_field)} -> {reader_id}' +
+                  ('; readerSecret replaced' if item.kind == 'profile' else ''))
+        else:
+            print(f'{path}: reader secret replaced')
+        print(f'  backup: {saved}' if saved else '  (new file)')
+    if down:
+        raise Stop(FAILED, 'Did not come back up: ' + ', '.join(down) + '. See journalctl --user -u ' + down[0])
+    print(f'The secret is on the Pi now. Delete your copy: rm -- {Path(args.secret_file).expanduser()}')
+    if to:
+        results = run_check(found, targets=probe)
+        print_check(results)
+        if not results[0]['ok']:
+            raise Stop(PERSON, 'Written, but the check above failed. Fix it on the website, then run check.')
     return DONE
 
 
@@ -738,6 +855,16 @@ def parser():
     key = commands.add_parser('gateway-key', parents=[common], help='new gateway secret for the new site')
     key.add_argument('--out', required=True, metavar='FILE')
     key.add_argument('--name', help='gateway name shown in the website (default: Orange Pi gateway)')
+    key.add_argument('--restart', action='store_true',
+                     help='restart the setup service now (only once the configs point at the new site)')
+    reader = commands.add_parser('reader', help='put a new reader ID and secret into one profile or controller config')
+    reader.add_argument('--config', dest='target', required=True, metavar='PATH',
+                        help='profiles/usb-<24 hex>.json or a big-reader controller config')
+    reader.add_argument('--id', required=True, metavar='READER_ID', help='the reader ID the website issued')
+    reader.add_argument('--secret-file', required=True, metavar='FILE', help='file holding the 64-character secret')
+    reader.add_argument('--to', metavar='URL', help='check the reader against this site before and after writing')
+    reader.add_argument('--skip-precheck', action='store_true', help='write even if that site rejects the reader')
+    reader.add_argument('--no-discovery', action='store_true', help='do not look up which services use the file')
     return root
 
 
@@ -747,9 +874,10 @@ def main(argv=None):
         print('Run this as the reader-service owner (orangepi), not root.', file=sys.stderr)
         return PERSON
     try:
-        found = discover(args.config, not args.no_discovery)
-        return {'plan': cmd_plan, 'apply': cmd_apply, 'check': cmd_check,
-                'gateway-key': cmd_gateway_key}[args.command](args, found)
+        extra = [args.target] if args.command == 'reader' else args.config
+        found = discover(extra, not args.no_discovery)
+        return {'plan': cmd_plan, 'apply': cmd_apply, 'check': cmd_check, 'gateway-key': cmd_gateway_key,
+                'reader': cmd_reader}[args.command](args, found)
     except Stop as stop:
         print(str(stop), file=sys.stderr)
         return stop.code

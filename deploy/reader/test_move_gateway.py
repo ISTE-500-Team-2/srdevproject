@@ -24,7 +24,8 @@ GATEWAY_SECRET = 'a1' * 32
 READER_SECRET = 'b2' * 32
 CONTROLLER_SECRET = 'c3' * 32
 LINK_KEY = 'd4' * 32
-SECRETS = [GATEWAY_SECRET, READER_SECRET, CONTROLLER_SECRET, LINK_KEY]
+NEW_SECRET = 'e5' * 32
+SECRETS = [GATEWAY_SECRET, READER_SECRET, CONTROLLER_SECRET, LINK_KEY, NEW_SECRET]
 
 
 def private(path, text, mode=0o600):
@@ -346,6 +347,99 @@ class MoveGatewayTests(unittest.TestCase):
         self.assertIn('missing.json', err)
         self.assertEqual(self.snapshot(), before)
 
+
+    # ------------------------------------------------ reader (fresh database on the new site)
+
+    def secret_file(self, text=NEW_SECRET + '\n', name='new-reader.secret'):
+        return private(self.home / name, text)
+
+    def test_reader_puts_new_id_and_secret_into_a_profile(self):
+        before = self.pi.active.read_text()
+        code, out, err = self.run_tool('reader', '--config', str(self.pi.active), '--id', 'studio-mini-1',
+                                       '--secret-file', str(self.secret_file()))
+        self.assertEqual(code, 0, out + err)
+        data = json.loads(self.pi.active.read_text())
+        self.assertEqual((data['readerId'], data['readerSecret']), ('studio-mini-1', NEW_SECRET))
+        self.assertEqual((data['linkKey'], data['backendUrl'], data['deviceId']), (LINK_KEY, OLD, 'usb-' + 'a' * 24))
+        self.assertEqual(stat.S_IMODE(self.pi.active.stat().st_mode), 0o600)
+        self.assertEqual(sorted(p.name for p in self.pi.profiles.glob('*.json')),
+                         sorted(p.name for p in (self.pi.active, self.pi.pending, self.pi.stale)))
+        backups = list(self.pi.profiles.glob(self.pi.active.name + '.before-move-*'))
+        self.assertEqual([b.read_text() for b in backups], [before])
+        self.assertEqual(stat.S_IMODE(backups[0].stat().st_mode), 0o600)
+        running = ('arbor-reader-network.service', 'arbor-reader-setup.service')
+        self.assertEqual(self.pi.systemd.changed(), [('stop', *running), ('start', *running)])
+        self.assertIn('readerId c3-direct -> studio-mini-1', out)
+        self.assertIn(f'rm -- {self.home / "new-reader.secret"}', out)
+
+    def test_reader_updates_a_controller_and_its_secret_file(self):
+        controller = json.loads(self.pi.controller.read_text())
+        secret_path = Path(controller['backend_reader_secret_file'])
+        code, out, err = self.run_tool('reader', '--config', str(self.pi.controller), '--id', 'studio-big-1',
+                                       '--secret-file', str(self.secret_file()), '--to', NEW)
+        self.assertEqual(code, 0, out + err)
+        updated = json.loads(self.pi.controller.read_text())
+        self.assertEqual(updated['backend_reader_id'], 'studio-big-1')
+        self.assertEqual({k: v for k, v in updated.items() if k != 'backend_reader_id'},
+                         {k: v for k, v in controller.items() if k != 'backend_reader_id'})
+        self.assertEqual(secret_path.read_text(), NEW_SECRET + '\n')
+        for path, old in ((secret_path, CONTROLLER_SECRET + '\n'), (self.pi.controller, None)):
+            self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+            backups = list(path.parent.glob(path.name + '.before-move-*'))
+            self.assertEqual(len(backups), 1)
+            self.assertEqual(stat.S_IMODE(backups[0].stat().st_mode), 0o600)
+            if old:
+                self.assertEqual(backups[0].read_text(), old)
+        self.assertEqual(self.pi.systemd.changed(), [('stop', 'arbor-classic-demo-wifi.service'),
+                                                     ('start', 'arbor-classic-demo-wifi.service')])
+        self.assertIn(f'ok      reader studio-big-1 ({self.pi.controller}) at {NEW}: ok', out)
+        self.assertIn(f'{secret_path}: reader secret replaced', out)
+
+    def test_reader_precheck_refusal_changes_nothing(self):
+        FakeReader.errors = {'studio-big-1': urllib.error.HTTPError(NEW, 401, 'Unauthorized', {}, None)}
+        secret = self.secret_file()
+        before = self.snapshot()
+        code, out, err = self.run_tool('reader', '--config', str(self.pi.controller), '--id', 'studio-big-1',
+                                       '--secret-file', str(secret), '--to', NEW)
+        self.assertEqual(code, 3)
+        self.assertIn("database doesn't have this reader", out)
+        self.assertIn('Nothing changed', err)
+        self.assertEqual(self.snapshot(), before)
+        self.assertEqual(self.pi.systemd.changed(), [])
+        # --skip-precheck writes anyway; the check afterwards still reports the problem.
+        code, out, _ = self.run_tool('reader', '--config', str(self.pi.controller), '--id', 'studio-big-1',
+                                     '--secret-file', str(self.secret_file()), '--to', NEW, '--skip-precheck')
+        self.assertEqual(code, 3)
+        self.assertEqual(json.loads(self.pi.controller.read_text())['backend_reader_id'], 'studio-big-1')
+
+    def test_reader_refuses_bad_input_without_writing(self):
+        good = self.secret_file()
+        renamed = private(self.pi.profiles / 'copy.json', self.pi.active.read_text())
+        cases = [
+            (self.pi.active, 'studio-1', self.secret_file(NEW_SECRET.upper(), 'upper.secret')),  # not lowercase hex
+            (self.pi.active, 'studio-1', self.secret_file(NEW_SECRET[:-2], 'short.secret')),
+            (self.pi.active, 'studio-1', self.secret_file(NEW_SECRET + '\n' + NEW_SECRET, 'two.secret')),
+            (self.pi.active, 'bad id!', good),
+            (renamed, 'studio-1', good),        # the gateway would not load a profile with this name
+            (self.pi.host, 'studio-1', good),   # not a reader config
+        ]
+        before = self.snapshot()
+        for config, reader_id, secret in cases:
+            code, _, err = self.run_tool('reader', '--config', str(config), '--id', reader_id, '--secret-file', str(secret))
+            self.assertEqual(code, 1, f'{config.name} {reader_id} {secret.name}: {err}')
+        self.assertEqual(self.snapshot(), before)
+        self.assertEqual(self.pi.systemd.changed(), [])
+
+    def test_gateway_key_says_to_restart_the_setup_service_or_does_it(self):
+        code, out, _ = self.run_tool('gateway-key', '--out', str(self.home / 'one.json'))
+        self.assertEqual(code, 0)
+        self.assertIn(f'arbor-reader-setup.service still uses the old key until it restarts. The host config points at {OLD}', out)
+        self.assertIn('restart it now: systemctl --user restart arbor-reader-setup.service', out)
+        self.assertEqual(self.pi.systemd.changed(), [])
+        code, out, _ = self.run_tool('gateway-key', '--out', str(self.home / 'two.json'), '--restart')
+        self.assertEqual(code, 0)
+        self.assertEqual(self.pi.systemd.changed(), [('restart', 'arbor-reader-setup.service')])  # not the TLS gateway
+        self.assertIn('Restarted arbor-reader-setup.service so it uses the new key.', out)
 
 if __name__ == '__main__':
     unittest.main()

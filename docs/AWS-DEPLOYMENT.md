@@ -283,7 +283,7 @@ Check: sign up with a real address; the confirmation arrives; the SendGrid activ
 
 The Orange Pi gateway and the readers move with a tool: [HARDWARE-GUIDE.md, Moving the readers and gateway to the studio](HARDWARE-GUIDE.md#moving-the-readers-and-gateway-to-the-studio). In short, on the Pi `move_gateway.py gateway-key` makes the gateway's entry, you save it here with `npm run aws -- secret ACCESS_SETUP_GATEWAYS_JSON < gateway-entry.json`, and `move_gateway.py apply --to <SiteUrl>` points the gateway and every reader at this site. The mini reader also needs a new gateway name and certificate for the studio's network, which means a firmware rebuild and a USB flash (the guide covers it).
 
-If records were moved from the RIT server with the old card key, existing readers and cards keep working once the Pi points here. With a fresh database, add the readers again in the website.
+If records were moved from the RIT server with the old card key, existing readers and cards keep working once the Pi points here. With a fresh database, add the readers again in the website and give the Pi their new IDs and secrets with `move_gateway.py reader` (the hardware guide's step 3).
 
 ## 10. First administrator
 
