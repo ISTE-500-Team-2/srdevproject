@@ -1,13 +1,14 @@
 <p align="center"><img src="docs/assets/arbor-banner.svg" alt="ARBOR: a home for your creative community. The Collaboratory, White Hall, Maryland." width="100%"></p>
 
-ARBOR is The Collaboratory’s member site and staff workspace. Members handle
-memberships, reservations and waivers in one place. Staff run the studio from a
-permission-controlled workspace with an audit trail for changes.
+ARBOR is The Collaboratory’s member site and staff workspace. Members buy
+memberships, book equipment and sign waivers. Staff run the studio from a
+workspace where each role can only do what it's allowed to, and every staff
+change is logged.
 
 <p align="center"><a href="docs/AWS-DEPLOYMENT.md"><img src="docs/assets/route-studio.svg" alt="Run the studio" width="32%"></a> <a href="#run-the-demo"><img src="docs/assets/route-demo.svg" alt="Run the demo" width="32%"></a> <a href="docs/rles-team-quick-start.md"><img src="docs/assets/route-rit-site.svg" alt="Use the RIT site" width="32%"></a></p>
 
-**New here?** Start with [Get Started](docs/GET-STARTED.md). It covers setup,
-running and testing. We recommend working with an AI coding agent: the project,
+[Get Started](docs/GET-STARTED.md) shows how to set up, run and test ARBOR. We
+recommend working with an AI coding agent: the project,
 the [AWS setup](docs/AWS-DEPLOYMENT.md#2-set-up-with-an-ai-agent-recommended) and
 [reader setup](docs/HARDWARE-GUIDE.md#setting-up-with-an-ai-agent) all have
 instructions written for agents ([AGENTS.md](AGENTS.md)).
@@ -49,7 +50,7 @@ To send real confirmation email, configure the
 
 ## Before you invite members
 
-ARBOR works today, but a few launch steps are still open. Check these against the
+A few launch steps are still open. Check them against the
 [launch checklist](docs/AWS-DEPLOYMENT.md#16-before-launch).
 
 | Area | Status | What that means |
@@ -159,7 +160,7 @@ Schema files live in `ddl/`. Incremental changes live in `database/migrations/`.
 
 ---
 
-<sub>Built by Team ARBOR for the RIT Senior Development Project. Hosting instructions describe a separate sponsor installation, not an already-provisioned cloud service.</sub>
+<sub>Built by Team ARBOR for the RIT Senior Development Project. The hosting guides set up a new installation the studio owns; nothing is running on AWS yet.</sub>
 
 ## Maintaining the code
 

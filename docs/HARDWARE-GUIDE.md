@@ -23,7 +23,7 @@ What the backend expects from readers (request signing, heartbeats, reader setup
 
 ## Setting up with an AI agent
 
-We recommend doing reader setup with an AI coding agent (Claude Code, Codex, Cursor or similar). Most of the work is command-line steps an agent does reliably: finding the USB port, backing up the chip, flashing, setting Wi-Fi, making keys, writing the Pi's configuration and running the checks. A person does the physical parts and anything that needs an account.
+We recommend doing reader setup with an AI coding agent (Claude Code, Codex, Cursor or similar). Most of the work is command-line steps: finding the USB port, backing up the chip, flashing, setting Wi-Fi, making keys, writing the Pi's configuration and running the checks. A person does the physical parts and anything that needs an account.
 
 | A person | The agent |
 |---|---|
@@ -49,7 +49,7 @@ These apply when the person asks you to set up or repair a reader or the gateway
 - **Moving to the studio:** follow [Moving the readers and gateway to the studio](#moving-the-readers-and-gateway-to-the-studio). Run `move_gateway.py plan` and `check` before `apply`, and stop with the person if `check` fails.
 - **On the Orange Pi,** change only what the task needs. Don't replace its TLS certificate (the mini's firmware trusts that exact certificate) except as step 5 of the studio move says, and run `install_setup.py` without `--apply` first.
 - **Ask before** updating a reader over the air, changing a running reader's link key, or connecting any door strike or relay (untested, [§4](#4-door-strike-and-relay-tested-vs-untested)).
-- **Report exactly what you saw:** the card was read, the Pi answered, the website allowed it, or something physically switched. Each is a separate step, and none proves the next.
+- **Report exactly what you saw:** the card was read, the Pi answered, the website allowed it, or something physically switched. Report only what you saw: a card being read doesn't mean the website allowed it.
 
 ## 1. System overview
 
@@ -176,7 +176,7 @@ A card held on the reader counts once; it must leave the field before it is read
 
 ## 4. Door strike and relay: tested vs untested
 
-**No door strike, relay, lock or machine-power switch is connected to anything.** The green LED stands in for "unlock". This is the boundary the sponsor and any installer need to know.
+**No door strike, relay, lock or machine-power switch is connected to anything.** For now the green LED stands in for "unlock". Make sure the studio and anyone installing readers know that.
 
 | Item | Status | Evidence |
 |---|---|---|

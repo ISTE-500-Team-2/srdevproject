@@ -4,9 +4,9 @@
 **Prepared by:** Team ARBOR · RIT Senior Development Project  
 **Template:** [`deploy/aws/arbor.yaml`](../deploy/aws/arbor.yaml) (CloudFormation) · **Server tool:** [`deploy/aws/host/arbor`](../deploy/aws/host/arbor)
 
-This is the team's original AWS plan, built as one CloudFormation stack. During the project the site ran on a server at RIT to avoid cloud costs; this guide moves it to an AWS account the studio owns.
+This was our original AWS plan, built as one CloudFormation stack. During the project the site ran on a server at RIT to avoid cloud costs. This guide moves it to an AWS account the studio owns.
 
-**We recommend letting an AI coding agent do the setup ([§2](#2-set-up-with-an-ai-agent-recommended)).** One command, `npm run aws`, runs every step and stops only where a person is needed. The manual steps are in §4–§10 for anyone who prefers to do it by hand.
+We recommend letting an AI coding agent do the setup ([§2](#2-set-up-with-an-ai-agent-recommended)). The manual steps are in §4–§10 if you'd rather do it by hand.
 
 ## Contents
 
@@ -60,7 +60,7 @@ No servers accept SSH. Administration is through **AWS Systems Manager Session M
 
 ## 2. Set up with an AI agent (recommended)
 
-The easiest and least error-prone way to set this up is to let an AI coding agent do it: Claude Code, Codex, Cursor or similar. The whole setup is one command, `npm run aws`, built for agents. Each step checks where things stand before acting, waits for AWS on its own, and is safe to rerun. When only a person can act, it stops with **NEEDS A PERSON** and says exactly what to do. The manual route ([§4–§10](#4-before-you-start)) does the same steps by hand in the AWS console and takes an afternoon of careful work.
+We'd have an AI coding agent do this: Claude Code, Codex, Cursor or similar. It's less work and harder to get wrong. The whole setup is one command, `npm run aws`, which we wrote for agents. Each step checks where things stand before acting, waits for AWS on its own, and is safe to rerun. When only a person can act, it stops with **NEEDS A PERSON** and says exactly what to do. Doing the same steps by hand in the AWS console ([§4–§10](#4-before-you-start)) takes an afternoon of careful work.
 
 ### What only a person can do
 
@@ -87,7 +87,7 @@ Unzip the source package first: the files named below are inside it.
 
 With this access the agent can create and update the ARBOR stack, build releases, save integration keys and run the `arbor` server commands listed in [§13](#13-day-to-day-operation) (not a general shell). It can't delete the stack or the database, read the database password or the sign-in key, change IAM, or reach anything else in the account. Every role the stack creates is capped, so even a changed template can't widen what the servers can do.
 
-These limits stop mistakes; they aren't a sandbox. Anyone who can deploy ARBOR can change what ARBOR does, so look over any change an agent proposes to `deploy/aws/` before it's deployed. If you'd rather give the agent administrator access, use a separate AWS account that holds only ARBOR (AWS Organizations), so nothing else is within reach.
+These limits catch mistakes, but they don't make the agent harmless: anyone who can deploy ARBOR can change what ARBOR does, so look over any change an agent proposes to `deploy/aws/` before it's deployed. If you'd rather give the agent administrator access, use a separate AWS account that holds only ARBOR (AWS Organizations), so nothing else is within reach.
 
 When setup is done, delete the access key (**IAM → Users → arbor-agent → Security credentials**). Make a new one the next time you want the agent's help.
 
@@ -99,7 +99,7 @@ On the agent's computer, you need the AWS CLI v2 (from the step above) and Node.
 
 The tool finds the source package next to the project folder and reads the agent-access values from AWS itself, so there's nothing to copy into the prompt.
 
-The first setup takes 30 to 45 minutes, mostly waiting for AWS (measured November 28, 2026: 9 minutes for the first pass, 2 for the build, 16 for the second pass). A test run costs a few dollars. Deleting a stack is your step: the agent can't, and will tell you how.
+The first setup takes 30 to 45 minutes, mostly waiting for AWS (measured November 28, 2026: 9 minutes for the first pass, 2 for the build, 16 for the second pass). A test run costs a few dollars. The agent can't delete a stack; it will tell you how to do that yourself.
 
 ## 3. Instructions for agents
 
