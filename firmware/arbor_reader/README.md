@@ -220,7 +220,7 @@ python3 tools/gateway_trust.py show
 
    If the mini is moving to a new Wi-Fi network, set it now with `provision.py --ssid` (see [Wi-Fi and hostname provisioning](#wi-fi-and-hostname-provisioning)).
 
-6. **Switch the gateway on the Pi.** Its private host config is the `--config` path in `systemctl --user cat arbor-reader-network`. In that file, set `"tls_cert"` and `"tls_key"` to the new `server.crt` and `server.key` (full paths), and keep the file owner-only. Write down the old values, which are your rollback. Then run `systemctl --user restart arbor-reader-network` and `systemctl --user status arbor-reader-network`. Don't run `install_setup.py --apply` afterwards: its readiness check connects as `arbor.device.rit.edu`, and its `legacy_config` check refuses a different certificate, so it would roll the services back.
+6. **Switch the gateway on the Pi.** Its private host config is the `--config` path in `systemctl --user cat arbor-reader-network`. In that file, set `"tls_cert"` and `"tls_key"` to the new `server.crt` and `server.key` (full paths), and keep the file owner-only. Write down the old values, which are your rollback. Then run `systemctl --user restart arbor-reader-network` and `systemctl --user status arbor-reader-network`. Don't run `install_setup.py --apply` with a `legacy_config` afterwards: that check refuses a different certificate. (Its TLS readiness check uses the certificate's own first DNS name.)
 
 7. **Verify.**
    - On the Pi (for an IP address, use `-verify_ip` instead of `-verify_hostname`): `openssl s_client -connect 127.0.0.1:18443 -servername HOST -verify_hostname HOST -CAfile ~/arbor-reader-ingest/direct-tls-studio/server.crt -verify_return_error </dev/null` prints `Verify return code: 0 (ok)`.

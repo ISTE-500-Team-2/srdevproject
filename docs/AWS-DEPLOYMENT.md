@@ -281,11 +281,9 @@ Check: sign up with a real address; the confirmation arrives; the SendGrid activ
 
 ### Card readers
 
-1. Put a gateway entry in `ACCESS_SETUP_GATEWAYS_JSON` and the same secret in the Pi's `gateway_secret_file`; `sudo arbor restart`.
-2. On the Orange Pi, change `backend_url` to the `SiteUrl` in the setup gateway config and in each `wifi_controller.py` config, then restart those services ([HARDWARE-GUIDE.md §6](HARDWARE-GUIDE.md#6-orange-pi-gateway)).
-3. Readers don't change: they only talk to the Pi.
+The Orange Pi gateway and the readers move with a tool: [HARDWARE-GUIDE.md, Moving the readers and gateway to the studio](HARDWARE-GUIDE.md#moving-the-readers-and-gateway-to-the-studio). In short, on the Pi `move_gateway.py gateway-key` makes the gateway's entry, you save it here with `npm run aws -- secret ACCESS_SETUP_GATEWAYS_JSON < gateway-entry.json`, and `move_gateway.py apply --to <SiteUrl>` points the gateway and every reader at this site. The mini reader also needs a new gateway name and certificate for the studio's network, which means a firmware rebuild and a USB flash (the guide covers it).
 
-If records were moved from the RIT server with the old card key, existing readers and cards keep working once the Pi points here.
+If records were moved from the RIT server with the old card key, existing readers and cards keep working once the Pi points here. With a fresh database, add the readers again in the website.
 
 ## 10. First administrator
 

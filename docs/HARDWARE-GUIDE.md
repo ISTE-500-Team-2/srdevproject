@@ -16,6 +16,7 @@ What the backend expects from readers (request signing, heartbeats, reader setup
 5. [Reader firmware](#5-reader-firmware)
 6. [Orange Pi gateway](#6-orange-pi-gateway)
 7. [Adding another reader](#7-adding-another-reader)
+   - [Moving the readers and gateway to the studio](#moving-the-readers-and-gateway-to-the-studio)
 8. [Verification](#8-verification)
 9. [Troubleshooting](#9-troubleshooting)
 10. [Known gaps](#10-known-gaps)
@@ -45,6 +46,7 @@ These apply when the person asks you to set up or repair a reader or the gateway
 - **Check the port first.** Run `esptool --port PORT chip-id` and confirm the chip type matches the board (ESP32 for the big reader, ESP32-C3 for the mini) before writing anything.
 - **Use the released images** in `firmware/arbor_reader/dist/1.9.1/` and check them against `SHA256SUMS`. Build from source only if the person asks, with the exact versions in §5.
 - **Never print or commit secrets.** Wi-Fi passwords, link keys and reader secrets go into owner-only files (`chmod 600`), never on a command line, in the chat or in git. For Wi-Fi, give the person the `provision.py --port PORT --ssid "<network>"` command to run in their own terminal, where it asks for the password. If they'd rather you run it, they save the password in a one-line file and you run `python3 provision.py --port PORT --ssid "<network>" < that-file`; offer to delete the file afterwards.
+- **Moving to the studio:** follow [Moving the readers and gateway to the studio](#moving-the-readers-and-gateway-to-the-studio). Run `move_gateway.py plan` and `check` before `apply`, and stop with the person if `check` fails.
 - **On the Orange Pi,** change only what the task needs. Don't replace its TLS certificate (the mini's firmware trusts that exact certificate), and run `install_setup.py` without `--apply` first.
 - **Ask before** updating a reader over the air, changing a running reader's link key, or connecting any door strike or relay (untested, [§4](#4-door-strike-and-relay-tested-vs-untested)).
 - **Report exactly what you saw:** the card was read, the Pi answered, the website allowed it, or something physically switched. Each is a separate step, and none proves the next.
@@ -287,6 +289,7 @@ Don't rename the namespace; existing readers would lose their settings.
 | `arbor-connectivity` | system | `/opt/arbor-gateway/gateway.py` as user `arbor-gateway` | Early gateway; see `hardware/orange-pi-image/` |
 | `arbor-reader-bridge` | system | `gateway.reader_bridge`, config in `/etc/arbor-gateway/` | Early gateway |
 | `arbor-console` | system | Weston kiosk on the Pi's display | Early gateway |
+| `arbor-c3-direct`, `arbor-c3-reader` | user | Earlier mini gateway and controller in `~/arbor-reader-ingest/` | Disabled (checked November 28, 2026); `move_gateway.py` still finds their configs |
 
 - None of the folders on the Pi record a git commit. Versions are known only from the dated folder names.
 - `hardware/orange-pi-image/` holds the team's Orange Pi image build (`arborctl`, kiosk, Tailscale remote access). **The Pi in service was not built from it**: it runs Orange Pi 1.0.6 Bookworm with kernel 5.15, and `arborctl` is not installed.
@@ -363,6 +366,46 @@ This sequence follows the firmware and gateway code. It has not been run end to 
    - *Mini-style (reader polls the Pi):* add a profile to the setup gateway's `profiles/` folder with `deviceId`, `readerId`, `readerSecret`, `linkKey`, `backendUrl` and `activated: true` (the format `install_setup.py` writes), then restart `arbor-reader-network`.
 8. **Verify** (section 8), then tap a real card.
 
+## Moving the readers and gateway to the studio
+
+The readers and the Pi were set up on RIT's network and point at the RIT website. When ARBOR moves to the studio's AWS site ([AWS-DEPLOYMENT.md](AWS-DEPLOYMENT.md)), three things change:
+
+| What | At RIT | At the studio | Tool |
+|---|---|---|---|
+| The website the Pi talks to | `https://collaboratory.webdev.gccis.rit.edu` | The AWS site's **SiteUrl** | `deploy/reader/move_gateway.py` |
+| How the mini finds the Pi | `arbor.device.rit.edu`, compiled into its firmware with a pinned certificate | A name or fixed address on the studio's network | `firmware/arbor_reader/tools/gateway_trust.py`, then a rebuild and USB flash |
+| How the Pi finds the big reader | `nfc-reader.device.rit.edu` (RIT device DNS) | A fixed address on the studio's network | `move_gateway.py apply --reader-url` |
+
+An AI agent can do all of the computer work. A person carries the hardware, plugs readers in by USB, sets up the studio router, and enters Wi-Fi passwords.
+
+**Before you start**
+
+- The AWS site is up ([AWS-DEPLOYMENT.md §2](AWS-DEPLOYMENT.md#2-set-up-with-an-ai-agent-recommended)), with the administrator account made.
+- **Readers and the database.** If the RIT records were moved to AWS (`DatabaseSetup` `restore` with the card key), the readers, their secrets and enrolled cards come along and keep working. With a fresh database, add each reader again in the website (**Reader access → Add reader → Advanced manual setup**) and enroll the cards again; `move_gateway.py check` tells you which readers the site doesn't know.
+- The studio router can give fixed addresses (a DHCP reservation) and, ideally, local DNS names. Note the addresses you choose for the Pi and the big reader.
+- The Pi needs only outbound HTTPS to the AWS site and the internet time servers; nothing needs to reach it from outside the studio.
+
+**Steps**
+
+1. **Pi on the studio network.** Connect it by Ethernet (best) or Wi-Fi, give it a DHCP reservation, and check from the Pi that the AWS site answers: `curl -sS https://SITE/api/health` shows `"status":"ok"`.
+2. **Gateway key for the AWS site.** Copy `deploy/reader/move_gateway.py` from the source package to the Pi, into the folder that holds `setup_agent.py` (`systemctl --user cat arbor-reader-setup` shows it). From that folder, with that installation's Python:
+
+   ```sh
+   PY=../venv/bin/python
+   $PY move_gateway.py plan --to https://SITE
+   $PY move_gateway.py gateway-key --out ~/gateway-entry.json
+   ```
+
+   Copy `gateway-entry.json` privately to the computer that runs the AWS tool and run `npm run aws -- secret ACCESS_SETUP_GATEWAYS_JSON < gateway-entry.json` there, then delete the file on both computers.
+3. **Check, then move the Pi to the AWS site.** `$PY move_gateway.py check --to https://SITE` must pass for the gateway and every reader (fix any it names first). Then `$PY move_gateway.py apply --to https://SITE --reader-url <big-reader controller config>=http://<big reader's studio address>`. It backs up each file, switches everything at once and runs the check again. Look at the files `plan` listed under "check by hand"; most are old backups.
+4. **Big reader.** Plug it into a computer by USB and set the studio Wi-Fi with `provision.py --port PORT --ssid "<network>"` (the person types the password; §5). Give it a DHCP reservation at the address used in step 3. Its admin page answers at that address.
+5. **Mini reader: new gateway name and certificate.** Follow [Changing the gateway's name or certificate](../firmware/arbor_reader/README.md#changing-the-gateways-name-or-certificate): make the certificate on the Pi, write the firmware header, build, back up and flash the mini by USB, set its Wi-Fi with `provision.py`, then switch the Pi's gateway to the new certificate. Do the flash and the Pi switch together; in between, the mini blinks yellow.
+
+   *Stopgap without a rebuild:* if the studio router can answer `arbor.device.rit.edu` with the Pi's address (a local DNS entry), the current firmware keeps working, since its certificate also names that host. Plan the rebuild anyway.
+6. **Verify** with the table below against the AWS site, then tap a real card on each reader.
+
+To undo a step, `move_gateway.py` keeps a `.before-move-<time>` backup of each file it changed, and the firmware README explains the certificate rollback.
+
 ## 8. Verification
 
 | Check | How | Expected |
@@ -388,7 +431,8 @@ This sequence follows the firmware and gateway code. It has not been run end to 
 | Repeated restarts (`crash`, `other_watchdog`) and weak signal | Poor Wi-Fi at the mounting spot | Move the reader or add coverage; check `wifi_disconnects` and `wifi_last_disconnect_reason` in `/api/status` |
 | Reader refuses commands with 401 | It has latched to protocol 2 and the tool sent protocol 1 | Use the 1.9 `wifi_controller.py` / `reader_admin.py` |
 | Website Add reader says `unsupported_firmware` | Not a mini running `1.7.1-c3-*` or `1.9.1` (big readers are always manual) | Flash 1.9.1 to a mini, or use the manual setup (section 7) |
-| Mini can't reach the gateway | Port 18443 blocked, the Pi's certificate changed, or `arbor.device.rit.edu` doesn't resolve | Check `arbor-reader-network` is running and the certificate is the original |
+| Mini can't reach the gateway | Port 18443 blocked, the Pi serves a certificate the mini's firmware doesn't trust, or the gateway name in the firmware doesn't resolve to the Pi (off RIT's network, `arbor.device.rit.edu` doesn't) | Check `arbor-reader-network` is running; compare `python3 tools/gateway_trust.py show` with the Pi's certificate; see [Moving the readers and gateway to the studio](#moving-the-readers-and-gateway-to-the-studio) |
+| `move_gateway.py check`: *doesn't know this gateway key* / *database doesn't have this reader* | The AWS site lacks the gateway entry, or started from a fresh database | Save the entry with `npm run aws -- secret ACCESS_SETUP_GATEWAYS_JSON`; add the reader again in the website |
 | Writing to the serial port reboots the big reader | DTR/RTS auto-reset on the ESP32 dev board | Expected. Use USB as power only in normal operation |
 | Flashed image doesn't run | Board is booting the other OTA slot | Erase `otadata` (`0xe000`, `0x2000`) and flash again |
 
@@ -401,3 +445,5 @@ This sequence follows the firmware and gateway code. It has not been run end to 
 - **No recorded resistor values, wiring photos or physical bill of materials** beyond the part numbers above.
 - **No acceptance proof files in the repository.** Four proof JSON files are on the Pi (`~/arbor-mini-setup-20261028/*/backup-proof.json`, `~/arbor-reader-setup-20261030/state/*/backup-proof.json`, `~/arbor-reader-ingest/direct-identity-proof.json`); the October reboot-trial files weren't found.
 - **Both readers are offline** as of November 23 (section 1).
+- **The move to the studio hasn't been done on hardware.** On November 28, 2026, `move_gateway.py plan` and `check` ran read-only on the real Pi against a test AWS site, and signed reader and gateway messages from the Pi were accepted there and recorded (a tap showed in the site's tap history). The mini firmware was built with a new test certificate, but no reader has been reflashed with one.
+- **The mini's certificate is dated to expire on October 16, 2027.** The 1.9.1 firmware most likely ignores the date (its TLS library is built without date checks), but that hasn't been tried; replace the certificate before then ([firmware README](../firmware/arbor_reader/README.md#changing-the-gateways-name-or-certificate)).

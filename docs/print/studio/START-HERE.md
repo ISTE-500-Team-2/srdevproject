@@ -61,7 +61,7 @@ Document 2 covers each of these in detail.
 
 - **Card payments are in test mode.** Payments can be tried with Stripe's test cards, and payments taken at the front desk can be recorded, but no real card is charged. Taking real card payments needs a further software change and a review.
 - **Card readers show green or red only.** They don't unlock doors or switch machines on.
-- **The card readers need setting up at the studio.** Two prototype readers and their gateway (a small Orange Pi computer) were built and tested on RIT's network. Moving them to the studio means setting them up on the studio's network and connecting them to the new site. The hardware guide inside the source code covers this (`docs/HARDWARE-GUIDE.md`), and an AI coding agent can do most of it with a reader plugged into a computer.
+- **The card readers need setting up at the studio.** Two prototype readers and their gateway (a small Orange Pi computer) were built and tested on RIT's network. Moving them means connecting them to the studio's network and to the new site, and updating the smaller reader's built-in software so it can find the gateway there. Tools for each step and the instructions are inside the source code (`docs/HARDWARE-GUIDE.md`, "Moving the readers and gateway to the studio"). An AI coding agent can do most of it, with a reader plugged into a computer and someone to handle the hardware and the studio's router.
 - **Waivers and certifications last one year.** The 365-day period is fixed in this version.
 - **The AWS setup hasn't been run in a real AWS account yet.** It has been checked thoroughly on the team's computers. Do one complete test setup, check that email arrives, then delete the test and set up the real site (document 2, section 16).
 
