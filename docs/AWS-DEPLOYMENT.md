@@ -111,7 +111,7 @@ This section is for AI agents setting up or running ARBOR on AWS. The rules in [
 
 ### Set up and update
 
-- `npm run aws -- deploy` does the first setup and every later update. It uses the newest `arbor-source-….zip` in the project folder or the folder above it; give a path after `deploy` if the package is elsewhere. Rerun it after each step the person finishes. The stack template and the code both come from the package, so the folder you run the tool from can be a different version.
+- `npm run aws -- deploy` does the first setup and every later update. It uses the newest `arbor-source-….zip` in the project folder or the folder above it; give a path after `deploy` if the package is elsewhere. Rerun it after each step the person finishes. The stack template, the code and the deploy steps all come from the package (the tool hands over to the package's own copy of itself), so the folder you run it from can be an older version.
 - Steps are slow: creating takes about 15 minutes, a build 10–15, the second pass 20–30. Run the command in the background, save its output to a file, and wait for it to finish. If it's interrupted, run it again; it waits for anything still in progress.
 - **Exit code 3** (`NEEDS A PERSON`): stop and pass the message on in plain words. Continue only after the person says it's done.
 - When the person has already done a step ahead of time (for example, signed up as the owner), check rather than assume: `npm run aws -- status`, and the output of each `server` command.
@@ -380,6 +380,7 @@ Optional extras: Multi-AZ database (**DatabaseMultiAz**) about +$14; Route 53 ho
 | "the database is unreachable ... or this release has migrations that are not applied yet" | `npm run aws -- deploy` applies them for you. By hand: on the current server, `sudo arbor migrate` followed by the new tag, then update the stack again |
 | `deploy` stops with "a restore only loads into an empty one" | The stack already made a new, empty database. To move the RIT records, delete the stack ([§16](#removing-everything)) and deploy again with `DatabaseSetup` `restore` set from the start |
 | The site loads, but sign-in and every page with data fail; `/api/health` gives a 504 from CloudFront after 30 seconds | CloudFront can't reach the load balancer. Check that the stack's **CloudFrontPrefixList** is the `com.amazonaws.global.cloudfront.origin-facing` list of the stack's region (**VPC → Managed prefix lists**). Packages built before November 29, 2026 allowed only the VPC's own range, which blocks CloudFront |
+| `deploy` fails with "Parameters: [CloudFrontPrefixList] must have values" (or another parameter) | The tool in your folder predates the package and can't hand over to it (tools from before November 29, 2026). Unzip the new package, copy `.local/aws/settings.json` into the new folder, and run `npm run aws -- deploy` from there |
 | Site shows the old version after an update | CloudFront caches pages for a few seconds; hard-refresh. Check the ImageTag in the stack parameters |
 | Sign-up email never arrives | `EmailEnabled` true and **EmailProvider** the service you set up? Its key (`BREVO_API_KEY` or `SENDGRID_API_KEY`) saved? Sender verified there? `npm run aws -- server logs 200` for "provider refused" |
 | Brevo webhook 401 | The Bearer token in Brevo doesn't match `BREVO_WEBHOOK_TOKEN` |

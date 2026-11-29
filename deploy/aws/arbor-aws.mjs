@@ -148,6 +148,18 @@ function cloudFrontPrefixList(aws) {
   return id;
 }
 
+/** Run a package's copy of this tool with this folder's settings, and return its exit code. */
+function runPackagedTool(source, args) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'arbor-tool-'));
+  try {
+    const file = path.join(dir, 'arbor-aws.mjs');
+    writeFileSync(file, source);
+    const result = spawnSync(process.execPath, [file, ...args], { stdio: 'inherit',
+      env: { ...process.env, ARBOR_AWS_SETTINGS: settingsPath, ARBOR_AWS_HANDED_OVER: '1' } });
+    return result.status ?? 1;
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
 /** The email service the settings choose, with the names of its keys. */
 function emailService(p) {
   return p.EmailProvider === 'brevo'
@@ -421,6 +433,15 @@ export function findPackage(start = process.cwd()) {
 async function cmdDeploy(given) {
   const pkg = given ?? findPackage();
   if (!given) say(`Using the source package ${pkg}`);
+  // Each release's tool knows that release's template (new settings, new steps), so a package
+  // is always deployed by its own copy of this tool, whatever version this folder holds.
+  if (!process.env.ARBOR_AWS_HANDED_OVER) {
+    const packaged = readZipEntry(path.resolve(pkg), 'deploy/aws/arbor-aws.mjs');
+    if (packaged && packaged !== readFileSync(fileURLToPath(import.meta.url), 'utf8')) {
+      say('  The package has its own version of this tool; continuing with that one.');
+      return runPackagedTool(packaged, ['deploy', path.resolve(pkg)]);
+    }
+  }
   const settings = loadSettings();
   const aws = makeAws(settings);
   const tag = packageTag(path.resolve(pkg));

@@ -377,3 +377,18 @@ test('a package that changes the template applies it before building, so its bui
   assert.equal((await run(['deploy', sourcePackage('arbor-source-handoff-01-fff03000.zip', 'fff03000aaaabbbbcccc')])).code, 0);
   assert.equal(state().calls.filter((c) => c === 'cloudformation update-stack').length, 1, 'same template: no extra update');
 });
+
+test('a package is deployed by its own copy of the tool, with this folder\'s settings', async () => {
+  freshAccount(); writeSettings();
+  const file = path.join(dir, 'arbor-source-handoff-01-abc12345.zip');
+  writeFileSync(file, zip([
+    { name: 'arbor/deploy/aws/arbor-aws.mjs', text: "console.log('packaged tool:', process.argv.slice(2)[0], process.env.ARBOR_AWS_SETTINGS); process.exitCode = 3;", deflate: true },
+    { name: 'arbor/deploy/aws/arbor.yaml', text: template, deflate: true },
+    { name: 'arbor/VERSION.txt', text: 'Version label: handoff-01\nCommit: abc12345ffff\n', deflate: true },
+  ]));
+  const result = await run(['deploy', file]);
+  assert.equal(result.code, 3, result.out);
+  assert.match(result.out, /continuing with that one/);
+  assert.match(result.out, new RegExp(`packaged tool: deploy ${path.join(dir, 'settings.json').replace(/[.\\]/g, '\\$&')}`));
+  assert.ok(!state().calls.some((c) => c.startsWith('cloudformation')), 'this folder\'s tool hands over before touching AWS');
+});
