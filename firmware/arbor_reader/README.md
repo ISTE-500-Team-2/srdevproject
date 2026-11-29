@@ -37,10 +37,10 @@ The reader has no allowlist. It reports each badge to the Orange Pi controller, 
 | The mini board's web server was pinned to CPU core 1, which the C3 does not have. | Pinned only on dual-core chips. |
 | Each board reaches its controller differently. | Big: the Pi calls the reader (`/api/controller/*`). Mini: the reader polls the Pi's TLS gateway (`https://arbor.device.rit.edu:18443/v1/poll`), as its 1.7.1-c3-checkin build did. Default per board; override with `-DARBOR_DIRECT_TRANSPORT=0/1`. |
 
-## Deploying 1.9.0 (in this order)
+## Deploying 1.9 (in this order)
 
 1. **Controller first.** Install `controller/wifi_controller.py` on the Pi in place of the running one, and set `"reader_url"` in its config to the reader's RIT DNS name (`http://nfc-reader.device.rit.edu` for the big reader). It still works with 1.8 readers (protocol 1, clear UID), so this step changes nothing on its own except the address.
-2. **Flash 1.9.0 over USB once** (see [Flash](#flash)). Wi-Fi and the link key stay in NVS. The existing partition table already has two OTA slots.
+2. **Flash 1.9.1 over USB once** (see [Flash](#flash)). Wi-Fi and the link key stay in NVS. The existing partition table already has two OTA slots.
 3. Within a second the controller's first protocol-2 heartbeat (`controller_status`) latches the reader: from then on it refuses protocol-1 requests and stops sending the UID in clear. Only the heartbeat latches; `reader_admin.py` commands and OTA do not, so using the tool before step 1 cannot lock out an old controller.
 4. Once every reader runs 1.9, add `"require_protocol_2": true` to the controller config. Without it, an attacker on the network path who strips the protocol-2 headers could keep the link on protocol 1.
 5. Later updates go over the air:
@@ -146,7 +146,7 @@ python3 tools/build.py --out DIR mini   # one board, into DIR (dist/ untouched)
 
 `build.py` checks that `web_ui.h` holds exactly `web/index.html`. It compares the decompressed page rather than the gzip bytes, which depend on the zlib build (the committed file doesn't match Linux's output, so `embed_web.py --check` fails there).
 
-`dist/<version>/arbor-reader-<version>-<board>.bin` is the application image, for OTA or for USB at `0x10000`. The big board uses the default layout (1.25 MB app slots; 1.9.0 uses 83%). The mini includes the HTTPS client for the gateway and uses the core's `min_spiffs` layout (1.875 MB app slots; 1.9.0 uses about 68%): NVS, otadata, the first app slot and the core-dump area are at the same addresses as in the default layout, so moving to it keeps saved settings. A mini still on the default layout refuses the larger OTA image (`IMAGE_TOO_LARGE`) without harm; move it once over USB, writing `mini-partitions.bin` at `0x8000` together with the app at `0x10000`.
+`dist/<version>/arbor-reader-<version>-<board>.bin` is the application image, for OTA or for USB at `0x10000`. The big board uses the default layout (1.25 MB app slots; 1.9.1 uses 84%). The mini includes the HTTPS client for the gateway and uses the core's `min_spiffs` layout (1.875 MB app slots; 1.9.1 uses 69%): NVS, otadata, the first app slot and the core-dump area are at the same addresses as in the default layout, so moving to it keeps saved settings. A mini still on the default layout refuses the larger OTA image (`IMAGE_TOO_LARGE`) without harm; move it once over USB, writing `mini-partitions.bin` at `0x8000` together with the app at `0x10000`.
 
 ## Flash
 
@@ -155,10 +155,10 @@ USB flashing writes only the application and never erases NVS (saved Wi-Fi and t
 ```bash
 esptool --chip esp32 --port PORT read-flash 0 0x400000 reader-backup.bin
 esptool --chip esp32 --port PORT erase-region 0xe000 0x2000      # otadata: boot slot 0
-esptool --chip esp32 --port PORT write-flash 0x10000 dist/1.9.0/arbor-reader-1.9.0-big.bin
+esptool --chip esp32 --port PORT write-flash 0x10000 dist/1.9.1/arbor-reader-1.9.1-big.bin
 ```
 
-Erasing `otadata` matters once a reader has taken an OTA update: the bootloader may be starting the second slot, and a USB write to `0x10000` would otherwise be ignored. For the mini board use `--chip esp32c3`. From the Orange Pi, `sudo arborctl flash-esp32 /dev/serial/by-id/... 0x10000 <image>` writes the app only and does not erase `otadata`: use it only on a reader that has never taken an OTA update, or erase `otadata` first.
+Erasing `otadata` matters once a reader has taken an OTA update: the bootloader may be starting the second slot, and a USB write to `0x10000` would otherwise be ignored. For the mini board use `--chip esp32c3`. `arborctl flash-esp32` (in `hardware/orange-pi-image/`) writes the app only and doesn't erase `otadata`, but `arborctl` isn't installed on the Pi in service; use `esptool` as above.
 
 The big board's USB auto-reset (DTR/RTS) also reboots it whenever its serial port is opened; keep USB as power only in normal operation. After flashing, wait about 5 s before opening the serial port: a reset during the PN532's wake-up can leave it holding the bus.
 

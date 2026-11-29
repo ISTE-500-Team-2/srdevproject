@@ -77,6 +77,41 @@ class ProvisionTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "refused"):
             provision.set_hostname(refused, "nfc-reader-2")
 
+    def test_domain_is_sent_with_the_hostname(self):
+        reader = FakeReader("", "")
+        reader.output += b'{"type":"hostname_configured","configured":true,"restarting":true}\r\n'
+        provision.set_hostname(reader, "nfc-reader", "studio.lan")
+        self.assertEqual(reader.written[-1], b'{"type": "set_hostname", "hostname": "nfc-reader", "domain": "studio.lan"}\n')
+        for domain in ["lan", "studio.lan", "device.rit.edu"]:
+            provision.validate_domain(domain)
+        for domain in ["", ".lan", "lan.", "Studio.lan", "a..b", "x" * 65, "a_b.lan"]:
+            with self.assertRaises(ValueError):
+                provision.validate_domain(domain)
+
+    def test_link_key_is_read_from_an_owner_only_file_and_confirmed(self):
+        import os, tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "link.key")
+            with open(path, "w") as handle:
+                handle.write("AB" * 32 + "\n")
+            os.chmod(path, 0o644)
+            with self.assertRaisesRegex(ValueError, "chmod 600"):
+                provision.read_link_key(path)
+            os.chmod(path, 0o600)
+            self.assertEqual(provision.read_link_key(path), "ab" * 32)
+            with open(path, "w") as handle:
+                handle.write("abc")
+            with self.assertRaisesRegex(ValueError, "64 hex"):
+                provision.read_link_key(path)
+        reader = FakeReader("", "")
+        reader.output += b'{"type":"controller_key_configured","configured":true}\r\n'
+        provision.set_link_key(reader, "ab" * 32)
+        self.assertEqual(reader.written[-1], ('{"type": "provision_controller_key", "key": "%s"}\n' % ("ab" * 32)).encode())
+        refused = FakeReader("", "")
+        refused.output += b'{"type":"controller_key_configured","configured":false}\r\n'
+        with self.assertRaisesRegex(RuntimeError, "refused the link key"):
+            provision.set_link_key(refused, "ab" * 32)
+
     def test_hostname_rules_match_the_firmware(self):
         for name in ["nfc-reader", "a", "nfc-reader-mini2", "x" * 32]:
             provision.validate_hostname(name)

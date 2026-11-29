@@ -10,7 +10,13 @@ credentials prompts on its own at boot, which this helper also accepts.
 ``--hostname`` sets the reader's DHCP hostname and mDNS name, and the name its
 admin page answers to as <hostname>.device.rit.edu. On the RIT network the DNS
 record itself comes from the device registration (by MAC), so use the
-registered name. The reader restarts to apply it.
+registered name. The reader restarts to apply it. ``--domain`` changes that
+suffix (for example ``lan`` off RIT's network); the admin page always answers to
+the reader's IP address too.
+
+``--link-key FILE`` loads the 32-byte key the Pi's controller shares with the
+reader (64 hex characters in an owner-only file), replacing any saved key. The
+key is never printed.
 """
 
 from __future__ import annotations
@@ -18,7 +24,9 @@ from __future__ import annotations
 import argparse
 import getpass
 import json
+import os
 import re
+import stat
 import sys
 import time
 
@@ -66,12 +74,40 @@ def validate_hostname(hostname: str) -> None:
         raise ValueError("The hostname must be 1-32 of a-z, 0-9 and '-', not starting or ending with '-'")
 
 
+def validate_domain(domain: str) -> None:
+    # The firmware's rule (link_protocol.h validDomain): dot-separated hostname labels, at most 64.
+    if len(domain) > 64 or not all(re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?", label) for label in domain.split(".")):
+        raise ValueError("The domain must be dot-separated labels of a-z, 0-9 and '-', at most 64 characters")
+
+
+def read_link_key(path: str) -> str:
+    info = os.stat(path)
+    if info.st_mode & (stat.S_IRWXG | stat.S_IRWXO):
+        raise ValueError(f"{path} must be readable only by you (chmod 600)")
+    with open(path, encoding="ascii") as handle:
+        key = handle.read().strip()
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", key):
+        raise ValueError(f"{path} must hold the link key: 64 hex characters on one line")
+    return key.lower()
+
+
+def set_link_key(connection, key: str) -> None:
+    connection.write(json.dumps({"type": "provision_controller_key", "key": key}).encode() + b"\n")
+    connection.flush()
+    line = wait_for(connection, time.monotonic() + 5, lambda text: '"controller_key_configured"' in text)
+    if json.loads(line).get("configured") is not True:
+        raise RuntimeError("The reader refused the link key")
+
+
 def wait_for_boot(connection) -> None:
     wait_for(connection, time.monotonic() + 25, lambda line: line.startswith(BOOT_MARKERS))
 
 
-def set_hostname(connection, hostname: str) -> None:
-    connection.write(json.dumps({"type": "set_hostname", "hostname": hostname}).encode() + b"\n")
+def set_hostname(connection, hostname: str, domain: str | None = None) -> None:
+    request = {"type": "set_hostname", "hostname": hostname}
+    if domain:
+        request["domain"] = domain
+    connection.write(json.dumps(request).encode() + b"\n")
     connection.flush()
     line = wait_for(connection, time.monotonic() + 5, lambda text: '"hostname_configured"' in text)
     if json.loads(line).get("configured") is not True:
@@ -108,24 +144,39 @@ def main() -> int:
     parser.add_argument("--port", default="/dev/cu.usbserial-0001")
     parser.add_argument("--ssid", default="IoT")
     parser.add_argument("--hostname", help="hostname, e.g. minireaderarbor (the RIT-registered name); the reader restarts")
-    parser.add_argument("--skip-wifi", action="store_true", help="only set the hostname")
+    parser.add_argument("--domain", help="DNS suffix the admin page answers to with the hostname (default device.rit.edu); needs --hostname")
+    parser.add_argument("--link-key", metavar="FILE", help="owner-only file with the 64-hex link key shared with the Pi's controller")
+    parser.add_argument("--skip-wifi", action="store_true", help="don't change Wi-Fi; only set the hostname and/or link key")
     args = parser.parse_args()
     if args.hostname:
         validate_hostname(args.hostname)
-    if args.skip_wifi and not args.hostname:
-        parser.error("--skip-wifi needs --hostname")
+    if args.domain:
+        if not args.hostname:
+            parser.error("--domain needs --hostname")
+        validate_domain(args.domain)
+    key = read_link_key(args.link_key) if args.link_key else None
+    if args.skip_wifi and not (args.hostname or key):
+        parser.error("--skip-wifi needs --hostname or --link-key")
     if not args.skip_wifi:
         validate_ssid(args.ssid)
 
     import serial  # pyserial; imported here so --help works without it.
+
+    def finish(connection) -> None:
+        # The key first: a new hostname restarts the reader.
+        if key:
+            set_link_key(connection, key)
+            print("RESULT_LINK_KEY=saved", flush=True)
+        if args.hostname:
+            set_hostname(connection, args.hostname, args.domain)
+            print(f"RESULT_HOSTNAME={args.hostname}" + (f".{args.domain}" if args.domain else ""), flush=True)
 
     if args.skip_wifi:
         with serial.Serial(args.port, 115200, timeout=0.2, write_timeout=2) as connection:
             connection.dtr = False
             connection.rts = False
             wait_for_boot(connection)
-            set_hostname(connection, args.hostname)
-            print(f"RESULT_HOSTNAME={args.hostname}", flush=True)
+            finish(connection)
             return 0
 
     password = bytearray(getpass.getpass("Wi-Fi password: ").encode("utf-8"))
@@ -137,9 +188,7 @@ def main() -> int:
             connection.dtr = False
             connection.rts = False
             print(f"RESULT_IP={provision(connection, args.ssid, password)}", flush=True)
-            if args.hostname:
-                set_hostname(connection, args.hostname)
-                print(f"RESULT_HOSTNAME={args.hostname}", flush=True)
+            finish(connection)
             return 0
     finally:
         for index in range(len(password)):

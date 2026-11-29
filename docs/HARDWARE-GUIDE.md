@@ -81,10 +81,10 @@ flowchart TB
     G -->|HMAC-signed| API
 ```
 
-- **Big reader:** the Pi's controller (`wifi_controller.py`) calls the reader over campus Wi-Fi about every second, reads its signed state, forwards taps to the backend, and sends the decision back.
+- **Big reader:** the Pi's controller (`wifi_controller.py`) calls the reader over Wi-Fi, reads its signed state about five times a second, sends a heartbeat every second, forwards taps to the backend, and sends the decision back.
 - **Mini reader:** the reader polls the Pi's TLS gateway at `https://arbor.device.rit.edu:18443/v1/poll` every 650 ms. The Pi's public certificate is compiled into the firmware (`direct_trust.h`); the private key stays on the Pi.
 - **The reader never decides.** It has no allowlist. Every tap goes to the backend, which checks membership, waiver, training and reservation rules. The reader only shows the result on its LEDs.
-- Each link uses its own 32-byte key. Reader ↔ Pi traffic is signed with the reader's link key; Pi ↔ backend traffic is signed with the reader's backend secret. Card UIDs travel sealed to the link key on firmware 1.9.
+- Each link uses its own 32-byte key. Reader ↔ Pi traffic is signed with the reader's link key; Pi ↔ backend traffic is signed with the reader's backend secret. On firmware 1.9 the big reader sends card UIDs sealed to the link key; the mini sends them inside its TLS connection to the Pi.
 
 ### State on November 23, 2026
 
@@ -225,7 +225,7 @@ python3 tools/embed_web.py   # only after editing web/index.html
 python3 tools/build.py       # builds both boards into dist/<version>/
 ```
 
-Use exactly these versions. Host-side tests: `python3 tools/test_firmware.py` (needs ArduinoJson 7 sources), `python3 tools/test_provision.py`, `node tools/test_admin_ui.cjs`, `python3 controller/test_wifi_controller.py`.
+Use exactly these versions. Host-side tests: `python3 tools/test_firmware.py` (needs ArduinoJson 7 sources), `python3 tools/test_provision.py`, `node tools/test_admin_ui.cjs`, `python3 controller/test_wifi_controller.py`, `python3 tools/test_gateway_trust.py` (needs openssl). `npm run verify` doesn't run these.
 
 ### Flash over USB
 
@@ -242,6 +242,9 @@ esptool --chip esp32 --port PORT write-flash 0x10000 dist/1.9.1/arbor-reader-1.9
 - `PORT` is `/dev/cu.usbserial-0001` (big) or `/dev/cu.usbmodem1101` (mini) on a Mac; `/dev/ttyUSB0` / `/dev/ttyACM0` or `/dev/serial/by-id/...` on Linux.
 - Erasing `0xe000` (otadata) makes the board boot the slot you just wrote. Skip it and a reader that once took an over-the-air update may keep running the old image.
 - A mini still on the default partition layout also needs `mini-partitions.bin` written at `0x8000`, once.
+- A board that has never run ARBOR firmware also needs the bootloader and partition table, once. Big: `esptool --chip esp32 --port PORT write-flash 0x1000 dist/1.9.1/big-bootloader.bin 0x8000 dist/1.9.1/big-partitions.bin 0x10000 dist/1.9.1/arbor-reader-1.9.1-big.bin`. Mini: `--chip esp32c3` with `mini-bootloader.bin` at `0x0`, `mini-partitions.bin` at `0x8000` and the mini image at `0x10000`. These are the standard ESP32 and ESP32-C3 offsets; this hasn't been done on a new board yet.
+- Check the images first: `cd firmware/arbor_reader/dist/1.9.1 && sha256sum -c SHA256SUMS` (on a Mac, `shasum -a 256 -c SHA256SUMS`).
+- These commands are for esptool 5 (`pip install esptool`). esptool 4, which the Pi's setup virtualenv pins, spells them with underscores: `read_flash`, `erase_region`, `write_flash`.
 - Wait about 5 seconds after flashing before opening the serial port.
 
 ### Wi-Fi and hostname
@@ -261,7 +264,7 @@ python3 provision.py --port PORT --skip-wifi --hostname minireaderarbor
 python3 reader_admin.py --config wifi-controller.json ota arbor-reader-1.9.1-big.bin
 ```
 
-The reader checks the signature, board, chip and checksum, restarts into the new image, and keeps it only if the Pi talks to it within 5 minutes; otherwise it rolls back. Other commands: `state`, `identify`, `restart`, `maintenance <minutes>`.
+The reader checks the signature, board, chip and checksum, restarts into the new image, and keeps it only if the Pi talks to it within 5 minutes; otherwise it rolls back. Copy `reader_admin.py` and the image into the Pi folder that holds `wifi_controller.py`, and use the config path that `systemctl --user cat arbor-classic-demo-wifi` shows. Over-the-air updates are covered by host tests only; none has been run on a real reader yet. Other commands: `state`, `identify`, `restart`, `maintenance <minutes>`.
 
 ### Saved settings (NVS namespace `fieldnote`)
 
@@ -359,11 +362,27 @@ This sequence follows the firmware and gateway code. It has not been run end to 
 2. **Register the device with RIT** by its Wi-Fi MAC address, choosing a hostname. That gives it `<hostname>.device.rit.edu`.
 3. **Flash 1.9.1** for the right board (section 5).
 4. **Set Wi-Fi and the hostname** with `provision.py`.
-5. **Create the link key** (32 random bytes) and load it over USB serial at 115200 baud by sending one line: `{"type":"provision_controller_key","key":"<64 hex characters>"}`. Keep the key in an owner-only file on the Pi.
+5. **Create the link key and load it over USB:** `(umask 077; openssl rand -hex 32 > link.key)`, then `python3 provision.py --port PORT --skip-wifi --link-key link.key`. It never prints the key and fails if the reader refuses it. Keep `link.key` as an owner-only file on the Pi (the controller config or the gateway profile points at it, step 7), and delete other copies.
 6. **Create the reader in the website:** Reader access → Add reader → *Advanced manual setup*. Choose its building, room and machine. Save the backend secret it shows into an owner-only file on the Pi.
 7. **Connect it to the Pi:**
-   - *Big-style (Pi calls the reader):* run another copy of `wifi_controller.py` with its own config (section 6) and its own user service.
-   - *Mini-style (reader polls the Pi):* add a profile to the setup gateway's `profiles/` folder with `deviceId`, `readerId`, `readerSecret`, `linkKey`, `backendUrl` and `activated: true` (the format `install_setup.py` writes), then restart `arbor-reader-network`.
+   - *Big-style (Pi calls the reader):* run another copy of `wifi_controller.py` with its own config (section 6) and its own user service. Keep the `arbor-` prefix in the service name, so `move_gateway.py` finds its config later:
+
+     ```ini
+     # ~/.config/systemd/user/arbor-reader-NAME.service
+     [Unit]
+     After=network-online.target
+     [Service]
+     WorkingDirectory=/home/orangepi/FOLDER
+     ExecStart=/usr/bin/python3 wifi_controller.py --config /home/orangepi/FOLDER/NAME.json
+     Restart=on-failure
+     RestartSec=3
+     UMask=0077
+     [Install]
+     WantedBy=default.target
+     ```
+
+     Then `systemctl --user daemon-reload && systemctl --user enable --now arbor-reader-NAME`.
+   - *Mini-style (reader polls the Pi):* add an owner-only file named `usb-<24 lowercase hex characters>.json` (for example the first 24 characters of `sha256sum` of the reader ID) to the setup gateway's `profiles/` folder. It holds `deviceId` (the file name without `.json`), `readerId`, `readerSecret` and `linkKey` (each 64 lowercase hex characters, written in the file itself), `backendUrl` (exactly the host config's `backend_url`) and `"activated": true`. A file with any other name or values is ignored without an error. The gateway reads profiles on every poll, so no restart is needed.
 8. **Verify** (section 8), then tap a real card.
 
 ## Moving the readers and gateway to the studio
@@ -411,10 +430,10 @@ To undo a step, `move_gateway.py` keeps a `.before-move-<time>` backup of each f
 
 | Check | How | Expected |
 |---|---|---|
-| Reader is alive | Open `http://<reader address>/` or `/api/status` from the same network (at RIT, `http://<hostname>.device.rit.edu/` from campus) | Admin page; `reader_ready: true` |
+| Reader is alive | Open `http://<reader address>/` or `/api/status` from the same network (at RIT, `http://<hostname>.device.rit.edu/` from campus) | Admin page; `"pn532": {"ready": true}` |
 | Reader identifies | `reader_admin.py --config <file> identify` | LEDs chase for 10 s |
 | Pi services | `systemctl --user status arbor-reader-network arbor-reader-setup arbor-classic-demo-wifi` | `active (running)` |
-| Pi sees the reader | Controller status file / `profiles/*.status` | `readerConnected: true`, `backendReachable: true` |
+| Pi sees the reader | Controller status file / `profiles/usb-*.status` | `"esp32": {"state": "ready"}`, `"backendReachable": true` |
 | Backend sees the reader | Website → Reader access → reader list and Reader health | Online (heard from within 45 s), firmware version shown |
 | Idle state | Look at the reader | Red steady |
 | Allowed card | Tap a card belonging to an active member allowed on that machine | Red blink, then green for up to 2 s; the tap appears under Recent taps |
@@ -425,7 +444,7 @@ To undo a step, `move_gateway.py` keeps a `.before-move-<time>` backup of each f
 
 | Symptom | Likely cause | What to do |
 |---|---|---|
-| Yellow blinking | No Wi-Fi, no heartbeat from the Pi, PN532 down, or an update uploading | Check the reader's `/api/status` (`reader_fault`, `wifi_*`), then the Pi service and its status file |
+| Yellow blinking | No Wi-Fi, no heartbeat from the Pi, PN532 down, or an update uploading | Check the reader's `/api/status` (`pn532.fault`, `pn532.needs_power_cycle`, `wifi_*`; on the mini also `direct_gateway.reason`), then the Pi service and its status file |
 | `needs_power_cycle` or the PN532 stays down | PN532 holding the clock line low | Unplug the reader for 5 seconds. With the reset wire fitted it should clear itself |
 | `no_power`, `sda_open`, `scl_open` or `i2c_open` | A loose or wrong wire (1.9.1 names it) | Check that wire and the S1/S2 switches |
 | Controller log: `Name or service not known` | The controller's `reader_url` name doesn't resolve: at RIT the reader is offline or its registration lapsed; at the studio it still names `device.rit.edu` | At the studio, set `reader_url` to the reader's IP (`move_gateway.py apply --reader-url`); at RIT, power the reader and check its registration |
@@ -446,5 +465,6 @@ To undo a step, `move_gateway.py` keeps a `.before-move-<time>` backup of each f
 - **No recorded resistor values, wiring photos or physical bill of materials** beyond the part numbers above.
 - **No acceptance proof files in the repository.** Four proof JSON files are on the Pi (`~/arbor-mini-setup-20261028/*/backup-proof.json`, `~/arbor-reader-setup-20261030/state/*/backup-proof.json`, `~/arbor-reader-ingest/direct-identity-proof.json`); the October reboot-trial files weren't found.
 - **Both readers are offline** as of November 23 (section 1).
+- **Over-the-air updates and the manual setup in §7 haven't been run on real hardware.**
 - **The move to the studio hasn't been done on hardware.** On November 28, 2026, `move_gateway.py plan` and `check` ran read-only on the real Pi against a test AWS site, and signed reader and gateway messages from the Pi were accepted there and recorded (a tap showed in the site's tap history). The mini firmware was built with a new test certificate, but no reader has been reflashed with one.
 - **The mini's certificate is dated to expire on October 16, 2027.** The 1.9.1 firmware most likely ignores the date (its TLS library is built without date checks), but that hasn't been tried; replace the certificate before then ([firmware README](../firmware/arbor_reader/README.md#changing-the-gateways-name-or-certificate)).
