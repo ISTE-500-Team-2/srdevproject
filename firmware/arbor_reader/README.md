@@ -139,10 +139,12 @@ Pinned toolchain: Espressif Arduino core **3.3.12**, ArduinoJson 7.4.3, Adafruit
 ```bash
 arduino-cli core install esp32:esp32@3.3.12
 arduino-cli lib install "ArduinoJson@7.4.3" "Adafruit PN532@1.3.4"
-python3 tools/embed_web.py      # after editing web/index.html
-python3 tools/build.py          # both boards -> dist/<version>/
-python3 tools/build.py --out DIR mini   # one board, into DIR (dist/ untouched)
+python3 tools/embed_web.py
+python3 tools/build.py
+python3 tools/build.py --out DIR mini
 ```
+
+`embed_web.py` is only needed after editing `web/index.html`. `build.py` builds both boards into `dist/<version>/`; with `--out DIR mini` it builds one board into DIR and leaves `dist/` untouched.
 
 `build.py` checks that `web_ui.h` holds exactly `web/index.html`. It compares the decompressed page rather than the gzip bytes, which depend on the zlib build (the committed file doesn't match Linux's output, so `embed_web.py --check` fails there).
 
@@ -153,8 +155,8 @@ python3 tools/build.py --out DIR mini   # one board, into DIR (dist/ untouched)
 USB flashing writes only the application and never erases NVS (saved Wi-Fi and the link key). Back up the whole chip first.
 
 ```bash
-(umask 077; esptool --chip esp32 --port PORT read-flash 0 0x400000 reader-backup.bin)   # private: it holds Wi-Fi and link keys
-esptool --chip esp32 --port PORT erase-region 0xe000 0x2000      # otadata: boot slot 0
+(umask 077; esptool --chip esp32 --port PORT read-flash 0 0x400000 reader-backup.bin)
+esptool --chip esp32 --port PORT erase-region 0xe000 0x2000
 esptool --chip esp32 --port PORT write-flash 0x10000 dist/1.9.1/arbor-reader-1.9.1-big.bin
 ```
 
@@ -243,13 +245,15 @@ Moving the gateway to another ARBOR website is a separate change on the Pi; see 
 ## Tests
 
 ```bash
-python3 tools/test_firmware.py          # sketch code under ASan/UBSan: controller link, OTA, Wi-Fi, recovery, LEDs, PN532
-python3 tools/test_gateway_trust.py     # gateway certificate and direct_trust.h tool (needs openssl)
-python3 tools/test_provision.py         # provisioning helper serial dialogue
-node tools/test_admin_ui.cjs            # admin page logic
-python3 tools/embed_web.py --check      # web_ui.h matches web/index.html
-python3 controller/test_wifi_controller.py   # Pi controller and reader_admin.py
+python3 tools/test_firmware.py
+python3 tools/test_gateway_trust.py
+python3 tools/test_provision.py
+node tools/test_admin_ui.cjs
+python3 tools/embed_web.py --check
+python3 controller/test_wifi_controller.py
 ```
+
+In order: the sketch code under ASan/UBSan (controller link, OTA, Wi-Fi, recovery, LEDs, PN532); the gateway certificate and `direct_trust.h` tool (needs openssl); the provisioning helper's serial dialogue; the admin page logic; that `web_ui.h` matches `web/index.html`; and the Pi controller with `reader_admin.py`.
 
 `test_firmware.py` needs ArduinoJson 7 (`ARDUINOJSON_SRC` or the arduino-cli library folder). The signing and sealing vectors are shared by the C++ and Python suites. These run on the host with stubbed hardware; tag reads and writes, Wi-Fi, OTA on a real chip and the PN532 wake-up still need a real reader.
 
