@@ -56,7 +56,7 @@ flowchart TB
 
 Also created: an ECR image repository, a CodeBuild project that builds each release from the source package, CloudWatch log groups, and (optional) email alarms.
 
-No servers accept SSH. Administration is through **AWS Systems Manager Session Manager** in the browser.
+No servers accept SSH. Administration is through **AWS Systems Manager Session Manager** in the browser: to open a shell on the app server (a *Session Manager shell* in this guide), go to **EC2 → Instances**, select the running `arbor-app` instance and choose **Connect → Session Manager → Connect**.
 
 ## 2. Set up with an AI agent (recommended)
 
@@ -73,6 +73,7 @@ Use an AI coding agent such as Claude Code, Codex or Cursor. The whole setup is 
 | With your own domain | Add the DNS records the agent gives you at your domain provider (not needed when the domain's DNS is in Route 53) | 10 min |
 | After the site is up | Open an email account (Brevo's free plan is enough) and verify the sender; open a Stripe account if you want to try test payments ([§9](#9-email-payments-and-readers)). To hand a key over, run `AWS_PROFILE=arbor-agent npm run aws -- secret BREVO_API_KEY` yourself in a terminal in the package folder and paste it when asked (it isn't shown; in Windows PowerShell, first `$env:AWS_PROFILE='arbor-agent'`), or save it in a plain-text file with nothing else in it. Never paste keys into the chat. If you moved the RIT records, check the emails still waiting from RIT in a Session Manager shell before turning email on, and decide with the owner whether to cancel them (§7) | 30 min |
 | After the site is up | Sign up on the site as the owner; the agent then makes that account the administrator. If you're moving the RIT records, the team makes your existing account an administrator on the RIT site before the export instead ([§10](#10-first-administrator)) | 5 min |
+| With a fresh database | Add the studio's rooms in a Session Manager shell on the app server ([§1](#1-what-gets-built)), with the commands in [§7](#new-studio-database); the agent can't open a database shell. Until then rooms can't be booked or classes scheduled | 10 min |
 | After the first deploy | If you gave an alert address, click **Confirm subscription** in the email from AWS Notifications; no alarms arrive until you do | 1 min |
 | Any time | Do any stack delete or backup restore yourself in the AWS console (the agent can't); delete the `arbor-agent` access key when setup is done; approve anything that deletes data, restores a backup, raises the monthly cost or replaces the card key | — |
 
@@ -160,7 +161,7 @@ Sections 4–10 are the manual route. `npm run aws -- deploy` ([§2](#2-set-up-w
 
 | You need | Notes |
 |---|---|
-| An AWS account owned by the studio | Sign up at aws.amazon.com with a credit or debit card and a phone, and choose the **paid plan**: the free plan closes the account after six months. Turn on MFA for the root user. For the console work, make an administrator sign-in for whoever does it: **IAM → Users → Create user**, allow console access, attach **AdministratorAccess**, turn on MFA, and delete it when they're finished. Don't use the root sign-in for setup |
+| An AWS account owned by the studio | Sign up at aws.amazon.com with a credit or debit card and a phone, and choose the **paid plan**: the free plan closes the account after six months. Turn on MFA for the root user. For the console work, make an administrator sign-in for whoever does it: **IAM → Users → Create user**, allow console access, attach **AdministratorAccess**, turn on MFA, keep it while they look after the website (monthly updates, alarms, restores), and delete it when they stop. Don't use the root sign-in for setup |
 | Region **us-east-1 (N. Virginia)** | Needed for an automatic certificate on your own domain. Other regions work with the CloudFront address or a certificate made separately in us-east-1. Some accounts only allow certain regions: AWS's multi-account sign-up and many company accounts lock them, and every other region then fails with "explicit deny in a service control policy". Use the region the console shows for that account |
 | The source package | The `.zip` file from the team whose name starts with `arbor-source` (see [SOURCE-HANDOFF.md](SOURCE-HANDOFF.md)) |
 | Optional: your own web address | A subdomain of the studio's website works well. Easiest if its DNS is in Route 53; otherwise you add two CNAME records (one to verify the certificate, one to point the address at CloudFront). Leave the verification record in place for good: AWS uses it to renew the certificate every year |
@@ -198,7 +199,16 @@ The build makes the server image (pushed to ECR) and uploads the website to the 
 
 ### New studio database
 
-For a fresh database, set **DatabaseSetup** to `new` in the second pass. The empty database gets the ARBOR schema and starting catalog (plans, studios, equipment, waiver, roles). No sample accounts are created.
+For a fresh database, set **DatabaseSetup** to `new` in the second pass. The empty database gets the ARBOR schema and starting catalog (plans, studios, equipment, a terms-of-service waiver, certifications, class templates, roles, and one building, `Collaboratory`). No sample accounts are created.
+
+It has **no rooms**, and the website has no screen for adding them, so room booking and scheduling classes (which need a room) don't work until you add them. Get the list of rooms from the studio (name, where it is, how many people it holds), then in a Session Manager shell on the app server:
+
+```sh
+sudo arbor psql -c "INSERT INTO room (name, location, capacity) VALUES ('Training Room', 'Main floor', 18), ('Project Room A', 'North hallway', 6);"
+sudo arbor psql -c "SELECT roomid, name, location, capacity, status FROM room ORDER BY name;"
+```
+
+Replace the two examples with the studio's rooms; each name must be different. To take a room out of use later: `sudo arbor psql -c "UPDATE room SET status = 'unavailable' WHERE name = 'Project Room A';"` (`'available'` puts it back). Machines, by contrast, are added in the staff workspace under **Equipment**. Rooms come across with the moved RIT records.
 
 ### Moving the existing records from the RIT server
 
@@ -294,7 +304,7 @@ Switch Stripe to **Test mode**. Under **Developers → Webhooks → Add endpoint
 
 The Orange Pi gateway and the readers move with a tool: [HARDWARE-GUIDE.md, Moving the readers and gateway to the studio](HARDWARE-GUIDE.md#moving-the-readers-and-gateway-to-the-studio). In short, on the Pi `move_gateway.py gateway-key` makes the gateway's entry, you save it here with `npm run aws -- secret ACCESS_SETUP_GATEWAYS_JSON < gateway-entry.json`, and `move_gateway.py apply`, with `--to` set to the stack's **SiteUrl**, points the gateway and every reader at this site. The mini reader also needs a new gateway name and certificate for the studio's network, which means a firmware rebuild and a USB flash (the guide covers it).
 
-If records were moved from the RIT server with the old card key, existing readers and cards keep working once the Pi points here. With a fresh database, first create the buildings, rooms or machines the readers belong to; then add each reader in the website (with its old ID and a reason), give the Pi its new secret with `move_gateway.py reader` (the hardware guide's step 4), finish the move, and only then enroll members' cards.
+If records were moved from the RIT server with the old card key, existing readers and cards keep working once the Pi points here. With a fresh database, first create what the readers belong to: machines under **Equipment** in the staff workspace, rooms as in [§7](#new-studio-database) (the `Collaboratory` building is already there); then add each reader in the website (with its old ID and a reason), give the Pi its new secret with `move_gateway.py reader` (the hardware guide's step 4), finish the move, and only then enroll members' cards.
 
 ## 10. First administrator
 

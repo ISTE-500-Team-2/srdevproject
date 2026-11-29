@@ -77,7 +77,7 @@ Each ARBOR release can include changes to the database's structure. ARBOR applie
 
 If those follow-up changes fail, the main ones stay applied, and running the update again finishes the rest. So after every update, check that the command reported success and that the site works.
 
-A brand-new database starts with no member accounts, but it does come with starting plans and prices, studios, equipment, a waiver, certifications, classes, and roles and permissions. Review all of these before you open to members.
+A brand-new database starts with no member accounts, but it does come with starting plans and prices, studios, equipment, a waiver, certifications, class templates, and roles and permissions. Review all of these before you open to members. It has no rooms, and there's no screen for adding them: whoever runs the website adds your rooms in the database before rooms can be booked or classes scheduled.
 
 ### Backups and restores
 
