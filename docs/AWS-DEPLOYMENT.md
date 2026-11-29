@@ -220,7 +220,15 @@ sudo arbor psql -c "UPDATE app_studio SET name = 'Paris Loft', revision = revisi
 sudo arbor psql -c "UPDATE app_studio SET active = false, revision = revision + 1 WHERE name = 'Studio 9';"
 ```
 
-A new studio then needs its rate and policy set under **Studios** like the others. Rooms come across with the moved RIT records.
+A new studio then needs its rate and policy set under **Studios** like the others.
+
+To correct a member's date of birth (the staff workspace can only add a missing one, and a wrong one switches the under-18 rules on or off), with the member's sign-in email and the right date:
+
+```sh
+sudo arbor psql -c "UPDATE \"user\" SET dob = DATE '1990-05-14', revision = revision + 1 WHERE lower(email) = lower('member@example.com');"
+```
+
+Check the member's sponsoring adult afterwards. Rooms come across with the moved RIT records.
 
 ### Moving the existing records from the RIT server
 
