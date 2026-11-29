@@ -88,7 +88,9 @@ app_run() { # one-off command in the app image with the app's settings
 pg() { # psql/pg_restore/pg_dump against RDS with full certificate verification
   local db
   db=$(secret "$DB_SECRET_ARN")
-  docker run --rm -i --network host \
+  local tty=()
+  [[ -t 0 && -t 1 ]] && tty=(-t)  # an interactive shell gets a prompt; piped input still works
+  docker run --rm -i "${tty[@]}" --network host \
     -e PGHOST="$DB_HOST" -e PGPORT="$DB_PORT" -e PGDATABASE="$DB_NAME" \
     -e PGUSER="$(jq -r .username <<<"$db")" -e PGPASSWORD="$(jq -r .password <<<"$db")" \
     -e PGSSLMODE=verify-full -e PGSSLROOTCERT=/ca.pem -v "$CA:/ca.pem:ro" \

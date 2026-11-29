@@ -126,7 +126,7 @@ This section is for AI agents setting up or running ARBOR on AWS. The rules in [
 - Keys come from the person: either they run `AWS_PROFILE=arbor-agent npm run aws -- secret BREVO_API_KEY` in their own terminal and paste it at the hidden prompt, or they save it in a plain-text file and you run `npm run aws -- secret BREVO_API_KEY < file`. Never put a key on a command line, in the settings file, in the chat or in a commit. Offer to delete the key file afterwards.
 - Moving the RIT records is decided before the first deploy, because a restore only loads into an empty database. Set `DatabaseSetup` to `restore` and `RestoreDumpKey` to `transfer/arbor-to-aws.dump` in the settings, then run `deploy`. It creates the stack, builds the release and stops twice, each with **NEEDS A PERSON**:
   1. For the dump ([§7](#7-choose-the-database-new-or-moved-from-the-rit-server)): once the person hands it over, `npm run aws -- upload-dump arbor-to-aws.dump`, then `deploy` again. The file holds member data: keep one copy in a private place until the real (not test) site is running and checked, because it can't be exported again once RIT's server is gone. Delete the other copies.
-  2. For the card key: `npm run aws -- card-key < file`, then `deploy` again.
+  2. For the card key: `npm run aws -- card-key < file`, then `deploy` again. The file holds the value after `ACCESS_CARD_HASH_KEY=` (the tool also accepts the whole line copied from the RIT env file).
 - If a stack already made a new database, `deploy` refuses to switch to `restore`. The person deletes the stack ([§16](#removing-everything)) and you start again with `restore` set.
 
 ### Only with the person's explicit go-ahead
@@ -162,7 +162,7 @@ Sections 4–10 are the manual route. `npm run aws -- deploy` ([§2](#2-set-up-w
 | An AWS account owned by the studio | Sign up at aws.amazon.com with a credit or debit card and a phone, and choose the **paid plan**: the free plan closes the account after six months. Turn on MFA for the root user. For the console work, make an administrator sign-in for whoever does it: **IAM → Users → Create user**, allow console access, attach **AdministratorAccess**, turn on MFA, and delete it when they're finished. Don't use the root sign-in for setup |
 | Region **us-east-1 (N. Virginia)** | Needed for an automatic certificate on your own domain. Other regions work with the CloudFront address or a certificate made separately in us-east-1. Some accounts only allow certain regions: AWS's multi-account sign-up and many company accounts lock them, and every other region then fails with "explicit deny in a service control policy". Use the region the console shows for that account |
 | The source package | The `.zip` file from the team whose name starts with `arbor-source` (see [SOURCE-HANDOFF.md](SOURCE-HANDOFF.md)) |
-| Optional: your own web address | A subdomain of the studio's website works well. Easiest if its DNS is in Route 53; otherwise you add two CNAME records (one to verify the certificate, one to point the address at CloudFront) |
+| Optional: your own web address | A subdomain of the studio's website works well. Easiest if its DNS is in Route 53; otherwise you add two CNAME records (one to verify the certificate, one to point the address at CloudFront). Leave the verification record in place for good: AWS uses it to renew the certificate every year |
 | A Brevo or SendGrid account | Sign-up confirmation email needs one ([section 9](#9-email-payments-and-readers)). Brevo's free plan is enough for the studio |
 | Optional: Stripe test keys | Payments are test mode only in this release |
 
@@ -174,7 +174,7 @@ Set an AWS budget alert first (**Billing → Budgets**, for example $75 a month)
 2. Stack name: `arbor` (lowercase; it prefixes every resource).
 3. Parameters:
    - **ImageTag:** leave blank.
-   - **Studio settings:** your time zone, contact email and phone, and sender details. Replace the default sender and reply-to addresses with the studio's own; someone at the studio has to be able to read that mailbox, because the email service sends its confirmation there. Keep **EmailEnabled** `false` for now.
+   - **Studio settings:** your time zone, contact email and phone, and sender details. Use a typographic apostrophe (’), not a straight one ('), in names and addresses. Replace the default sender and reply-to addresses with the studio's own; someone at the studio has to be able to read that mailbox, because the email service sends its confirmation there. Keep **EmailEnabled** `false` for now.
    - **Sizing and safety:** **CloudFrontPrefixList** is required: in a second tab open **VPC → Managed prefix lists**, search for `com.amazonaws.global.cloudfront.origin-facing`, and copy its **Prefix list ID** (`pl-…`). It lets CloudFront's requests through to the load balancer. The other defaults are fine. Keep **DeletionProtection** `true`. Add an **AlertEmail** to receive alarms; AWS emails that address once, and no alarms arrive until someone clicks its confirmation link.
    - Web address fields can wait until the second pass.
 4. Acknowledge that the stack creates IAM roles, then **Submit**.
@@ -212,10 +212,10 @@ Anything changed on the RIT server after the dump is not moved, so the team stop
    ```
 
 2. Copy it to your computer (`scp`), then upload it in S3 to the `SourceBucket` as **`transfer/arbor-to-aws.dump`**. Files under `transfer/` are deleted automatically after 30 days. The file contains member data: keep one copy in a private place until the real site is running and checked (it can't be exported again once RIT's server is gone), and delete the other copies.
-3. **Copy the card key.** In Secrets Manager open the `CardKeySecret` (`arbor/access-card-hash-key`) → **Retrieve secret value → Edit**, and replace the generated value with `ACCESS_CARD_HASH_KEY` from `/srv/arbor-full/arbor-email-app.env` on the RIT server (a team member copies it). Without it every enrolled card and reader stops working.
+3. **Copy the card key.** In Secrets Manager open the `CardKeySecret` (`arbor/access-card-hash-key`) → **Retrieve secret value → Edit**, and replace the generated value with the value of `ACCESS_CARD_HASH_KEY` from `/srv/arbor-full/arbor-email-app.env` on the RIT server (a team member copies it). Paste only what follows `=`, without quotes. Without it every enrolled card and reader stops working.
 4. In the second pass set **DatabaseSetup** `restore` and **RestoreDumpKey** `transfer/arbor-to-aws.dump`.
 
-The export copies the RIT site's whole database, test and demonstration accounts included; it doesn't pick records. If the studio wants some removed, the team and the studio agree which, and someone removes them on the AWS site before launch. The copy also holds emails that were waiting to go out at RIT. Before turning email on, whoever runs the site checks them: `sudo arbor psql`, then `SELECT kind, count(*) FROM app_notification_outbox WHERE status = 'pending' GROUP BY kind;`, and decides with the studio which, if any, should still be sent.
+The export copies the RIT site's whole database, test and demonstration accounts included; it doesn't pick records. If the studio wants some removed, the team and the studio agree which, and someone removes them on the AWS site before launch. The copy also holds emails that were waiting to go out at RIT. Before turning email on, whoever runs the site checks them in a Session Manager shell on the app server: `sudo arbor psql -c "SELECT kind, count(*) FROM app_notification_outbox WHERE status = 'pending' GROUP BY kind;"`, and decides with the studio whether any should still go out. To cancel all of them: `sudo arbor psql -c "UPDATE app_notification_outbox SET status = 'obsolete', counts_for_sla = false, updated_at = NOW() WHERE status = 'pending';"`. Try both in the rehearsal first.
 
 Members keep their passwords. Everyone signs in again once, because the sign-in key is new.
 
@@ -308,7 +308,7 @@ It refuses if the account isn't confirmed or an administrator already exists. Af
 
 A new release arrives as a new source package from whoever maintains the code ([SOURCE-HANDOFF.md](SOURCE-HANDOFF.md) explains how to make one with `scripts/package-source.sh`).
 
-**With the tool (or an agent):** put the new package where the old one was and run `npm run aws -- deploy`. It builds the release, checks for database changes, takes a snapshot and applies them if there are any, then rolls the new release out. Note the running release first (`npm run aws -- status`); `npm run aws -- rollback` with that tag goes back to it, for example `npm run aws -- rollback handoff-01-1f55ffd3`. Without a tag it picks the release built before the current one, which may not be the one that was running.
+**With the tool (or an agent):** put the new package where the old one was and run `npm run aws -- deploy`. It builds the release, checks for database changes, takes a snapshot and applies them if there are any, then rolls the new release out. Note the running release first (`npm run aws -- status`); `npm run aws -- rollback` with that tag goes back to it, for example `npm run aws -- rollback handoff-01-1f55ffd3`. Without a tag it picks the release built before the current one, which may not be the one that was running. After a rollback, move the newer package out of the folder and keep the older one: `deploy` always installs the newest package it finds, including on the monthly patch run. Keep the previous package until a new release has proved itself.
 
 **By hand:**
 
@@ -354,7 +354,7 @@ From a Session Manager shell on the app server, or from your computer with `npm 
 | `sudo arbor backup` | Manual database snapshot |
 | `sudo arbor migrate handoff-01-1f55ffd3` | Snapshot, then apply that release's migrations |
 | `sudo arbor promote-owner owner@yourstudio.com` | First administrator |
-| `sudo arbor psql` | Database shell (careful) |
+| `sudo arbor psql` | Database shell (careful). Type a query and press Enter; `\q` leaves |
 
 - **Logs:** CloudWatch → Log groups → `/arbor/arbor/app` (kept 30 days) and `/arbor/arbor/build`.
 - **Alarms** (with **AlertEmail**): no healthy app server for 5 minutes, more than 20 server errors in 5 minutes, database CPU over 80% for 15 minutes, database under 2 GB free.
@@ -401,7 +401,7 @@ More app-level troubleshooting: [BACKEND-GUIDE.md §15](BACKEND-GUIDE.md#15-trou
 
 ## 16. Before launch
 
-On November 28, 2026 we ran the whole setup in a real AWS account, using an agent with the limited access in §2, in US East (Ohio): first setup, a release update, a backup restore, a rollback, signed reader and gateway messages from the Orange Pi, and removing everything. The problems that run turned up are fixed in this version. Not tried there: email delivery (no email account was connected; sign-up was confirmed through the database), Stripe, a custom domain, and alarm emails. Before the studio's real launch:
+On November 28, 2026 we ran the whole setup in a real AWS account, using an agent with the limited access in §2, in US East (Ohio): first setup, a release update, a backup restore, a rollback, signed reader and gateway messages from the Orange Pi, and removing everything. The problems that run turned up are fixed in this version. Not tried there: email delivery (no email account was connected; sign-up was confirmed through the database), Stripe, a custom domain, alarm emails, loading the RIT records into the AWS database (tested only against a stand-in database), and the `sudo arbor` commands in a Session Manager shell (the test used the tool). If you're keeping the records, rehearse the move with a practice export before December 12, 2026, with **EmailEnabled** `false`. Before the studio's real launch:
 
 1. Do one complete test setup, with an agent or by hand, using the CloudFront address or a test domain, and a fresh database with test addresses the studio controls. If you also rehearse loading the RIT records, keep **EmailEnabled** `false` on that copy: it holds real members' addresses and emails that were waiting to go out.
 2. Sign up with a real email address and confirm the email arrives. If you want to try payments, make one Stripe test payment.

@@ -52,12 +52,18 @@ Parameters:
     Description: Optional existing ACM certificate (in us-east-1) for DomainName when DNS is not in Route 53.
   AppTimeZone:
     Type: String
+    AllowedPattern: "^[^']*$"
+    ConstraintDescription: can't contain a straight apostrophe ('); use a typographic one (’) instead
     Default: America/New_York
   StudioContactEmail:
     Type: String
+    AllowedPattern: "^[^']*$"
+    ConstraintDescription: can't contain a straight apostrophe ('); use a typographic one (’) instead
     Default: arborcollaboratory@yahoo.com
   StudioContactPhone:
     Type: String
+    AllowedPattern: "^[^']*$"
+    ConstraintDescription: can't contain a straight apostrophe ('); use a typographic one (’) instead
     Default: ''
   EmailEnabled:
     Type: String
@@ -71,16 +77,24 @@ Parameters:
     Description: Which email service sends ARBOR's email. Brevo has a free plan (300 emails a day); SendGrid is paid after a trial.
   EmailFrom:
     Type: String
+    AllowedPattern: "^[^']*$"
+    ConstraintDescription: can't contain a straight apostrophe ('); use a typographic one (’) instead
     Default: arborcollaboratory@yahoo.com
     Description: Sender address; must be verified with the email provider (domain or single sender).
   EmailReplyTo:
     Type: String
+    AllowedPattern: "^[^']*$"
+    ConstraintDescription: can't contain a straight apostrophe ('); use a typographic one (’) instead
     Default: arborcollaboratory@yahoo.com
   EmailFromName:
     Type: String
+    AllowedPattern: "^[^']*$"
+    ConstraintDescription: can't contain a straight apostrophe ('); use a typographic one (’) instead
     Default: The Crafty Studio
   EmailPostalAddress:
     Type: String
+    AllowedPattern: "^[^']*$"
+    ConstraintDescription: can't contain a straight apostrophe ('); use a typographic one (’) instead
     Default: 1449 Wiseburg Road, White Hall, Maryland 21161
   InstanceType:
     Type: String
@@ -770,6 +784,7 @@ Resources:
               docker pull -q '${ImageRepository.RepositoryUri}:${ImageTag}'
               docker run --rm --entrypoint cat '${ImageRepository.RepositoryUri}:${ImageTag}' /app/ops/arbor > /usr/local/bin/arbor
               chmod 0755 /usr/local/bin/arbor
+              ln -sf /usr/local/bin/arbor /usr/bin/arbor
               /usr/local/bin/arbor bootstrap
               signal 0 'ARBOR is running'
             - Origin: !If [HasCertificate, !Sub 'https://${DomainName}', !Sub 'https://${Distribution.DomainName}']

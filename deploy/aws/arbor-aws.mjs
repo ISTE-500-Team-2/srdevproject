@@ -75,6 +75,8 @@ export function validateSettings(settings) {
   if (p.DomainName && (p.HostedZoneId || p.CertificateArn) && settings.region !== 'us-east-1' && !p.CertificateArn)
     problems.push('region: a certificate made by the stack needs us-east-1 (or give CertificateArn from us-east-1)');
   if (p.EmailProvider !== undefined && !['sendgrid', 'brevo'].includes(p.EmailProvider)) problems.push('parameters.EmailProvider: "sendgrid" or "brevo"');
+  for (const key of ['AppTimeZone', 'StudioContactEmail', 'StudioContactPhone', 'EmailFrom', 'EmailReplyTo', 'EmailFromName', 'EmailPostalAddress'])
+    if (String(p[key] ?? '').includes("'")) problems.push(`parameters.${key}: use a typographic apostrophe (’) instead of a straight one ('); the server's settings file can't hold that character`);
   const address = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
   if (p.EmailEnabled === 'true')
     for (const key of ['EmailFrom', 'EmailReplyTo', 'StudioContactEmail'])
@@ -661,7 +663,8 @@ async function cmdCardKey(flags) {
   if (!stack) throw new Failed('No stack yet. Run deploy first (it stops before the servers start when the card key is missing).');
   if (stack.params.ImageTag && !flags.includes('--replace-running'))
     throw new NeedsPerson('The site is already running with its card key. Replacing it makes every enrolled card and reader stop working until re-enrolled. Only a person decides that; rerun with --replace-running if they do.');
-  const value = await readSecretInput('ACCESS_CARD_HASH_KEY');
+  // Take just the value from a line copied out of the RIT env file, with or without quotes.
+  const value = (await readSecretInput('ACCESS_CARD_HASH_KEY')).trim().replace(/^(export\s+)?ACCESS_CARD_HASH_KEY\s*=\s*/, '').replace(/^(['"])(.*)\1$/, '$2');
   if (value.length < 32) throw new Failed('The card key must be at least 32 characters.');
   withSecretFile(value, (url) => aws(['secretsmanager', 'put-secret-value', '--secret-id', stack.outputs.CardKeySecret, '--secret-string', url]));
   say(`Saved the card key (${value.length} characters).`);

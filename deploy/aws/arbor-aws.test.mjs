@@ -175,9 +175,11 @@ test('moving the RIT records stops for the dump, then for the card key, and neve
   assert.equal(noKey.code, 3, noKey.out);
   assert.match(noKey.out, /card key/);
 
-  const key = await run(['card-key'], 'k'.repeat(64));
+  // A line copied straight out of the RIT env file still saves just the key.
+  const key = await run(['card-key'], `ACCESS_CARD_HASH_KEY='${'k'.repeat(64)}'\n`);
   assert.equal(key.code, 0, key.out);
   assert.ok(!key.out.includes('k'.repeat(64)));
+  assert.equal(state().secrets['arn:secret:arbor/access-card-hash-key'].value, 'k'.repeat(64));
   const done = await run(['deploy', pkg]);
   assert.equal(done.code, 0, done.out);
   assert.equal(state().stack.params.DatabaseSetup, 'restore');
@@ -440,4 +442,10 @@ test('server logs reads the app output from CloudWatch, and a stuck update is no
   assert.equal(stuck.code, 3, stuck.out);
   assert.match(stuck.out, /Continue update rollback/);
   assert.doesNotMatch(stuck.out, /deletes it/);
+});
+
+test('a straight apostrophe in a studio setting is refused before it can break the server settings file', () => {
+  const bad = validateSettings({ ...defaultSettings, parameters: { ...defaultSettings.parameters, EmailFromName: "Steph's Studio" } });
+  assert.ok(bad.some((x) => x.includes('typographic apostrophe')), bad.join(' | '));
+  assert.deepEqual(validateSettings({ ...defaultSettings, parameters: { ...defaultSettings.parameters, EmailFromName: 'Steph’s Studio' } }), []);
 });
