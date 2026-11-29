@@ -300,7 +300,7 @@ If records were moved from the RIT server with the old card key, existing reader
 
 3. Sign out and back in. Give other staff roles from the staff workspace.
 
-It refuses if the account isn't confirmed or an administrator already exists. After a move from the RIT server, the moved records already have the team's administrators: before the export, a team administrator gives the owner's existing account (or a new one) the administrator role on the RIT site; after the move, the owner signs in with it and switches off the team's accounts. If that didn't happen before the export, a team member signs in to the new site with their administrator account and gives the owner the role; arrange this before the team disbands.
+It refuses if the account isn't confirmed or an administrator already exists. After a move from the RIT server, the moved records already have the team's administrators: before the export, a team administrator gives the owner's existing account (or a new one) the administrator role on the RIT site; after the move, the owner signs in with it and switches off the team's accounts. If that didn't happen before the export, a team member signs in to the new site with their administrator account and gives the owner the role; arrange this before December 12, 2026, when the team loses access.
 
 ## 11. Releasing updates
 

@@ -483,7 +483,7 @@ To undo the whole move, stop the affected services, put back the private copy yo
 
 - **No actuator design or test** (section 4).
 - **Website setup for 1.9.1 minis is untested on hardware; big readers are manual** (section 7).
-- **The 1.7.1-c3-checkin source is lost.** The only copy is a full-flash backup the team keeps privately, because it also holds that reader's Wi-Fi password and link key. It isn't needed for 1.9.1; ask the team before the course ends if you want it.
+- **The 1.7.1-c3-checkin source is lost.** The only copy is a full-flash backup the team keeps privately, because it also holds that reader's Wi-Fi password and link key. It isn't needed for 1.9.1; ask the team before December 12, 2026 if you want it.
 - **Some Pi code isn't in any repository:** `reader-watch` and `/opt/arbor-console`. Copy them off the Pi before it is reimaged.
 - **No recorded resistor values, wiring photos or physical bill of materials** beyond the part numbers above.
 - **No acceptance proof files in the repository.** Four proof JSON files are on the Pi (`~/arbor-mini-setup-20261028/*/backup-proof.json`, `~/arbor-reader-setup-20261030/state/*/backup-proof.json`, `~/arbor-reader-ingest/direct-identity-proof.json`); the October reboot-trial files weren't found.

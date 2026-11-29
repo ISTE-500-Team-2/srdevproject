@@ -17,7 +17,7 @@ To check the source code file arrived undamaged, compare its checksum with the o
 
 ## Where ARBOR runs today
 
-While we built and tested ARBOR, it ran on a server at RIT. We lose access to that server when the course ends, so ARBOR has to move before then. We planned from the start to move it to your own Amazon Web Services (AWS) account, and document 2 explains how to set it up there.
+While we built and tested ARBOR, it ran on a server at RIT. We lose access to that server on **December 12, 2026**, so ARBOR has to move before then. We planned from the start to move it to your own Amazon Web Services (AWS) account, and document 2 explains how to set it up there.
 
 ## Who should do the setup
 
@@ -30,7 +30,7 @@ Either way, you own every account, and nobody needs your own passwords. Document
 | When | Step | Time |
 |---|---|---|
 | First | Open an AWS account for the studio at aws.amazon.com (you'll need a credit or debit card and a phone). Choose the **paid plan**: the free plan closes the account after six months. Turn on two-step sign-in (AWS calls it MFA) and set a monthly budget alert | 20 minutes |
-| First | Decide whether to **start fresh** or **keep the records** from RIT's server (members, memberships, payments, waivers, check-ins). Those records include our test and demonstration accounts, so we'll go through which ones are real with you. If you want to keep them, tell us before the course ends; after that we can't reach the server | A conversation |
+| First | Decide whether to **start fresh** or **keep the records** from RIT's server (members, memberships, payments, waivers, check-ins). Those records include our test and demonstration accounts, so we'll go through which ones are real with you. If you want to keep them, tell us well before December 12, 2026; after that we can't reach the server | A conversation |
 | First | Choose the address emails come from, and someone at the studio needs to read that mailbox. An address at a domain you own is best, and needs access to wherever that domain's settings (DNS) are managed. A Yahoo or Gmail address works, but some messages may land in spam | A decision |
 | First | Choose the web address: a new address on your own domain (such as arbor.yourstudio.com) or, to start with, the address AWS provides | A decision |
 | During setup | Give an AI agent limited access to AWS (document 2, section 2). A technician working by hand needs an administrator sign-in of their own, not yours | 10 minutes |
@@ -53,7 +53,7 @@ About **$55 a month** at Amazon's current prices with the recommended setup, plu
 | The web server fails | AWS replaces it automatically |
 | An update causes a problem | One command puts the previous version back; member records stay as they are |
 | Records are lost or damaged | The database is backed up every day, and you can restore it to any minute in the last 14 days. A backup is also taken before every update that changes the database |
-| Something stops working, or an alarm email arrives | Whoever runs the website checks it with `npm run aws -- status` and `npm run aws -- server logs 200`, then document 2, section 15 |
+| Something stops working, or an alarm email arrives | Whoever runs the website checks it with `npm run aws -- status` and `npm run aws -- server logs 200`, then document 2, section 15. Our team isn't on call after the handoff, so name your own technical contact (a person, or someone who runs an AI agent for you) before you launch |
 | The **card key** is lost | Every card and reader has to be set up again. The card key is a secret stored in AWS that ties member cards and readers to ARBOR. Removing the AWS setup deletes it immediately, so copy it first (document 2, section 16) |
 
 Document 2 covers each of these in detail.
