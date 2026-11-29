@@ -11,7 +11,8 @@ const stateFile = process.env.FAKE_AWS_STATE;
 const state = JSON.parse(readFileSync(stateFile, 'utf8'));
 const argv = process.argv.slice(2);
 const save = () => writeFileSync(stateFile, JSON.stringify(state, null, 1));
-const out = (value) => { save(); process.stdout.write(typeof value === 'string' ? value : JSON.stringify(value)); process.exit(0); };
+// Synchronous write: process.exit() right after an async pipe write would cut large output short.
+const out = (value) => { save(); writeFileSync(1, typeof value === 'string' ? value : JSON.stringify(value)); process.exit(0); };
 const fail = (message, code = 254) => { save(); process.stderr.write(`${message}\n`); process.exit(code); };
 const flag = (name) => { const i = argv.indexOf(name); return i < 0 ? undefined : argv[i + 1]; };
 const flagList = (name) => { const i = argv.indexOf(name); if (i < 0) return []; const list = []; for (let j = i + 1; j < argv.length && !argv[j].startsWith('--'); j++) list.push(argv[j]); return list; };
@@ -145,9 +146,12 @@ switch (`${service} ${action}`) {
     out({ VersionId: 'v2' });
     break;
   }
-  case 'logs filter-log-events':
-    out({ events: state.appLogs ?? [] });
+  case 'logs filter-log-events': {
+    // Like CloudWatch: events from --start-time on, oldest first, at most --max-items of them.
+    const since = Number(flag('--start-time') ?? 0), max = Number(flag('--max-items') ?? Infinity);
+    out({ events: (state.appLogs ?? []).filter((e) => e.timestamp >= since).sort((a, b) => a.timestamp - b.timestamp).slice(0, max) });
     break;
+  }
   case 'ec2 describe-managed-prefix-lists':
     out({ PrefixLists: [{ PrefixListId: 'pl-0123abcd', PrefixListName: 'com.amazonaws.global.cloudfront.origin-facing' }] });
     break;

@@ -458,3 +458,14 @@ Deleting a stack is permanent and only a person with administrator access can do
 6. **Remove the agent's access** (if you made it, and you're not setting up the real site next with the same access): **IAM → Users → arbor-agent → Security credentials** → delete its access keys; **Permissions** → remove the `arbor-agent` policy; delete the user. Then **CloudFormation → arbor-agent-access → Delete** (it must come after the `arbor` stack, which uses its role).
 7. **Clean up outside AWS:** remove what was made only for this setup: its CNAME records at your DNS provider, its Brevo or SendGrid webhook and its Stripe endpoint. When removing a test setup before the real one, keep shared records such as the email domain's authentication (DKIM, SPF) and anything the real site uses. If you copied snapshots to another region or account, delete those too.
 8. **Check** the next day under **Billing → Bills** that no ARBOR charges continue. A certificate you made by hand in ACM can stay (it's free) or be deleted.
+
+### Bringing a removed site back
+
+If the real stack was deleted (by mistake, or to stop the costs) and you kept the final snapshot (`arbor-snapshot-database-…`) and a copy of the card key:
+
+1. Set ARBOR up again as a new site (§2, or §5–§8) with **DatabaseSetup** `new` and **EmailEnabled** `false`, using the source package of the release that was running.
+2. Restore the final snapshot over it as in [§12](#restore-the-database).
+3. Put the saved card key back: `AWS_PROFILE=arbor-agent npm run aws -- card-key --replace-running < card-key.txt` (by hand: edit `arbor/access-card-hash-key` in Secrets Manager, then `sudo arbor restart`).
+4. Save the email and gateway keys again (§9), review the waiting emails (§7) before turning email on, and unless you use your own domain, update the site address in the email webhook and on the gateway (the AWS address changes). Everyone signs in again once.
+
+This combines steps that are each documented above; the whole sequence hasn't been run end to end.

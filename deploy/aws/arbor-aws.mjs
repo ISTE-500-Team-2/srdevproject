@@ -171,13 +171,22 @@ function runPackagedTool(source, args) {
 /** The app's own output (errors, email, payments) is in CloudWatch, not on the server: print the newest lines. */
 function appLogs(aws, stack, settings, lines) {
   const group = stack.outputs.AppLogGroup || `/arbor/${settings.stack}/app`;
-  const since = Date.now() - 24 * 3600 * 1000;
-  const found = aws(['logs', 'filter-log-events', '--log-group-name', group, '--start-time', String(since), '--max-items', '10000'], { allowFail: true });
+  // CloudWatch returns the oldest lines first and stops at --max-items, so a long crash loop over a
+  // whole day would hide the newest lines. Look back only as far as needed to fill the request.
+  const cap = 10000;
+  let found;
+  for (const hours of [0.25, 1, 6, 24]) {
+    const wider = aws(['logs', 'filter-log-events', '--log-group-name', group, '--start-time', String(Date.now() - hours * 3600e3), '--max-items', String(cap)], { allowFail: true });
+    // A window that fills the cap is missing its newest lines: keep the narrower, complete one.
+    if (found && !wider.failed && (wider.events ?? []).length >= cap) break;
+    found = wider;
+    if (found.failed || (found.events ?? []).length >= lines) break;
+  }
   if (found.failed) throw new Failed(`Couldn't read the app's logs in ${group}:\n${found.failed}`);
   const events = (found.events ?? []).sort((a, b) => a.timestamp - b.timestamp).slice(-lines);
   if (!events.length) say(`No app log lines in ${group} in the last 24 hours.`);
   for (const e of events) say(`${new Date(e.timestamp).toISOString().slice(0, 19).replace('T', ' ')}  ${e.message.trimEnd()}`);
-  say(`\n(The last ${events.length} lines from the last 24 hours, CloudWatch log group ${group}.)`);
+  say(`\n(The last ${events.length} lines, CloudWatch log group ${group}.)`);
   return 0;
 }
 

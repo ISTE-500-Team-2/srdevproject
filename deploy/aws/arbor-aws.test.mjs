@@ -467,6 +467,12 @@ test('server logs reads the app output from CloudWatch, and a stuck update is no
   const logs = await run(['server', 'logs', '50']);
   assert.equal(logs.code, 0, logs.out);
   assert.match(logs.out, /Notification provider account failure/);
+  // After a long crash loop, the newest lines still come back, not the oldest 10,000 of the day.
+  const crashes = Array.from({ length: 10050 }, (_, i) => ({ timestamp: Date.now() - 5 * 3600e3 + i, message: `old crash ${i}` }));
+  patch({ appLogs: [...crashes, { timestamp: Date.now() - 2000, message: 'Listening on port 8080' }] });
+  const recent = await run(['server', 'logs', '20']);
+  assert.match(recent.out, /Listening on port 8080/);
+  assert.doesNotMatch(recent.out, /old crash/);
   patch({ stack: { ...state().stack, status: 'UPDATE_ROLLBACK_FAILED' } });
   const stuck = await run(['deploy', sourcePackage('arbor-source-handoff-01-ddd01988.zip', 'ddd01988aaaabbbbcccc')]);
   assert.equal(stuck.code, 3, stuck.out);
