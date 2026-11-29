@@ -43,7 +43,7 @@ export const defaultSettings = {
     DomainName: '', HostedZoneId: '', CertificateArn: '',
     AppTimeZone: 'America/New_York',
     StudioContactEmail: '', StudioContactPhone: '',
-    EmailEnabled: 'false', EmailProvider: 'sendgrid', EmailFrom: '', EmailReplyTo: '', EmailFromName: 'The Crafty Studio',
+    EmailEnabled: 'false', EmailProvider: 'brevo', EmailFrom: '', EmailReplyTo: '', EmailFromName: 'The Crafty Studio',
     EmailPostalAddress: '1449 Wiseburg Road, White Hall, Maryland 21161',
     DeletionProtection: 'true', AlertEmail: '', RolePermissionsBoundary: '',
   },
@@ -242,7 +242,7 @@ async function changeStack(aws, settings, stack, overrides, what, template) {
     '--capabilities', 'CAPABILITY_IAM', 'CAPABILITY_NAMED_IAM',
     ...(settings.cloudFormationRoleArn ? ['--role-arn', settings.cloudFormationRoleArn] : [])];
   if (!stack) {
-    step(`Creating stack ${settings.stack}: ${what} (about 15 minutes)`);
+    step(`Creating stack ${settings.stack}: ${what} (about 10 minutes)`);
     aws(['cloudformation', 'create-stack', ...common, '--tags', `Key=app,Value=arbor`]);
     return waitStack(aws, settings.stack, since, 'CREATE_COMPLETE');
   }
@@ -293,7 +293,7 @@ async function build(aws, settings, stack, pkg, tag) {
   const repo = `${settings.stack}-app`;
   const existing = aws(['ecr', 'describe-images', '--repository-name', repo, '--image-ids', `imageTag=${tag}`], { allowFail: true });
   if (!existing.failed) { step(`Release ${tag} is already built`); return; }
-  step(`Building release ${tag} (10 to 15 minutes)`);
+  step(`Building release ${tag} (2 to 5 minutes)`);
   aws(['s3', 'cp', '--only-show-errors', pkg, `s3://${stack.outputs.SourceBucket}/source/arbor-source.zip`], { json: false });
   const id = aws(['codebuild', 'start-build', '--project-name', stack.outputs.BuildProject]).build.id;
   let phase = '';
@@ -500,7 +500,7 @@ async function cmdDeploy(given) {
   }
 
   stack = await changeStack(aws, settings, stack, { ...p, ImageTag: tag },
-    running ? (running === tag ? 'settings' : `release ${running} → ${tag}`) : 'servers, load balancer and CloudFront (20 to 30 minutes)', template);
+    running ? (running === tag ? 'settings' : `release ${running} → ${tag}`) : 'servers, load balancer and CloudFront (15 to 20 minutes)', template);
   step('Checking the site answers');
   if (!(await health(stack))) throw new Failed(health.last === 'HTTP 504'
     ? 'The stack is up, but CloudFront times out reaching the app (HTTP 504). The app server passed its own checks, so the load balancer is refusing CloudFront: its security group must allow the CloudFront prefix list (AWS-DEPLOYMENT.md §15).'

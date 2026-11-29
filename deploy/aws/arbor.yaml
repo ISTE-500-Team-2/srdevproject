@@ -66,8 +66,8 @@ Parameters:
     Description: Turn on after the email provider's key (SENDGRID_API_KEY or BREVO_API_KEY) is set in the integrations secret. Sign-up needs email.
   EmailProvider:
     Type: String
-    AllowedValues: [sendgrid, brevo]
-    Default: sendgrid
+    AllowedValues: [brevo, sendgrid]
+    Default: brevo
     Description: Which email service sends ARBOR's email. Brevo has a free plan (300 emails a day); SendGrid is paid after a trial.
   EmailFrom:
     Type: String

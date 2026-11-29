@@ -204,7 +204,7 @@ test('secrets go through a file, keep the other keys, are never printed, and res
 });
 
 test('email can only be turned on once a SendGrid key is saved', async () => {
-  freshAccount(); writeSettings({ EmailEnabled: 'true' });
+  freshAccount(); writeSettings({ EmailEnabled: 'true', EmailProvider: 'sendgrid' });
   const r = await run(['deploy', path.join(dir, 'arbor-source-handoff-01-ddd01988.zip')]);
   assert.equal(r.code, 3, r.out);
   assert.match(r.out, /SendGrid/);

@@ -97,7 +97,7 @@ On the agent's computer, you need the AWS CLI v2 (from the step above) and Node 
 
 The tool finds the source package next to the project folder and reads the agent-access values from AWS itself, so there's nothing to copy into the prompt.
 
-The first setup takes about an hour, mostly waiting for AWS. A test run costs a few dollars. Deleting a stack is your step: the agent can't, and will tell you how.
+The first setup takes 30 to 45 minutes, mostly waiting for AWS (measured November 28, 2026: 9 minutes for the first pass, 2 for the build, 16 for the second pass). A test run costs a few dollars. Deleting a stack is your step: the agent can't, and will tell you how.
 
 ## 3. Instructions for agents
 
@@ -112,7 +112,7 @@ This section is for AI agents setting up or running ARBOR on AWS. The rules in [
 ### Set up and update
 
 - `npm run aws -- deploy` does the first setup and every later update. It uses the newest `arbor-source-….zip` in the project folder or the folder above it; give a path after `deploy` if the package is elsewhere. Rerun it after each step the person finishes. The stack template, the code and the deploy steps all come from the package (the tool hands over to the package's own copy of itself), so the folder you run it from can be an older version.
-- Steps are slow: creating takes about 15 minutes, a build 10–15, the second pass 20–30. Run the command in the background, save its output to a file, and wait for it to finish. If it's interrupted, run it again; it waits for anything still in progress.
+- Steps are slow: creating takes about 10 minutes, a build 2–5, the second pass 15–20, a release update about 10. Run the command in the background, save its output to a file, and wait for it to finish. If it's interrupted, run it again; it waits for anything still in progress.
 - **Exit code 3** (`NEEDS A PERSON`): stop and pass the message on in plain words. Continue only after the person says it's done.
 - When the person has already done a step ahead of time (for example, signed up as the owner), check rather than assume: `npm run aws -- status`, and the output of each `server` command.
 - **Own domain with DNS outside Route 53:** the certificate must be in us-east-1. Request it with `aws acm request-certificate --region us-east-1 --domain-name <domain> --validation-method DNS`, read the validation record with `aws acm describe-certificate --region us-east-1 --certificate-arn <arn>`, and give it to the person to add at their DNS provider. When `describe-certificate` shows `ISSUED`, put the ARN in `parameters.CertificateArn` and deploy. After the deploy, the person adds the CNAME the tool prints.
@@ -176,12 +176,12 @@ Set an AWS budget alert first (**Billing → Budgets**, e.g. $75/month) so surpr
    - Web address fields can wait until the second pass.
 4. Acknowledge that the stack creates IAM roles, then **Submit**.
 
-About 15 minutes. **Outputs** then shows `SourceBucket`, `BuildProject`, `CardKeySecret` and `IntegrationsSecret`.
+About 10 minutes. **Outputs** then shows `SourceBucket`, `BuildProject`, `CardKeySecret` and `IntegrationsSecret`.
 
 ## 6. Build a release
 
 1. On your computer, rename the source package to **`arbor-source.zip`**. In **S3**, open the `SourceBucket`, click **Create folder**, name it `source`, open it, and upload the renamed file. The build always reads `source/arbor-source.zip`.
-2. In **CodeBuild**, open the `BuildProject` → **Start build**. It takes 10–15 minutes.
+2. In **CodeBuild**, open the `BuildProject` → **Start build**. It takes 2–5 minutes.
 3. When it succeeds, the end of the build log shows:
 
    ```
@@ -224,7 +224,7 @@ Members keep their passwords. Everyone signs in again once, because the sign-in 
      - Domain with DNS in Route 53 (stack in us-east-1): **DomainName** + **HostedZoneId**. The certificate and DNS record are created for you.
      - Domain elsewhere: request a certificate for it in **ACM in us-east-1**, validate it with the CNAME ACM gives you, then set **DomainName** + **CertificateArn**. After the update, add a CNAME from your domain to the `CloudFrontDomain` output.
      - No domain yet: leave all three blank and use the `xxxx.cloudfront.net` address. You can add a domain later; every site URL in Stripe and the email service's webhook must then be updated.
-3. Submit. 20–30 minutes: CloudFront takes the longest.
+3. Submit. 15–20 minutes: CloudFront takes the longest.
 
 When the stack reaches `UPDATE_COMPLETE`, the server has set up the database, checked that every migration is applied, started the app and passed its health check. If any of that fails, CloudFormation rolls the update back on its own. **Outputs → SiteUrl** is your site.
 
@@ -246,7 +246,7 @@ With the tool, save each key from a file and it restarts the app for you: `npm r
 
 ### Choose an email service (required for sign-up)
 
-New members confirm their email address before they can sign in, so the site needs one of these. Set **EmailProvider** to match.
+New members confirm their email address before they can sign in, so the site needs one of these. **EmailProvider** is `brevo` unless you change it to `sendgrid`.
 
 | | Brevo | SendGrid |
 |---|---|---|
