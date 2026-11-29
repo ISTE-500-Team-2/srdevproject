@@ -15,7 +15,7 @@ For example, a member's equipment reservation is connected to their account and 
 - **Consistent member records:** Staff can connect a person's membership, booking, payment, and compliance history through a common account.
 - **Safer scheduling:** Database rules prevent overlapping active reservations for the same equipment or room, including requests submitted at the same time.
 - **Traceable decisions:** Staff changes and access activity create records that support follow-up, reporting, and review.
-- **Continuity:** Documented backup and recovery procedures are provided; the sponsor must set them up and verify them.
+- **Continuity:** On AWS, daily backups run automatically; the studio must test a restore.
 
 ### How it fits into ARBOR
 
@@ -25,7 +25,7 @@ Authenticated reader requests also reach the application, which evaluates the re
 
 The project uses **PostgreSQL 16**, a relational database that stores linked records in tables. The backend manages database access, permissions, and business rules. Browsers communicate with the application through HTTPS.
 
-The studio's planned hosting is **AWS**. There the database is Amazon RDS PostgreSQL 16 with encrypted storage, in two private subnets with no internet route, reachable only from the app server over verified TLS. The single-server hosting template remains as a cheaper alternative; it keeps the database on a private container network and stores its data in a persistent Docker volume. [1, 2, 11]
+The studio's planned hosting is **AWS**. There the database is Amazon RDS PostgreSQL 16 with encrypted storage, in two private subnets with no internet route, reachable only from the app server over verified TLS. ARBOR can also run on a single server; that setup isn't covered here. [1, 11]
 
 <!-- pagebreak -->
 
@@ -72,11 +72,11 @@ Shared definitions, such as membership plans and certification types, are separa
 
 The application checks authenticated identity, permissions, and record ownership. Members receive access to their own permitted records; staff functions require the applicable privileges. Authorization reloads role assignments from the database, so a role change does not depend solely on older sign-in claims. New account passwords are stored as bcrypt hashes. Queries use bound parameters in the reviewed database workflows. [5, 6]
 
-On AWS, the database is not publicly accessible: its security group admits connections only from the app server, and the app verifies the database's TLS certificate. Database and application secrets are kept in AWS Secrets Manager, and storage, snapshots, and secrets are encrypted. The single-server template does not publish the database port to the internet and supplies secrets through protected configuration files. Backups contain sensitive member information and require restricted storage and access. Hosting configuration, backup encryption, and operating procedures must be verified on the sponsor's installation. [2, 11]
+On AWS, the database is not publicly accessible: its security group admits connections only from the app server, and the app verifies the database's TLS certificate. Database and application secrets are kept in AWS Secrets Manager, and storage, snapshots, and secrets are encrypted. Backups contain sensitive member information and require restricted storage and access. Hosting configuration, backup encryption, and operating procedures must be verified on the studio's installation. [2, 11]
 
 ### Preserving a useful history
 
-Application audit entries record business actions, and database triggers capture change metadata on covered tables without copying credentials or full row payloads into those automatic entries. Audit-table triggers reject ordinary updates, deletions, and truncation. These controls support accountability; they do not prevent a privileged database operator from changing the database's protections. The application itself connects with such an account. In the single-server template it is `arbor`, the database owner and superuser. On AWS it is the RDS master user, which holds RDS's administrative role and owns the tables; it is not a full PostgreSQL superuser, but as owner it can disable or drop the triggers. In both setups these protections stop normal application writes but are not a privilege boundary for the application's own account. [2, 11]
+Application audit entries record business actions, and database triggers capture change metadata on covered tables without copying credentials or full row payloads into those automatic entries. Audit-table triggers reject ordinary updates, deletions, and truncation. These controls support accountability; they do not prevent a privileged database operator from changing the database's protections. The application itself connects with such an account. On AWS it is the RDS master user, which holds RDS's administrative role and owns the tables; it is not a full PostgreSQL superuser, but as owner it can disable or drop the triggers. These protections stop normal application writes but are not a privilege boundary for the application's own account. [2, 11]
 
 Waiver versions and member signatures are retained separately. A dedicated signed-copy table preserves available signing-time document payloads independently of notification cleanup. Earlier signatures without a stored copy require individual review; the existence of a signature row does not establish that its original document can be reconstructed. [4]
 
@@ -92,39 +92,35 @@ If that follow-up step fails, the applied SQL changes and their history stay in 
 
 On AWS, `arbor migrate` takes an RDS snapshot and waits for it before applying a release's migrations, and a new app server refuses to start if its release has migrations that are not yet applied. [11]
 
-The legacy creation scripts include destructive statements, and the insert script loads synthetic data. Existing installations must follow the documented migration or recovery path. A new installation has no sample member accounts. Migrations load starting catalog and policy data (plans and prices, studios, equipment, terms waiver, certifications, classes, roles and permissions), which the sponsor must review before launch. [1, 2, 3, 4]
+The legacy creation scripts include destructive statements, and the insert script loads synthetic data. Existing installations must follow the documented migration or recovery path. A new installation has no sample member accounts. Migrations load starting catalog and policy data (plans and prices, studios, equipment, terms waiver, certifications, classes, roles and permissions), which the studio must review before launch. [1, 2, 3, 4]
 
 ### Backups and recovery
 
 On AWS, RDS takes automatic daily backups with point-in-time recovery, kept 14 days by default (the stack's BackupRetentionDays setting). A snapshot is also taken before every migration, on demand with `arbor backup`, and when the database is replaced or the stack deleted; these are kept until deleted. A restore goes through the stack's RestoreFromSnapshot setting, which snapshots the current database and builds a replacement from the chosen snapshot; anything written after that snapshot is lost. Snapshots stay in the same AWS region and account unless the operator copies them elsewhere. [11]
 
-In the single-server template, backups are manual (`arbor.sh backup`, which creates a PostgreSQL custom-format archive and checks that PostgreSQL can read its index); `arbor.sh migrate` also takes one first. A persistent database volume protects records across ordinary container replacement, but it does not replace a backup. That handoff procedure calls for private off-server backup copies, protected configuration and secret-file recovery copies, and a restore rehearsal into a separate empty installation. [2]
-
-The team's server at RIT has a separate daily backup that keeps 14 copies on the same server. It is not an off-site copy or a restore test.
-
-After any restoration, the operator should verify linked member records, memberships, payment history, signatures and signed-copy retrieval, permissions, and migration history. Monitoring, off-site copies, and recovery targets must be assigned and verified before routine operation. The sponsor should agree how much recent data may be lost and how quickly service must be restored; this document does not claim those targets have been established. [2, 11]
+After any restoration, the operator should verify linked member records, memberships, payment history, signatures and signed-copy retrieval, permissions, and migration history. Monitoring, off-site copies, and recovery targets must be assigned and verified before routine operation. The studio should agree how much recent data may be lost and how quickly service must be restored; this document does not claim those targets have been established. [2, 11]
 
 ### Keeping environments separate
 
-Local demos, shared school deployments, and the eventual sponsor installation are separate environments. The October 22 environment inventory identified different datasets behind the public website, NFC demo, and legacy SQL connection. Database names alone do not establish which records are authoritative.
+Test, demonstration and live records exist in separate places at RIT. Database names alone do not establish which records are real; before a move, the team and the studio agree which ones are.
 
-Before any transfer, the team must identify the intended source, inventory records and configuration, rehearse recovery, and review identity and resource mappings. Accounts, access-card identities, payment references, waiver versions, and audit provenance need particular attention. The repository's cutover proposal does not automatically combine datasets or establish that a cutover occurred. The AWS guide describes moving the existing records from the team's server at RIT into a new RDS database from a single export; changes made there after the export are not moved. [7, 11]
+Before any transfer, the team must identify the intended source, inventory records and configuration, rehearse recovery, and review identity and resource mappings. Accounts, access-card identities, payment references, waiver versions, and audit provenance need particular attention. The AWS guide describes moving the existing records from the team's server at RIT into a new RDS database from a single export; changes made there after the export are not moved. [7, 11]
 
 ### Ongoing responsibilities
 
-The sponsor should designate a technical operator to maintain backups, review database and application health, monitor storage growth, apply reviewed updates, and document recovery rehearsals. Authorized studio staff should maintain plans, permissions, training approvals, equipment availability, and policies through the application's supported workflows. [2]
+The studio should designate a technical operator to maintain backups, review database and application health, monitor storage growth, apply reviewed updates, and document recovery rehearsals. Authorized studio staff should maintain plans, permissions, training approvals, equipment availability, and policies through the application's supported workflows. [2]
 
 <!-- pagebreak -->
 
-## 5. Verification and sponsor handoff decisions
+## 5. Verification and handoff decisions
 
 ### What the project evidence establishes
 
 Recorded September 8 verification covers transactional issuance, duplicate-request handling, stale-edit rejection, concurrent booking protection, policy-version history, migration reruns, and preservation of records after restart. Recorded October 16 hosting checks, which applied the 19 migrations that existed then (there are now 79), include a local archive restore into a separate database with migration history and bootstrap audit preserved. These are dated results for their respective project versions. [8, 9]
 
-The November 11 load-testing report records a controlled software run using 500 synthetic members and 45,414 requests, with zero recorded errors, incorrect access grants, verification timeouts, or deadline violations. It also records 390 backend integration tests passing. The test ran on an earlier development version of ARBOR, using PostgreSQL 16.14 on a computer with 16 processor cores. Its results hold for that version, mainly card-reader access decisions; they do not establish equivalent performance on the sponsor's server or physical readers. [10]
+The November 11 load-testing report records a controlled software run using 500 synthetic members and 45,414 requests, with zero recorded errors, incorrect access grants, verification timeouts, or deadline violations. It also records 390 backend integration tests passing. The test ran on an earlier development version of ARBOR, using PostgreSQL 16.14 on a computer with 16 processor cores. Its results hold for that version, mainly card-reader access decisions; they do not establish equivalent performance on the studio's server or physical readers. [10]
 
-This document was prepared from repository code and recorded evidence. Database tests were not rerun, and a live sponsor database was not inspected during its preparation. On November 28, 2026 the AWS setup was run in a real AWS account: a new database was created and its migrations applied, a manual snapshot was taken and restored (records made after the snapshot were gone, earlier ones intact), and everything was deleted again. [11] Current deployment state and acceptance must be verified against the release selected for handoff.
+This document was prepared from repository code and recorded evidence. Database tests were not rerun, and a live studio database was not inspected during its preparation. On November 28, 2026 the AWS setup was run in a real AWS account: a new database was created and its migrations applied, a manual snapshot was taken and restored (records made after the snapshot were gone, earlier ones intact), and everything was deleted again. [11] Current deployment state and acceptance must be verified against the release selected for handoff.
 
 ### Where the procedures are
 
@@ -137,7 +133,7 @@ This document was prepared from repository code and recorded evidence. Database 
 
 ### Decisions and checks before operational acceptance
 
-| Item | Required sponsor or operator outcome |
+| Item | Required studio or operator outcome |
 | --- | --- |
 | Records and ownership | Confirm the authoritative source, records to preserve, hosting owner, and authorized operators. |
 | Policies and access | Approve membership terms, prices, permissions, waiver wording, and training requirements. The current annual-compliance migration sets and enforces 365-day waiver and certification validity and shortened existing expiry dates to match. A different period needs a new migration. |

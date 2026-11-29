@@ -79,6 +79,8 @@ The easiest and least error-prone way to set this up is to let an AI coding agen
 
 Don't give the agent your own administrator sign-in. On the computer the agent will use, install the [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) first; step 3 needs it.
 
+Unzip the source package first: the files named below are inside it.
+
 1. In the AWS console, first check the region at the top right: **US East (N. Virginia)** unless your account only allows another one ([§4](#4-before-you-start)). Everything ARBOR uses must be in this one region. Then **CloudFormation → Create stack → With new resources**. Upload `deploy/aws/agent-access.yaml`, name the stack exactly `arbor-agent-access` (the tool looks for that name), acknowledge that it creates IAM resources, and submit. It finishes in about a minute.
 2. **IAM → Users → Create user** named `arbor-agent`, without console access. Choose **Attach policies directly** and pick **`arbor-agent`**.
 3. Open the user → **Security credentials → Create access key → Command Line Interface**. On the computer the agent uses, run `aws configure --profile arbor-agent`, paste the key yourself, and give the same region as step 1 (for example `us-east-1`). The key stays in `~/.aws/credentials`, not in the chat.
@@ -91,7 +93,7 @@ When setup is done, delete the access key (**IAM → Users → arbor-agent → S
 
 ### Start the agent
 
-On the agent's computer, you need the AWS CLI v2 (from the step above) and Node 24 ([GET-STARTED.md §2](GET-STARTED.md#2-install-the-tools)). Unzip the source package, open the agent in that folder, and paste:
+On the agent's computer, you need the AWS CLI v2 (from the step above) and Node.js 24 (from nodejs.org). Open the agent in the unzipped package folder, and paste:
 
 > Set up ARBOR on AWS by following docs/AWS-DEPLOYMENT.md §3. Use the AWS profile arbor-agent. Ask me the setup questions first. Whenever the tool says NEEDS A PERSON, stop and tell me exactly what to do.
 
@@ -105,7 +107,7 @@ This section is for AI agents setting up or running ARBOR on AWS. The rules in [
 
 ### Before running anything
 
-1. Confirm which AWS profile to use (normally `arbor-agent`) and run every command with it, for example `AWS_PROFILE=arbor-agent npm run aws -- check`. Never ask for access keys in the chat. If `check` reports missing credentials, ask the person to set up the profile ([§2](#give-the-agent-limited-access)).
+1. Confirm which AWS profile to use (normally `arbor-agent`) and run every command with it, for example `AWS_PROFILE=arbor-agent npm run aws -- settings`. Never ask for access keys in the chat. If it reports missing credentials, ask the person to set up the profile ([§2](#give-the-agent-limited-access)).
 2. `npm run aws -- settings` creates `.local/aws/settings.json`. When the `arbor-agent-access` stack exists, it fills in `cloudFormationRoleArn` and `parameters.RolePermissionsBoundary` from it. Fill in the rest with the person's answers; ask, don't invent addresses or domains.
 3. `npm run aws -- check` shows the account, the stack's state and the next step.
 
@@ -172,7 +174,8 @@ Set an AWS budget alert first (**Billing → Budgets**, e.g. $75/month) so surpr
 3. Parameters:
    - **ImageTag:** leave blank.
    - **Studio settings:** your time zone, contact email/phone, sender details. Keep **EmailEnabled** `false` for now.
-   - **Sizing and safety:** **CloudFrontPrefixList** is required: in a second tab open **VPC → Managed prefix lists**, search for `com.amazonaws.global.cloudfront.origin-facing`, and copy its **Prefix list ID** (`pl-…`). It lets CloudFront's requests through to the load balancer. The other defaults are fine. Keep **DeletionProtection** `true`. Add an **AlertEmail** to receive alarms.
+   - **Studio settings:** replace the default sender and reply-to addresses with the studio's own; someone at the studio must be able to read that mailbox (the email service sends its confirmation there).
+   - **Sizing and safety:** **CloudFrontPrefixList** is required: in a second tab open **VPC → Managed prefix lists**, search for `com.amazonaws.global.cloudfront.origin-facing`, and copy its **Prefix list ID** (`pl-…`). It lets CloudFront's requests through to the load balancer. The other defaults are fine. Keep **DeletionProtection** `true`. Add an **AlertEmail** to receive alarms; AWS emails that address once, and no alarms arrive until someone clicks its confirmation link.
    - Web address fields can wait until the second pass.
 4. Acknowledge that the stack creates IAM roles, then **Submit**.
 
@@ -200,7 +203,7 @@ Nothing to do. In the second pass set **DatabaseSetup** `new`: the empty databas
 
 Do this in a quiet period; anything changed on the RIT server after the dump is not moved.
 
-1. **On the RIT server**, a team member (with the team's access, `ssh -J serveo.net student@r9382`) pauses releases and takes the dump:
+1. **On the RIT server**, a team member signs in, pauses releases and takes the dump:
 
    ```sh
    touch /srv/arbor-full/auto-deploy/PAUSED
@@ -230,7 +233,7 @@ When the stack reaches `UPDATE_COMPLETE`, the server has set up the database, ch
 
 ## 9. Email, payments and readers
 
-All keys go in the `IntegrationsSecret` (`arbor/integrations`): **Secrets Manager → Retrieve secret value → Edit**, fill only what you use, save. Then restart the app: **EC2 → Instances → arbor-app → Connect → Session Manager → Connect**, and run `sudo arbor restart`.
+All keys go in the `IntegrationsSecret` (`arbor/integrations`): **Secrets Manager → Retrieve secret value → Edit**, fill only what you use (for a key that isn't listed, such as `BREVO_API_KEY` and `BREVO_WEBHOOK_TOKEN`, choose **Add row**), save. Then restart the app: **EC2 → Instances → arbor-app → Connect → Session Manager → Connect**, and run `sudo arbor restart`.
 
 With the tool, save each key from a file and it restarts the app for you: `npm run aws -- secret BREVO_API_KEY < brevo-key.txt`.
 
@@ -259,10 +262,11 @@ Check each service's current prices before choosing. The studio's volume (sign-u
 ### Brevo
 
 1. Sign up at brevo.com. Under **Senders, Domains & Dedicated IPs → Senders**, add the address in **EmailFrom** and confirm the email Brevo sends to it. For the studio's real launch, also authenticate the studio's domain there (**Domains**), so mail isn't marked as spam.
-2. **SMTP & API → API Keys → Generate a new API key.** Save it in a file and run `npm run aws -- secret BREVO_API_KEY < file` (or put it in `BREVO_API_KEY` by hand).
-3. Make a token: `openssl rand -hex 32 > brevo-webhook-token.txt`, then `npm run aws -- secret BREVO_WEBHOOK_TOKEN < brevo-webhook-token.txt`.
-4. **Transactional → Settings → Webhooks → Add a new webhook:** the URL is the site address (the stack's **SiteUrl** output) followed by `/api/webhooks/brevo`. Choose the events Delivered, Hard bounce, Soft bounce, Blocked, Spam, Invalid email and Unsubscribed. Under authentication choose **Bearer token** and paste the token from step 3. Don't put the token in the URL.
-5. Set **EmailProvider** `brevo` and **EmailEnabled** `true` (the tool: in the settings, then `npm run aws -- deploy`; by hand: a stack update with all other parameters unchanged). The server is replaced with one that has email on; the site stays up.
+2. **Settings → Security → Authorized IPs → Deactivate blocking.** Brevo otherwise refuses requests from server addresses it hasn't seen, and the app server's address changes with every update. (Brevo notes this lowers the protection of a leaked key; keep the key only in AWS.)
+3. **SMTP & API → API Keys → Generate a new API key.** Save it in a file and run `npm run aws -- secret BREVO_API_KEY < file` (or put it in `BREVO_API_KEY` by hand).
+4. Make a token: `openssl rand -hex 32 > brevo-webhook-token.txt`, then `npm run aws -- secret BREVO_WEBHOOK_TOKEN < brevo-webhook-token.txt`.
+5. **Transactional → Settings → Webhooks → Add a new webhook:** the URL is the site address (the stack's **SiteUrl** output) followed by `/api/webhooks/brevo`. Choose the events Delivered, Hard bounce, Soft bounce, Blocked, Spam, Invalid email and Unsubscribed. Under authentication choose **Bearer token** and paste the token from step 4. Don't put the token in the URL.
+6. Set **EmailProvider** `brevo` and **EmailEnabled** `true` (the tool: in the settings, then `npm run aws -- deploy`; by hand: a stack update with all other parameters unchanged). The server is replaced with one that has email on; the site stays up.
 
 Check: sign up with a real address; the confirmation arrives; Brevo's **Transactional → Logs** shows it delivered.
 
@@ -283,7 +287,7 @@ Check: sign up with a real address; the confirmation arrives; the SendGrid activ
 
 The Orange Pi gateway and the readers move with a tool: [HARDWARE-GUIDE.md, Moving the readers and gateway to the studio](HARDWARE-GUIDE.md#moving-the-readers-and-gateway-to-the-studio). In short, on the Pi `move_gateway.py gateway-key` makes the gateway's entry, you save it here with `npm run aws -- secret ACCESS_SETUP_GATEWAYS_JSON < gateway-entry.json`, and `move_gateway.py apply --to <SiteUrl>` points the gateway and every reader at this site. The mini reader also needs a new gateway name and certificate for the studio's network, which means a firmware rebuild and a USB flash (the guide covers it).
 
-If records were moved from the RIT server with the old card key, existing readers and cards keep working once the Pi points here. With a fresh database, add the readers again in the website and give the Pi their new IDs and secrets with `move_gateway.py reader` (the hardware guide's step 3).
+If records were moved from the RIT server with the old card key, existing readers and cards keep working once the Pi points here. With a fresh database, add the readers again in the website, enroll members' cards again, and give the Pi their new IDs and secrets with `move_gateway.py reader` (the hardware guide's step 3).
 
 ## 10. First administrator
 
@@ -296,11 +300,11 @@ If records were moved from the RIT server with the old card key, existing reader
 
 3. Sign out and back in. Give other staff roles from the staff workspace.
 
-It refuses if the account isn't confirmed or an administrator already exists. After a move from the RIT server, use the existing administrator accounts instead.
+It refuses if the account isn't confirmed or an administrator already exists. After a move from the RIT server, the moved records already have the team's administrators: before the export, a team administrator gives the owner's existing account (or a new one) the administrator role on the RIT site; after the move, the owner signs in with it and switches off the team's accounts.
 
 ## 11. Releasing updates
 
-A new release arrives as a new source package from whoever maintains the code ([BACKEND-GUIDE.md §13](BACKEND-GUIDE.md#13-production-deployment-rles-server) explains how developers make one).
+A new release arrives as a new source package from whoever maintains the code ([SOURCE-HANDOFF.md](SOURCE-HANDOFF.md) explains how to make one with `scripts/package-source.sh`).
 
 **With the tool (or an agent):** put the new package where the old one was and run `npm run aws -- deploy`. It builds the release, checks for database changes, takes a snapshot and applies them if there are any, then rolls the new release out. `npm run aws -- rollback` goes back to the previous release.
 
@@ -321,7 +325,7 @@ A new release arrives as a new source package from whoever maintains the code ([
 | Snapshot before every migration | `sudo arbor migrate` | Until deleted |
 | Manual snapshot | `sudo arbor backup` | Until deleted |
 | Final snapshot when the database is replaced or the stack deleted | CloudFormation `Snapshot` policy | Until deleted |
-| Website files and images | Rebuilt from the source package; the S3 source bucket is versioned | — |
+| Website files | Rebuilt from the source package; the S3 source bucket is versioned. Uploaded equipment photos are in the database, so its backups cover them | — |
 | Secrets | Secrets Manager. Deleting the stack deletes them at once; copy the card key first ([§16](#removing-everything)) | — |
 
 Copy snapshots to another region or account for disaster recovery (**RDS → Snapshots → Copy**), if the studio's recovery plan needs it.
@@ -351,9 +355,9 @@ From a Session Manager shell on the app server, or from your computer with `npm 
 | `sudo arbor psql` | Database shell (careful) |
 
 - **Logs:** CloudWatch → Log groups → `/arbor/arbor/app` (kept 30 days) and `/arbor/arbor/build`.
-- **Alarms** (with **AlertEmail**): no healthy app server for 5 minutes, more than 20 server errors in 5 minutes, database CPU over 80%, database under 2 GB free.
-- **Patching:** RDS applies minor PostgreSQL updates in the Sunday maintenance window. Every stack update re-reads the latest Amazon Linux 2023 image; when a newer one exists, the app server is replaced with a patched one (rolling, the site stays up). Run a stack update with unchanged parameters once a month.
-- **Scaling:** one server handles the studio's load comfortably (load test: 500 members, 45,000 requests, no errors). Sign-in rate limits are kept per server, so add servers only together with a shared limit store.
+- **Alarms** (with **AlertEmail**): no healthy app server for 5 minutes, more than 20 server errors in 5 minutes, database CPU over 80% for 15 minutes, database under 2 GB free.
+- **Patching:** RDS applies minor PostgreSQL updates in the Sunday maintenance window. Every stack update re-reads the latest Amazon Linux 2023 image; when a newer one exists, the app server is replaced with a patched one (rolling, the site stays up). Run a stack update with unchanged parameters once a month (with the tool: `npm run aws -- deploy` with the same package).
+- **Scaling:** one server is expected to be enough. The load test (500 members, 45,000 requests, no errors) ran on a faster computer, not on AWS. Sign-in rate limits are kept per server, so add servers only together with a shared limit store.
 
 ## 14. Costs
 
@@ -378,8 +382,7 @@ Optional extras: Multi-AZ database (**DatabaseMultiAz**) about +$14; Route 53 ho
 | Update fails with "Received FAILURE signal" | The **Events** tab shows the end of the new server's setup log as the reason. For the full log, retry and connect to the new server while it runs: `sudo cat /var/log/arbor-bootstrap.log` |
 | "the database is unreachable ... or this release has migrations that are not applied yet" | `npm run aws -- deploy` applies them for you. By hand: on the current server, `sudo arbor migrate` followed by the new tag, then update the stack again |
 | `deploy` stops with "a restore only loads into an empty one" | The stack already made a new, empty database. To move the RIT records, delete the stack ([§16](#removing-everything)) and deploy again with `DatabaseSetup` `restore` set from the start |
-| The site loads, but sign-in and every page with data fail; `/api/health` gives a 504 from CloudFront after 30 seconds | CloudFront can't reach the load balancer. Check that the stack's **CloudFrontPrefixList** is the `com.amazonaws.global.cloudfront.origin-facing` list of the stack's region (**VPC → Managed prefix lists**). Packages built before November 29, 2026 allowed only the VPC's own range, which blocks CloudFront |
-| `deploy` fails with "Parameters: [CloudFrontPrefixList] must have values" (or another parameter) | The tool in your folder predates the package and can't hand over to it (tools from before November 29, 2026). Unzip the new package, copy `.local/aws/settings.json` into the new folder, and run `npm run aws -- deploy` from there |
+| The site loads, but sign-in and every page with data fail; `/api/health` gives a 504 from CloudFront after 30 seconds | CloudFront can't reach the load balancer. Check that the stack's **CloudFrontPrefixList** is the `com.amazonaws.global.cloudfront.origin-facing` list of the stack's region (**VPC → Managed prefix lists**). |
 | An update finishes with "Update successful. One or more resources could not be deleted" | A replaced database was still deletion-protected (§12 step 2 was skipped). It keeps running outside the stack. Delete it by hand as in §12 step 5 |
 | A failed first setup leaves the stack in `ROLLBACK_COMPLETE` or `ROLLBACK_FAILED`, which can't be updated | Delete it ([§16](#removing-everything)); if the database blocks the delete, open it under **RDS → Databases → Modify**, untick **Enable deletion protection**, **Apply immediately**, then delete the stack again. Then fix the cause and run `deploy` again |
 | Site shows the old version after an update | CloudFront caches pages for a few seconds; hard-refresh. Check the ImageTag in the stack parameters |
