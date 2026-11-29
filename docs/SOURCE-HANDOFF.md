@@ -38,13 +38,12 @@ These are held separately and must be handed over privately, never by email or c
 
 | Item | Where it is now |
 |---|---|
-| Database contents (members, payments, waivers, check-ins) | `arbor_email_dev` on the RIT RLES server, with daily backups there |
-| JWT signing key, database passwords, Brevo key, Stripe test keys, webhook tokens | `/srv/arbor-full/` on the RLES server |
-| `ACCESS_CARD_HASH_KEY` (card and reader identities depend on it) | RLES app env file |
 | Reader link keys, backend secrets, gateway key, gateway TLS key | Orange Pi, `/home/orangepi/` |
 | Full-flash backups of the readers (include Wi-Fi password and link key) | Max's MacBook |
 | 3D-printed case models | Max's MacBook |
 | Brevo account (RLES email), Stripe account, RIT device registrations | Team-owned accounts |
+
+The RIT server's database and keys (sign-in key, card key, database passwords, email and Stripe keys) aren't handed over: they belong to the demonstration copy, and the AWS site makes its own.
 
 ## 3. Setting it up
 
@@ -58,9 +57,9 @@ These are held separately and must be handed over privately, never by email or c
 
 Upload this package unchanged as `source/arbor-source.zip`: the AWS build reads `VERSION.txt` to name the release.
 
-## 4. Moving from the RIT server to AWS
+## 4. Setting up on AWS
 
-During the project a demonstration copy ran on RIT's RLES server, which the team won't control after December 12, 2026. It only held test and demonstration accounts, so no records move: the studio's AWS site starts with a new database (`DatabaseSetup=new`). [AWS-DEPLOYMENT.md](AWS-DEPLOYMENT.md) covers the setup step by step; with an agent, `npm run aws -- deploy` runs steps 1–3 and stops for the parts that need a person (DNS, keys). In short:
+During the project a demonstration copy ran on RIT's RLES server, which the team won't control after December 12, 2026. It only held test and demonstration accounts, so no records move: the studio's AWS site starts with a new database (`DatabaseSetup=new`). [AWS-DEPLOYMENT.md](AWS-DEPLOYMENT.md) covers the setup step by step; with an agent, `npm run aws -- deploy` runs steps 1–2 and stops for the parts that need a person (DNS, keys). In short:
 
 1. **First pass** of the stack (network, database, build pipeline), then **build** the release from this package.
 2. **Second pass** with the release tag: servers, load balancer, CloudFront. The server creates the ARBOR schema and starting catalog in the empty database, then starts.

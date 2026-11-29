@@ -4,7 +4,7 @@
 **Prepared by:** Team ARBOR · RIT Senior Development Project  
 **Template:** [`deploy/aws/arbor.yaml`](../deploy/aws/arbor.yaml) (CloudFormation) · **Server tool:** [`deploy/aws/host/arbor`](../deploy/aws/host/arbor)
 
-We designed ARBOR to run on AWS as one CloudFormation stack. During the project a demonstration copy ran on a server at RIT to avoid cloud costs. It only held test and demonstration accounts, so nothing moves across: the studio's site starts with a new, empty database. This guide sets ARBOR up on an AWS account the studio owns.
+We designed ARBOR to run on AWS as one CloudFormation stack. During the project a demonstration copy ran on a server at RIT to avoid cloud costs. It only held test and demonstration accounts, so nothing moves across: the studio's site starts with a new database (no accounts, just the starting catalog). This guide sets ARBOR up on an AWS account the studio owns.
 
 We recommend letting an AI coding agent do the setup ([§2](#2-set-up-with-an-ai-agent-recommended)). The manual steps are in §4–§10 if you'd rather do it by hand.
 
@@ -355,7 +355,7 @@ Anything written after the chosen snapshot is lost. A snapshot from before a rel
 
 ### Emails waiting to go out
 
-A restored database still holds the emails that were waiting to be sent when its snapshot was taken, and they go out as soon as email is on. In a Session Manager shell on the app server, count them with `sudo arbor psql -c "SELECT kind, count(*) FROM app_notification_outbox WHERE status = 'pending' GROUP BY kind;"`, and list them one by one with `sudo arbor psql -c "SELECT id, kind, userid, COALESCE(worker_v2_due_at, due_at) AS send_at FROM app_notification_outbox WHERE status = 'pending' ORDER BY send_at, id;"`. To cancel all of them: `sudo arbor psql -c "UPDATE app_notification_outbox SET status = 'obsolete', counts_for_sla = false, updated_at = NOW() WHERE status = 'pending';"`; to cancel only some, add `AND id IN (101, 102)` (the IDs you chose) before the closing `;`. Try both on the test setup first.
+A restored database still holds the emails that were waiting to be sent when its snapshot was taken, and they go out as soon as email is on. In a Session Manager shell on the app server, count them with `sudo arbor psql -c "SELECT kind, count(*) FROM app_notification_outbox WHERE status = 'pending' GROUP BY kind;"`, and list them one by one with `sudo arbor psql -c "SELECT id, kind, userid, COALESCE(worker_v2_due_at, due_at) AS send_at FROM app_notification_outbox WHERE status = 'pending' ORDER BY send_at, id;"`. To cancel all of them: `sudo arbor psql -c "UPDATE app_notification_outbox SET status = 'obsolete', counts_for_sla = false, updated_at = NOW() WHERE status = 'pending';"`; to cancel only some, add `AND id IN (101, 102)` (the IDs you chose) before the closing `;`. If the site's address changed since the snapshot (for example when bringing a removed site back without your own domain), also cancel the waiting account confirmations, email-change confirmations and password resets, because their links point to the old address: `sudo arbor psql -c "UPDATE app_notification_outbox SET status = 'obsolete', counts_for_sla = false, updated_at = NOW() WHERE status = 'pending' AND kind IN ('account_confirmation', 'email_change_confirmation', 'password_reset');"`. Members who were in the middle of one start it again. Try these on the test setup first.
 
 ## 13. Day-to-day operation
 

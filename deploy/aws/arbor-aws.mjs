@@ -512,7 +512,7 @@ async function cmdDeploy(given) {
 
   const running = stack.params.ImageTag;
   if (running && p.DatabaseSetup === 'restore' && stack.params.DatabaseSetup !== 'restore')
-    throw new NeedsPerson('The settings now say DatabaseSetup "restore", but this stack already made a new database, and a restore only loads into an empty one. To load the dump, a person deletes this stack (AWS-DEPLOYMENT.md §16, "Removing everything") and the agent deploys again with "restore" set from the start. Otherwise set DatabaseSetup back to "new".');
+    throw new NeedsPerson('The settings now say DatabaseSetup "restore", but this stack already made a new database, and a restore only loads into an empty one. If this stack holds nothing you need, a person can delete it (AWS-DEPLOYMENT.md §16, "Removing everything") and the agent deploys again with "restore" set from the start. If it holds records you need, delete nothing: set DatabaseSetup back to "new".');
   if (!running) {
     if (p.DatabaseSetup === 'restore' && p.EmailEnabled === 'true')
       throw new NeedsPerson('A database dump can include emails that were waiting to go out, and with EmailEnabled "true" they would be sent as soon as the site starts. Set EmailEnabled to "false" for the restore; a person reviews the waiting emails (AWS-DEPLOYMENT.md §12, "Emails waiting to go out") before email is turned on.');
@@ -728,7 +728,7 @@ async function cmdUploadDump(file) {
   if (!stack) throw new Failed('No stack yet. Run deploy first; it creates the bucket and stops when it needs the dump.');
   const key = `transfer/${path.basename(file).replace(/[^A-Za-z0-9._-]/g, '-')}`;
   aws(['s3', 'cp', '--only-show-errors', file, `s3://${stack.outputs.SourceBucket}/${key}`], { json: false });
-  say(`Uploaded to ${key} (deleted automatically after 30 days). In settings set "DatabaseSetup": "restore" and "RestoreDumpKey": "${key}". It holds member data: keep one private copy until the real site is running and checked and delete any others.`);
+  say(`Uploaded to ${key} (deleted automatically after 30 days). In settings set "DatabaseSetup": "restore" and "RestoreDumpKey": "${key}". It holds member data: keep one private copy until the real site is running and checked, and delete any others.`);
   return 0;
 }
 

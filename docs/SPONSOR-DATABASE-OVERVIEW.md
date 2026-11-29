@@ -65,7 +65,7 @@ On AWS, database passwords and other keys are kept in AWS Secrets Manager, and t
 
 ARBOR logs staff actions. The database also records which tables changed and when, without copying passwords or whole records into the log. Normal use can't edit or delete log entries. An account with full control of the database could still turn that protection off. On AWS, ARBOR's own database account is one of those, so the log guards against mistakes, not against someone who controls the server.
 
-Waiver signatures are kept with a copy of the document as it was signed. Signatures from before we started storing copies don't have one, and the original wording can't always be rebuilt for them, so check those individually if you need them.
+Waiver signatures are kept with a copy of the document as it was signed.
 
 <!-- pagebreak -->
 
@@ -89,7 +89,7 @@ Decide with whoever runs the website how much recent data you could afford to lo
 
 ### Starting the studio's database
 
-The RIT server only ever held our test and demonstration accounts, so nothing is copied from it. Your site starts with a new database holding the starting plans, studios, equipment, terms of service, certifications and class templates (document 2, section 7), and members sign up on it themselves.
+The RIT server only ever held our test and demonstration accounts, so nothing is copied from it. Your site starts with the new database described under *Database updates* above (document 2, section 7), and members sign up on it themselves.
 
 ### Who does what
 
