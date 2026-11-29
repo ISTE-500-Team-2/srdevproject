@@ -71,8 +71,9 @@ Use an AI coding agent such as Claude Code, Codex or Cursor. The whole setup is 
 | Before | Answer the agent's setup questions: contact and sender addresses, the email service (Brevo or SendGrid), the web address, and whether to move the RIT records | 5 min |
 | If moving the RIT records | A team member exports the database and the card key from the RIT server ([§7](#7-choose-the-database-new-or-moved-from-the-rit-server)) and hands both files over privately | 15 min |
 | With your own domain | Add the DNS records the agent gives you at your domain provider (not needed when the domain's DNS is in Route 53) | 10 min |
-| After the site is up | Open an email account (Brevo's free plan is enough) and verify the sender; open a Stripe account if you take payments ([§9](#9-email-payments-and-readers)). Save each key in a file for the agent; never paste keys into the chat | 30 min |
+| After the site is up | Open an email account (Brevo's free plan is enough) and verify the sender; open a Stripe account if you take payments ([§9](#9-email-payments-and-readers)). To hand a key over, run `npm run aws -- secret BREVO_API_KEY` yourself in a terminal and paste it when asked (it isn't shown), or save it in a plain-text file with nothing else in it. Never paste keys into the chat | 30 min |
 | After the site is up | Sign up on the site as the owner; the agent then makes that account the administrator. If you're moving the RIT records, the team makes your existing account an administrator on the RIT site before the export instead ([§10](#10-first-administrator)) | 5 min |
+| After the first deploy | If you gave an alert address, click **Confirm subscription** in the email from AWS Notifications; no alarms arrive until you do | 1 min |
 | Any time | Approve anything that deletes data, restores a backup, raises the monthly cost or replaces the card key | — |
 
 ### Give the agent limited access
@@ -89,13 +90,15 @@ These limits catch mistakes, but they don't make the agent harmless: anyone who 
 
 When setup is done, delete the access key (**IAM → Users → arbor-agent → Security credentials**). Make a new one the next time you want the agent's help.
 
+Also keep `.local/aws/settings.json` from the agent's folder somewhere safe (it holds no secrets): it records the site's settings. Before the next update, from a new folder or another computer, copy it into `.local/aws/` there. If it's lost, `npm run aws -- settings` rebuilds it from the running site.
+
 ### Start the agent
 
-On the agent's computer, you need the AWS CLI v2 (from the step above) and Node.js 24 (from nodejs.org). Open the agent in the unzipped package folder, and paste:
+On the agent's computer, you need the AWS CLI v2 (from the step above) and Node.js 24 or newer (from nodejs.org). Open the agent in the unzipped package folder, and paste:
 
 > Set up ARBOR on AWS by following docs/AWS-DEPLOYMENT.md §3. Use the AWS profile arbor-agent. Ask me the setup questions first. Whenever the tool says NEEDS A PERSON, stop and tell me exactly what to do.
 
-The tool finds the source package next to the project folder and reads the agent-access values from AWS itself, so there's nothing to copy into the prompt.
+The tool finds the source package in the project folder or the folder above it (if your unzip program made an extra folder level, tell the agent where the zip is), and reads the agent-access values from AWS itself, so there's nothing to copy into the prompt.
 
 The first setup takes 30 to 45 minutes, mostly waiting for AWS (measured November 28, 2026: 9 minutes for the first pass, 2 for the build, 16 for the second pass). A test run costs a few dollars. The agent can't delete a stack; it will tell you how to do that yourself.
 
@@ -105,8 +108,8 @@ This section is for AI agents setting up or running ARBOR on AWS. The rules in [
 
 ### Before running anything
 
-1. Confirm which AWS profile to use (normally `arbor-agent`) and run every command with it, for example `AWS_PROFILE=arbor-agent npm run aws -- settings`. Never ask for access keys in the chat. If it reports missing credentials, ask the person to set up the profile ([§2](#give-the-agent-limited-access)).
-2. `npm run aws -- settings` creates `.local/aws/settings.json`. When the `arbor-agent-access` stack exists, it fills in `cloudFormationRoleArn` and `parameters.RolePermissionsBoundary` from it. Fill in the rest with the person's answers; ask, don't invent addresses or domains.
+1. Confirm which AWS profile to use (normally `arbor-agent`) and run every command with it, for example `AWS_PROFILE=arbor-agent npm run aws -- settings` (in Windows PowerShell, first `$env:AWS_PROFILE='arbor-agent'`). Never ask for access keys in the chat. If it reports missing credentials, ask the person to set up the profile ([§2](#give-the-agent-limited-access)).
+2. `npm run aws -- settings` creates `.local/aws/settings.json`. When the `arbor-agent-access` stack exists, it fills in `cloudFormationRoleArn` and `parameters.RolePermissionsBoundary` from it. If the `arbor` stack is already running, it copies the site's current settings instead of defaults; change only what the person asks for. Fill in the rest with the person's answers; ask, don't invent addresses or domains. `StudioContactEmail`, `EmailFrom` and `EmailReplyTo` must all be real addresses before `EmailEnabled` is `true`.
 3. `npm run aws -- check` shows the account, the stack's state and the next step.
 
 ### Set up and update
@@ -120,9 +123,9 @@ This section is for AI agents setting up or running ARBOR on AWS. The rules in [
 
 ### Keys and member data
 
-- Keys arrive in files the person makes: `npm run aws -- secret BREVO_API_KEY < file`. Never put a key on a command line, in the settings file, in the chat or in a commit. Offer to delete the key file afterwards.
+- Keys come from the person: either they run `npm run aws -- secret BREVO_API_KEY` in their own terminal and paste it at the hidden prompt, or they save it in a plain-text file and you run `npm run aws -- secret BREVO_API_KEY < file`. Never put a key on a command line, in the settings file, in the chat or in a commit. Offer to delete the key file afterwards.
 - Moving the RIT records is decided before the first deploy, because a restore only loads into an empty database. Set `DatabaseSetup` to `restore` and `RestoreDumpKey` to `transfer/arbor-to-aws.dump` in the settings, then run `deploy`. It creates the stack, builds the release and stops twice, each with **NEEDS A PERSON**:
-  1. For the dump ([§7](#7-choose-the-database-new-or-moved-from-the-rit-server)): once the person hands it over, `npm run aws -- upload-dump arbor-to-aws.dump`, then `deploy` again. Delete local copies afterwards; the file holds member data.
+  1. For the dump ([§7](#7-choose-the-database-new-or-moved-from-the-rit-server)): once the person hands it over, `npm run aws -- upload-dump arbor-to-aws.dump`, then `deploy` again. The file holds member data: keep one copy in a private place until the real (not test) site is running and checked, because it can't be exported again once RIT's server is gone. Delete the other copies.
   2. For the card key: `npm run aws -- card-key < file`, then `deploy` again.
 - If a stack already made a new database, `deploy` refuses to switch to `restore`. The person deletes the stack ([§16](#removing-everything)) and you start again with `restore` set.
 
@@ -156,7 +159,7 @@ Sections 4–10 are the manual route. `npm run aws -- deploy` ([§2](#2-set-up-w
 
 | You need | Notes |
 |---|---|
-| An AWS account owned by the studio | Root user with MFA; do the work as an IAM user or IAM Identity Center user with administrator access |
+| An AWS account owned by the studio | Sign up at aws.amazon.com with a credit or debit card and a phone, and choose the **paid plan**: the free plan closes the account after six months. Turn on MFA for the root user. For the console work, make an administrator sign-in for whoever does it: **IAM → Users → Create user**, allow console access, attach **AdministratorAccess**, turn on MFA, and delete it when they're finished. Don't use the root sign-in for setup |
 | Region **us-east-1 (N. Virginia)** | Needed for an automatic certificate on your own domain. Other regions work with the CloudFront address or a certificate made separately in us-east-1. Some accounts only allow certain regions: AWS's multi-account sign-up and many company accounts lock them, and every other region then fails with "explicit deny in a service control policy". Use the region the console shows for that account |
 | The source package | The `.zip` file from the team whose name starts with `arbor-source` (see [SOURCE-HANDOFF.md](SOURCE-HANDOFF.md)) |
 | Optional: your own web address | A subdomain of the studio's website works well. Easiest if its DNS is in Route 53; otherwise you add two CNAME records (one to verify the certificate, one to point the address at CloudFront) |
@@ -208,7 +211,7 @@ Do this in a quiet period; anything changed on the RIT server after the dump is 
    docker run --rm -i postgres:16.14-bookworm pg_restore --list < ~/arbor-to-aws.dump > /dev/null && echo dump OK
    ```
 
-2. Copy it to your computer (`scp`), then upload it in S3 to the `SourceBucket` as **`transfer/arbor-to-aws.dump`**. Files under `transfer/` are deleted automatically after 30 days. Delete your local copies after the move; the file contains member data.
+2. Copy it to your computer (`scp`), then upload it in S3 to the `SourceBucket` as **`transfer/arbor-to-aws.dump`**. Files under `transfer/` are deleted automatically after 30 days. The file contains member data: keep one copy in a private place until the real site is running and checked (it can't be exported again once RIT's server is gone), and delete the other copies.
 3. **Copy the card key.** In Secrets Manager open the `CardKeySecret` (`arbor/access-card-hash-key`) → **Retrieve secret value → Edit**, and replace the generated value with `ACCESS_CARD_HASH_KEY` from `/srv/arbor-full/arbor-email-app.env` on the RIT server (a team member copies it). Without it every enrolled card and reader stops working.
 4. In the second pass set **DatabaseSetup** `restore` and **RestoreDumpKey** `transfer/arbor-to-aws.dump`.
 
@@ -216,7 +219,7 @@ Members keep their passwords. Everyone signs in again once, because the sign-in 
 
 ## 8. Second pass: servers, load balancer and CloudFront
 
-1. **CloudFormation → arbor → Update → Use current template.**
+1. **CloudFormation → arbor → Update stack → Make a direct update → Use existing template.**
 2. Set:
    - **ImageTag:** the tag from the build.
    - **DatabaseSetup / RestoreDumpKey:** from section 7.
@@ -297,7 +300,7 @@ If records were moved from the RIT server with the old card key, existing reader
 
 3. Sign out and back in. Give other staff roles from the staff workspace.
 
-It refuses if the account isn't confirmed or an administrator already exists. After a move from the RIT server, the moved records already have the team's administrators: before the export, a team administrator gives the owner's existing account (or a new one) the administrator role on the RIT site; after the move, the owner signs in with it and switches off the team's accounts.
+It refuses if the account isn't confirmed or an administrator already exists. After a move from the RIT server, the moved records already have the team's administrators: before the export, a team administrator gives the owner's existing account (or a new one) the administrator role on the RIT site; after the move, the owner signs in with it and switches off the team's accounts. If that didn't happen before the export, a team member signs in to the new site with their administrator account and gives the owner the role; arrange this before the team disbands.
 
 ## 11. Releasing updates
 
@@ -329,8 +332,8 @@ Copy snapshots to another region or account for disaster recovery (**RDS → Sna
 
 ### Restore the database
 
-1. **Pick or make a snapshot.** For point-in-time: **RDS → Databases → arbor-db → Actions → Restore to point in time**, launch it as a temporary instance, then **Take snapshot** of it and delete the temporary instance.
-2. **Turn off deletion protection first, in its own update:** **CloudFormation → arbor → Update → Use current template**, change only **DeletionProtection** to `false`, submit, and wait for `UPDATE_COMPLETE` (a minute or two). This has to be a separate update: protection set in the same update as the restore applies only to the new database, so CloudFormation can't delete the old one. It keeps running outside the stack, and you keep paying for it.
+1. **Pick or make a snapshot.** For point-in-time: **RDS → Databases → arbor-db → Actions → Restore to point in time**, launch it as a temporary instance, then **Take snapshot** of it and delete the temporary instance. To restore an automatic backup (named `rds:…`), copy it first to a short name (**RDS → Snapshots → Actions → Copy snapshot**): the restored database is named after the snapshot, and long names can exceed AWS's 63-character limit.
+2. **Turn off deletion protection first, in its own update:** **CloudFormation → arbor → Update stack → Make a direct update → Use existing template**, change only **DeletionProtection** to `false`, submit, and wait for `UPDATE_COMPLETE` (a minute or two). This has to be a separate update: protection set in the same update as the restore applies only to the new database, so CloudFormation can't delete the old one. It keeps running outside the stack, and you keep paying for it.
 3. **Restore:** update again with **RestoreFromSnapshot** = the snapshot name, everything else unchanged. CloudFormation builds a new database from your snapshot, switches the server to it, then snapshots the old database and deletes it. About 20 minutes (measured November 28, 2026).
 4. **Check the records**, then update once more with **DeletionProtection** `true`. Leave **RestoreFromSnapshot** as it is: clearing it would replace the restored database with an empty one.
 5. **Check nothing was left behind:** **RDS → Databases** should list only the restored database (`arbor-db-` and the snapshot's name, for example `arbor-db-arbor-manual-20261129-022319`). If the stack's **Events** say "One or more resources could not be deleted" and the old `arbor-db` is still there, open it → **Modify** → uncheck **Enable deletion protection** → **Apply immediately**, then **Actions → Delete** (keep a final snapshot if you aren't sure).
@@ -368,7 +371,7 @@ Approximate monthly cost in us-east-1 at on-demand prices, with light traffic. C
 | CloudFront, S3, ECR, Secrets Manager, CloudWatch | $5 |
 | **Total** | **about $55** |
 
-Optional extras: Multi-AZ database (**DatabaseMultiAz**) about +$14; Route 53 hosted zone $0.50; each build a few cents. The design avoids a NAT gateway (about $33/month) by giving the app server a public address with no open inbound ports.
+Optional extras: Multi-AZ database (**DatabaseMultiAz**) about +$14; Route 53 hosted zone $0.50; each build a few cents. Snapshots taken before updates, by hand or when the stack is removed are billed by size (about $0.10 per GB a month for the 20 GB database) until you delete them. The design avoids a NAT gateway (about $33/month) by giving the app server a public address with no open inbound ports.
 
 ## 15. Troubleshooting
 
@@ -382,6 +385,7 @@ Optional extras: Multi-AZ database (**DatabaseMultiAz**) about +$14; Route 53 ho
 | The site loads, but sign-in and every page with data fail; `/api/health` gives a 504 from CloudFront after 30 seconds | CloudFront can't reach the load balancer. Check that the stack's **CloudFrontPrefixList** is the `com.amazonaws.global.cloudfront.origin-facing` list of the stack's region (**VPC → Managed prefix lists**). |
 | An update finishes with "Update successful. One or more resources could not be deleted" | A replaced database was still deletion-protected (§12 step 2 was skipped). It keeps running outside the stack. Delete it by hand as in §12 step 5 |
 | A failed first setup leaves the stack in `ROLLBACK_COMPLETE` or `ROLLBACK_FAILED`, which can't be updated | Delete it ([§16](#removing-everything)); if the database blocks the delete, open it under **RDS → Databases → Modify**, uncheck **Enable deletion protection**, **Apply immediately**, then delete the stack again. Then fix the cause and run `deploy` again |
+| A new account's first build or CloudFront distribution is refused (for example "Cannot have more than 0 builds in queue", or the account must be verified) | New AWS accounts start with some limits at zero. Open **Support → Create case → Account and billing** and ask for the limit to be lifted (free; usually a day or two), then run `deploy` again |
 | Site shows the old version after an update | CloudFront caches pages for a few seconds; hard-refresh. Check the ImageTag in the stack parameters |
 | Sign-up email never arrives | `EmailEnabled` true and **EmailProvider** the service you set up? Its key (`BREVO_API_KEY` or `SENDGRID_API_KEY`) saved? Sender verified there? `npm run aws -- server logs 200` for "provider refused" |
 | Brevo webhook 401 | The Bearer token in Brevo doesn't match `BREVO_WEBHOOK_TOKEN` |
@@ -404,8 +408,8 @@ On November 28, 2026 we ran the whole setup in a real AWS account, using an agen
 
 Deleting a stack is permanent and only a person with administrator access can do it; the agent's limited access can't. In this order:
 
-1. **Keep what you need.** Deleting the stack deletes its secrets **immediately** (no recovery window), including the **card key**: without it, cards and readers enrolled on this site can't be used anywhere else. Copy it first if you might need it (**Secrets Manager → arbor/access-card-hash-key → Retrieve secret value**). The database gets a final snapshot automatically.
-2. **Turn off deletion protection:** **CloudFormation → arbor → Update → Use current template**, set **DeletionProtection** `false`, submit, wait for `UPDATE_COMPLETE`.
+1. **Keep what you need.** Deleting the stack deletes its secrets **immediately** (no recovery window), including the **card key**: without it, cards and readers enrolled on this site can't be used anywhere else. Copy it first if you might need it (**Secrets Manager → arbor/access-card-hash-key → Retrieve secret value**). The database gets a final snapshot automatically. If this is the test run before the real site and you moved the RIT records, also keep the records file and the card key file until the real site is running and checked; the real site needs its own email key and webhook token too.
+2. **Turn off deletion protection:** **CloudFormation → arbor → Update stack → Make a direct update → Use existing template**, set **DeletionProtection** `false`, submit, wait for `UPDATE_COMPLETE`.
 3. **Empty both buckets:** in **S3**, select `arbor-sitebucket-…` → **Empty**, confirm; then the same for `arbor-sourcebucket-…` (it keeps old versions of each file, and **Empty** removes those too). CloudFormation can't delete a bucket that still holds anything.
 4. **Delete the stack:** **CloudFormation → arbor → Delete**. About 15 minutes. If it ends in `DELETE_FAILED`, the **Events** tab names what's left; fix that (usually step 3) and delete again.
 5. **Delete the snapshots** you no longer need under **RDS → Snapshots**: the final one (`arbor-snapshot-…`), manual ones (`arbor-manual-…`) and pre-update ones (`arbor-pre-migrate-…`). Each is billed monthly while it's kept.
