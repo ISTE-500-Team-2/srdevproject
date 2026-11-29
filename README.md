@@ -152,9 +152,9 @@ Schema files live in `ddl/`. Incremental changes live in `database/migrations/`.
 > [!WARNING]
 > The legacy creation scripts **drop and recreate objects**, and the insert script
 > loads synthetic data. Never run them on shared or production records. To install
-> or restore, follow the [AWS guide](docs/AWS-DEPLOYMENT.md#7-choose-the-database-new-or-moved-from-the-rit-server)
-> (or the [single-server guide](docs/SPONSOR-HANDOFF.md)), which separate a fresh
-> install from restoring records into an empty database.
+> or restore, follow the [AWS guide](docs/AWS-DEPLOYMENT.md#7-the-studio-database)
+> and its [backups and recovery](docs/AWS-DEPLOYMENT.md#12-backups-and-recovery) section
+> (or the [single-server guide](docs/SPONSOR-HANDOFF.md)).
 
 ## Maintaining the code
 

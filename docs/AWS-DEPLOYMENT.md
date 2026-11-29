@@ -4,7 +4,7 @@
 **Prepared by:** Team ARBOR · RIT Senior Development Project  
 **Template:** [`deploy/aws/arbor.yaml`](../deploy/aws/arbor.yaml) (CloudFormation) · **Server tool:** [`deploy/aws/host/arbor`](../deploy/aws/host/arbor)
 
-We designed ARBOR to run on AWS as one CloudFormation stack. During the project the site ran on a server at RIT to avoid cloud costs. This guide moves it to an AWS account the studio owns.
+We designed ARBOR to run on AWS as one CloudFormation stack. During the project a demonstration copy ran on a server at RIT to avoid cloud costs. It only held test and demonstration accounts, so nothing moves across: the studio's site starts with a new, empty database. This guide sets ARBOR up on an AWS account the studio owns.
 
 We recommend letting an AI coding agent do the setup ([§2](#2-set-up-with-an-ai-agent-recommended)). The manual steps are in §4–§10 if you'd rather do it by hand.
 
@@ -16,7 +16,7 @@ We recommend letting an AI coding agent do the setup ([§2](#2-set-up-with-an-ai
 4. [Before you start](#4-before-you-start) (manual setup, §4–§10)
 5. [First pass: network, database and build pipeline](#5-first-pass-network-database-and-build-pipeline)
 6. [Build a release](#6-build-a-release)
-7. [Choose the database: new or moved from the RIT server](#7-choose-the-database-new-or-moved-from-the-rit-server)
+7. [The studio database](#7-the-studio-database)
 8. [Second pass: servers, load balancer and CloudFront](#8-second-pass-servers-load-balancer-and-cloudfront)
 9. [Email, payments and readers](#9-email-payments-and-readers)
 10. [First administrator](#10-first-administrator)
@@ -68,12 +68,11 @@ Use an AI coding agent such as Claude Code, Codex or Cursor. The whole setup is 
 |---|---|---|
 | Before | Open the studio's AWS account on the paid plan, turn on two-step sign-in (MFA) for the account owner's login (the root user), and set a budget alert ([§4](#4-before-you-start)). Allow a day or two in case AWS has to unlock a new account | 20 min |
 | Before | Give the agent limited access (below) | 10 min |
-| Before | Answer the agent's setup questions: contact and sender addresses, the email service (Brevo or SendGrid), the web address, and whether to move the RIT records | 5 min |
-| If moving the RIT records | A team member exports the database and the card key from the RIT server ([§7](#7-choose-the-database-new-or-moved-from-the-rit-server)) and hands both files over privately | 15 min |
+| Before | Answer the agent's setup questions: contact and sender addresses, the email service (Brevo or SendGrid), and the web address | 5 min |
 | With your own domain | Add the DNS records the agent gives you at your domain provider (not needed when the domain's DNS is in Route 53) | 10 min |
-| After the site is up | Open an email account (Brevo's free plan is enough) and verify the sender; open a Stripe account if you want to try test payments ([§9](#9-email-payments-and-readers)). To hand a key over, run `AWS_PROFILE=arbor-agent npm run aws -- secret BREVO_API_KEY` (`SENDGRID_API_KEY` if you chose SendGrid) yourself in a terminal in the package folder and paste it when asked (it isn't shown; in Windows PowerShell, first `$env:AWS_PROFILE='arbor-agent'`), or save it in a plain-text file with nothing else in it. Never paste keys into the chat. If you moved the RIT records, check the emails still waiting from RIT in a Session Manager shell before turning email on, and decide with the owner whether to cancel them (§7) | 30 min |
-| After the site is up | Sign up on the site as the owner; the agent then makes that account the administrator. If you're moving the RIT records, the team makes your existing account an administrator on the RIT site before the export instead ([§10](#10-first-administrator)) | 5 min |
-| With a fresh database | Add the studio's rooms in a Session Manager shell on the app server ([§1](#1-what-gets-built)), with the commands in [§7](#new-studio-database); the agent can't open a database shell. Until then rooms can't be booked or classes scheduled | 10 min |
+| After the site is up | Open an email account (Brevo's free plan is enough) and verify the sender; open a Stripe account if you want to try test payments ([§9](#9-email-payments-and-readers)). To hand a key over, run `AWS_PROFILE=arbor-agent npm run aws -- secret BREVO_API_KEY` (`SENDGRID_API_KEY` if you chose SendGrid) yourself in a terminal in the package folder and paste it when asked (it isn't shown; in Windows PowerShell, first `$env:AWS_PROFILE='arbor-agent'`), or save it in a plain-text file with nothing else in it. Never paste keys into the chat. | 30 min |
+| After the site is up | Sign up on the site as the owner; the agent then makes that account the administrator ([§10](#10-first-administrator)) | 5 min |
+| After the site is up | Add the studio's rooms in a Session Manager shell on the app server ([§1](#1-what-gets-built)), with the commands in [§7](#7-the-studio-database); the agent can't open a database shell. Until then rooms can't be booked or classes scheduled | 10 min |
 | After the first deploy | If you gave an alert address, click **Confirm subscription** in the email from AWS Notifications within 48 hours; no alarms arrive until you do. If it was missed: **SNS → Subscriptions**, select the address → **Request confirmation**, or if it's gone, **SNS → Topics**, the `arbor-AlertTopic-…` topic → **Create subscription**, protocol **Email** | 1 min |
 | Any time | Do any stack delete or backup restore yourself in the AWS console (the agent can't); delete the `arbor-agent` access key when setup is done; approve anything that deletes data, restores a backup, raises the monthly cost or replaces the card key | — |
 
@@ -126,10 +125,7 @@ This section is for AI agents setting up or running ARBOR on AWS. The rules in [
 ### Keys and member data
 
 - Keys come from the person: either they run `AWS_PROFILE=arbor-agent npm run aws -- secret BREVO_API_KEY` in their own terminal and paste it at the hidden prompt, or they save it in a plain-text file and you run `npm run aws -- secret BREVO_API_KEY < file`. Never put a key on a command line, in the settings file, in the chat or in a commit. Offer to delete the key file afterwards.
-- Moving the RIT records is decided before the first deploy, because a restore only loads into an empty database. Set `DatabaseSetup` to `restore`, `RestoreDumpKey` to `transfer/arbor-to-aws.dump` and `EmailEnabled` to `"false"` in the settings (check this especially when reusing the file from a test setup), then run `deploy`. The tool refuses a move with email on. It creates the stack, builds the release and stops twice, each with **NEEDS A PERSON**:
-  1. For the dump ([§7](#7-choose-the-database-new-or-moved-from-the-rit-server)): once the person hands it over, `npm run aws -- upload-dump arbor-to-aws.dump`, then `deploy` again. The file holds member data: keep one copy in a private place until the real (not test) site is running and checked, because it can't be exported again once RIT's server is gone. Delete the other copies.
-  2. For the card key: `npm run aws -- card-key < file`, then `deploy` again. The file holds the value after `ACCESS_CARD_HASH_KEY=` (the tool also accepts the whole line copied from the RIT env file).
-- If a stack already made a new database, `deploy` refuses to switch to `restore`. The person deletes the stack ([§16](#removing-everything)) and you start again with `restore` set.
+- Keep `DatabaseSetup` `new`. The RIT server only held demonstration data, so nothing is moved from it.
 
 ### Only with the person's explicit go-ahead
 
@@ -197,11 +193,9 @@ If this package was built here before (for example after a rollback or a failed 
 
 The build makes the server image (pushed to ECR) and uploads the website to the site bucket. It uses the exact versions pinned in the source.
 
-## 7. Choose the database: new or moved from the RIT server
+## 7. The studio database
 
-### New studio database
-
-For a fresh database, set **DatabaseSetup** to `new` in the second pass. The empty database gets the ARBOR schema and starting catalog (plans, studios, equipment, a terms-of-service waiver, certifications, class templates, roles, and one building, `Collaboratory`). No sample accounts are created.
+Set **DatabaseSetup** to `new` in the second pass (the tool does this by default). The empty database gets the ARBOR schema and starting catalog (plans, studios, equipment, a terms-of-service waiver, certifications, class templates, roles, and one building, `Collaboratory`). No sample accounts are created.
 
 It has **no rooms**, and the website has no screen for adding them, so room booking and scheduling classes (which need a room) don't work until you add them. Get the list of rooms from the studio (name, where it is, how many people it holds), then, once the second pass (§8) has created the app server, in a Session Manager shell on it:
 
@@ -228,43 +222,16 @@ To correct a member's date of birth (the staff workspace can only add a missing 
 sudo arbor psql -c "UPDATE \"user\" SET dob = DATE '1990-05-14', revision = revision + 1 WHERE lower(email) = lower('member@example.com');"
 ```
 
-Check the member's sponsoring adult afterwards. Rooms come across with the moved RIT records.
+Check the member's sponsoring adult afterwards.
 
-### Moving the existing records from the RIT server
-
-Anything changed on the RIT server after the dump is not moved, so the team stops all activity there (members, staff and readers) from the dump until the AWS site takes over. If the RIT site was used after a practice export, take a fresh one before access ends on December 12, 2026.
-
-1. **On the RIT server**, a team member signs in and pauses releases first, so none can start during the export:
-
-   ```sh
-   touch /srv/arbor-full/auto-deploy/PAUSED
-   ```
-
-   For either export, they then wait for any release already in progress to finish and for `sudo cat /srv/arbor-full/auto-deploy/status.json` to show `"phase": "paused"` with a `lastCheck` time after they made the pause file (an interrupted release is put back first, which can switch the live container). For the final export only, they then note which app container serves the site (`sudo cat /srv/arbor-full/routing/active.json` shows its `publicPort`: 18082 for `arbor-email-app-green`, 28082 for `arbor-email-app-blue`, 8082 for `arbor-email-app`), and `docker stop` every public ARBOR app container that `docker ps` shows running (right after a release the previous one keeps running for a while). They leave `arbor-email-db` running, so nothing is written or emailed after the dump. Putting things back at RIT means starting the noted container again and removing the pause file. Then the dump, into a new private file (`umask 077`; if an earlier `~/arbor-to-aws.dump` is there, move it to private storage first):
-
-   ```sh
-   umask 077
-   docker exec arbor-email-db pg_dump -U arbor_email -d arbor_email_dev -Fc --no-owner --no-privileges -n public > ~/arbor-to-aws.dump &&
-     docker run --rm -i postgres:16.14-bookworm pg_restore --exit-on-error --file=/dev/null < ~/arbor-to-aws.dump &&
-     echo dump OK
-   ```
-
-   After a practice export, remove the pause file (`rm /srv/arbor-full/auto-deploy/PAUSED`) so RIT's daily backups and releases carry on; leave it in place after the final export.
-
-2. Copy it to your computer (`scp`), then upload it in S3 to the `SourceBucket` as **`transfer/arbor-to-aws.dump`**. Files under `transfer/` are deleted automatically after 30 days. The file contains member data: keep one copy in a private place until the real site is running and checked (it can't be exported again once RIT's server is gone), and delete the other copies.
-3. **Copy the card key.** In Secrets Manager open the `CardKeySecret` (`arbor/access-card-hash-key`) → **Retrieve secret value → Edit**, and replace the generated value with the value of `ACCESS_CARD_HASH_KEY` from `/srv/arbor-full/arbor-email-app.env` on the RIT server (a team member copies it). Paste only what follows `=`, without quotes. Without it every enrolled card and reader stops working.
-4. In the second pass set **DatabaseSetup** `restore` and **RestoreDumpKey** `transfer/arbor-to-aws.dump`.
-
-The export copies the RIT site's whole database, test and demonstration accounts included; it doesn't pick records. If the studio wants some removed, the team and the studio agree which, and someone removes them on the AWS site before launch. Before the final export, the team cancels future test studio rentals on the RIT site, signed in as each renter: on AWS a rental on a staff account can only be cancelled by that account, and one paid with a Stripe test card can't be cancelled once Stripe is off. The copy also holds emails that were waiting to go out at RIT. Before turning email on, whoever runs the site checks them in a Session Manager shell on the app server: `sudo arbor psql -c "SELECT kind, count(*) FROM app_notification_outbox WHERE status = 'pending' GROUP BY kind;"`, and decides with the studio whether any should still go out. To see them one by one: `sudo arbor psql -c "SELECT id, kind, userid, COALESCE(worker_v2_due_at, due_at) AS send_at FROM app_notification_outbox WHERE status = 'pending' ORDER BY send_at, id;"`; to cancel only some, add `AND id IN (101, 102)` (the IDs you chose) to the cancel command below. To cancel all of them: `sudo arbor psql -c "UPDATE app_notification_outbox SET status = 'obsolete', counts_for_sla = false, updated_at = NOW() WHERE status = 'pending';"`. Try both in the rehearsal first. Whatever you decide for the rest, cancel the waiting account confirmations, email-change confirmations and password resets, because their links point to the RIT site: `sudo arbor psql -c "UPDATE app_notification_outbox SET status = 'obsolete', counts_for_sla = false, updated_at = NOW() WHERE status = 'pending' AND kind IN ('account_confirmation', 'email_change_confirmation', 'password_reset');"`. Members who were in the middle of one start it again on the new site.
-
-Members keep their passwords. Everyone signs in again once, because the sign-in key is new.
+The template can also load a database dump instead (`DatabaseSetup` `restore` with `RestoreDumpKey`), but the studio doesn't need it: the RIT server held only demonstration data, so nothing is moved from it.
 
 ## 8. Second pass: servers, load balancer and CloudFront
 
 1. **CloudFormation → arbor → Update stack → Make a direct update → Use existing template.**
 2. Set:
    - **ImageTag:** the tag from the build.
-   - **DatabaseSetup / RestoreDumpKey:** from section 7.
+   - **DatabaseSetup:** `new` (section 7); leave **RestoreDumpKey** blank.
    - **Web address (optional):**
      - Domain with DNS in Route 53 (stack in us-east-1): **DomainName** + **HostedZoneId** of the public hosted zone that already serves the domain. The certificate and DNS record are created for you.
      - Domain elsewhere: request a certificate for it in **ACM in us-east-1**, validate it with the CNAME ACM gives you, then set **DomainName** + **CertificateArn**. After the update, add a CNAME from your domain to the `CloudFrontDomain` output. On a site that's already running, add the CNAME first (the `CloudFrontDomain` output is already there) and do the update in a short quiet window: from the moment it finishes, sign-in works only at the new address.
@@ -331,7 +298,7 @@ Switch Stripe to **Test mode**. Under **Developers → Webhooks → Add endpoint
 
 The Orange Pi gateway and the readers move with a tool: [HARDWARE-GUIDE.md, Moving the readers and gateway to the studio](HARDWARE-GUIDE.md#moving-the-readers-and-gateway-to-the-studio). In short, on the Pi `move_gateway.py gateway-key` makes the gateway's entry, you save it here with `AWS_PROFILE=arbor-agent npm run aws -- secret ACCESS_SETUP_GATEWAYS_JSON < gateway-entry.json` (in Windows PowerShell, paste its one line at the hidden prompt instead, as the hardware guide's step 3 explains), and `move_gateway.py apply`, with `--to` set to the stack's **SiteUrl**, points the gateway and every reader at this site. The mini reader also needs a new gateway name and certificate for the studio's network, which means a firmware rebuild and a USB flash (the guide covers it).
 
-If records were moved from the RIT server with the old card key, existing readers and cards keep working once the Pi points here. With a fresh database, first create what the readers belong to: machines under **Equipment** in the staff workspace, rooms as in [§7](#new-studio-database) (the `Collaboratory` building is already there); then add each reader in the website (with its old ID and a reason), give the Pi its new secret with `move_gateway.py reader` (the hardware guide's step 4), finish the move, and only then enroll members' cards.
+The new database doesn't know the readers yet, so first create what they belong to: machines under **Equipment** in the staff workspace, rooms as in [§7](#7-the-studio-database) (the `Collaboratory` building is already there); then add each reader in the website (with its old ID and a reason), give the Pi its new secret with `move_gateway.py reader` (the hardware guide's step 4), finish the move, and only then enroll members' cards.
 
 ## 10. First administrator
 
@@ -344,7 +311,7 @@ If records were moved from the RIT server with the old card key, existing reader
 
 3. Sign out and back in. Give other staff roles from the staff workspace.
 
-It refuses if the account isn't confirmed or an administrator already exists. After a move from the RIT server, the moved records already have the team's administrators: before the export, a team administrator gives the owner's existing account (or a new one) the administrator role on the RIT site; after the move, the owner signs in with it and switches off the team's accounts. If that didn't happen before the export, a team member signs in to the new site with their administrator account and gives the owner the role; arrange this before December 12, 2026, when the team loses access.
+It refuses if the account isn't confirmed or an administrator already exists.
 
 ## 11. Releasing updates
 
@@ -381,10 +348,14 @@ On a live site, first announce a maintenance window and stop member activity, st
 1. **Pick or make a snapshot.** For point-in-time: **RDS → Databases**, the database named under **CloudFormation → arbor → Resources → Database** (`arbor-db`, or after an earlier restore `arbor-db-` and a snapshot name) **→ Actions → Restore to point in time**, launch it as a temporary instance, then **Take snapshot** of it and delete the temporary instance. To restore the same snapshot a second time, copy it to a new short name first; the stack only changes when the name changes. To restore an automatic backup (named `rds:…`), copy it first to a short name (**RDS → Snapshots → Actions → Copy snapshot**): the restored database is named after the snapshot, and long names can exceed AWS's 63-character limit.
 2. **Turn off deletion protection first, in its own update:** **CloudFormation → arbor → Update stack → Make a direct update → Use existing template**, change only **DeletionProtection** to `false`, submit, and wait for `UPDATE_COMPLETE` (a minute or two). This has to be a separate update: protection set in the same update as the restore applies only to the new database, so CloudFormation can't delete the old one. It keeps running outside the stack, and you keep paying for it.
 3. **Restore:** update again with **RestoreFromSnapshot** = the snapshot name and **EmailEnabled** `false`, everything else unchanged except storage: check the snapshot's **Allocated storage** under **RDS → Snapshots**, and if it's larger than **DatabaseStorageGiB** (the database grows itself when it fills up), set **DatabaseStorageGiB** to that size, because a restore can't be smaller than its snapshot (if the tool's settings file sets `DatabaseStorageGiB`, change it there too, or the next deploy puts it back). Email goes off because the snapshot holds the emails that were waiting at that moment, some of which went out afterwards. CloudFormation builds a new database from your snapshot, switches the server to it, then snapshots the old database and deletes it. About 20 minutes (measured November 28, 2026).
-4. **Check the records**, review the emails waiting to go out with the two commands in [§7](#moving-the-existing-records-from-the-rit-server) (cancel any already sent or out of date), then update once more with **DeletionProtection** `true` and **EmailEnabled** back to what it was before the restore (`false` stays `false`). Leave **RestoreFromSnapshot** as it is: clearing it would replace the restored database with an empty one.
+4. **Check the records**, review the emails waiting to go out (below; cancel any already sent or out of date), then update once more with **DeletionProtection** `true` and **EmailEnabled** back to what it was before the restore (`false` stays `false`). Leave **RestoreFromSnapshot** as it is: clearing it would replace the restored database with an empty one.
 5. **Check nothing was left behind:** **RDS → Databases** should list only the restored database (`arbor-db-` and the snapshot's name, for example `arbor-db-arbor-manual-20261129-022319`). If the stack's **Events** say "One or more resources could not be deleted" and the old `arbor-db` is still there, open it → **Modify** → uncheck **Enable deletion protection** → **Apply immediately**, then **Actions → Delete** (keep a final snapshot if you aren't sure).
 
 Anything written after the chosen snapshot is lost. A snapshot from before a release that changed the database won't start with the newer release: restore it with the release that was running when it was taken (its **ImageTag**, which `npm run aws -- status` shows; note it when you take a manual backup), then update as in §11. That release's image must still be in ECR, which keeps the 30 newest; if it's gone, build it again from that release's source package (§6) before restoring. Keep the source package of every release whose backups you keep. The snapshot CloudFormation takes of the old database, and your manual ones, are kept until you delete them under **RDS → Snapshots**.
+
+### Emails waiting to go out
+
+A restored database still holds the emails that were waiting to be sent when its snapshot was taken, and they go out as soon as email is on. In a Session Manager shell on the app server, count them with `sudo arbor psql -c "SELECT kind, count(*) FROM app_notification_outbox WHERE status = 'pending' GROUP BY kind;"`, and list them one by one with `sudo arbor psql -c "SELECT id, kind, userid, COALESCE(worker_v2_due_at, due_at) AS send_at FROM app_notification_outbox WHERE status = 'pending' ORDER BY send_at, id;"`. To cancel all of them: `sudo arbor psql -c "UPDATE app_notification_outbox SET status = 'obsolete', counts_for_sla = false, updated_at = NOW() WHERE status = 'pending';"`; to cancel only some, add `AND id IN (101, 102)` (the IDs you chose) before the closing `;`. Try both on the test setup first.
 
 ## 13. Day-to-day operation
 
@@ -428,8 +399,7 @@ Optional extras: Multi-AZ database (**DatabaseMultiAz**) about +$14; Route 53 ho
 | "explicit deny in a service control policy" | The account's organization blocks that region (or service). Switch the console to a region the account allows, and set `region` in `.local/aws/settings.json` to the same one. The `arbor-agent-access` stack must be in that region too |
 | `settings` didn't fill in `cloudFormationRoleArn` | The `arbor-agent-access` stack is in a different region from the AWS profile. Fix the profile's region (`aws configure --profile arbor-agent`), delete `.local/aws/settings.json` and run `settings` again |
 | Update fails with "Received FAILURE signal" | The **Events** tab shows the end of the new server's setup log as the reason. For the full log, retry and connect to the new server while it runs: `sudo cat /var/log/arbor-bootstrap.log` |
-| "the database is unreachable ... or this release has migrations that are not applied yet" | `npm run aws -- deploy` applies them for you. By hand: on the current server, run `sudo arbor migrate` with the new tag, then update the stack again. On the very first rollout there's no running server to do this on: read the setup error in **Events**, fix the package or the records file, and try the corrected move on a fresh test stack before the real one |
-| `deploy` stops with "a restore only loads into an empty one" | The stack already made a new database. If it's a test setup with nothing you need, delete the stack ([§16](#removing-everything)) and deploy again with `DatabaseSetup` `restore` set from the start. If the site already holds records you need, don't delete anything: set `DatabaseSetup` back to `new` and plan the move with whoever maintains ARBOR |
+| "the database is unreachable ... or this release has migrations that are not applied yet" | `npm run aws -- deploy` applies them for you. By hand: on the current server, run `sudo arbor migrate` with the new tag, then update the stack again. On the very first rollout there's no running server to do this on: read the setup error in **Events**, fix the package, and try again on a fresh test stack before the real one |
 | The site loads, but sign-in and every page with data fail; `/api/health` gives a 504 from CloudFront after 30 seconds | CloudFront can't reach the load balancer. Check that the stack's **CloudFrontPrefixList** is the `com.amazonaws.global.cloudfront.origin-facing` list of the stack's region (**VPC → Managed prefix lists**). |
 | An update finishes with "Update successful. One or more resources could not be deleted" | A replaced database was still deletion-protected (§12 step 2 was skipped). It keeps running outside the stack. Delete it by hand as in §12 step 5 |
 | A failed first setup leaves the stack in `ROLLBACK_COMPLETE` or `ROLLBACK_FAILED`, which can't be updated | Delete it ([§16](#removing-everything)); if the database blocks the delete, open it under **RDS → Databases → Modify**, uncheck **Enable deletion protection**, **Apply immediately**, then delete the stack again. Then fix the cause and run `deploy` again |
@@ -441,26 +411,26 @@ Optional extras: Multi-AZ database (**DatabaseMultiAz**) about +$14; Route 53 ho
 | The site goes down right after a key was saved (the restart reports an error, or the "no healthy app server" alarm arrives) | The app won't start with a malformed key. The tool checks most keys before saving them, but not values edited by hand in **Secrets Manager**. `npm run aws -- server logs 50` names the key; save the right value again. To switch an integration off instead: for email, first set **EmailEnabled** `false` in a stack update, then clear the provider's key; for Stripe, clear `STRIPE_TEST_SECRET_KEY` first, then `STRIPE_STUDIO_WEBHOOK_SECRET`. The server retries every few seconds and picks it up; then `npm run aws -- status`. If the tool printed *Saved* and then said there's no healthy app server, the new value is already saved: wait a few minutes for the app to retry or for AWS to start a replacement server, then check `status` again; if it stays down, look at the app logs and the stack's **Events** |
 | SendGrid webhook 401 | Verification key in `SENDGRID_WEBHOOK_PUBLIC_KEY` doesn't match the one SendGrid shows |
 | Stripe webhook 400 `INVALID_SIGNATURE` | `whsec_` from a different endpoint |
-| Readers stopped after the move | Card key not copied (section 7), or the Pi still points at the RIT server |
+| Readers stopped after the move | The Pi still points at the RIT server, or the readers weren't added again on the new site ([HARDWARE-GUIDE.md](HARDWARE-GUIDE.md#moving-the-readers-and-gateway-to-the-studio), step 4) |
 | CodeBuild fails at `VERSION.txt is missing` | Upload a package made by `scripts/package-source.sh`, not a GitHub download |
 
 More app-level troubleshooting: [BACKEND-GUIDE.md §15](BACKEND-GUIDE.md#15-troubleshooting).
 
 ## 16. Before launch
 
-On November 28, 2026 we ran the whole setup in a real AWS account, using an agent with the limited access in §2, in US East (Ohio): first setup, a release update, a backup restore, a rollback, signed reader and gateway messages from the Orange Pi, and removing everything. The problems that run turned up are fixed in this version. Not tried there: email delivery (no email account was connected; sign-up was confirmed through the database), Stripe, a custom domain, alarm emails, loading the RIT records into the AWS database (tested only against a stand-in database), and the `sudo arbor` commands in a Session Manager shell (the test used the tool). If you're keeping the records, rehearse the move with a practice export before December 12, 2026, with **EmailEnabled** `false`. Before the studio's real launch:
+On November 28, 2026 we ran the whole setup in a real AWS account, using an agent with the limited access in §2, in US East (Ohio): first setup, a release update, a backup restore, a rollback, signed reader and gateway messages from the Orange Pi, and removing everything. The problems that run turned up are fixed in this version. Not tried there: email delivery (no email account was connected; sign-up was confirmed through the database), Stripe, a custom domain, alarm emails, and the `sudo arbor` commands in a Session Manager shell (the test used the tool). Before the studio's real launch:
 
-1. Do one complete test setup, with an agent or by hand, using the CloudFront address or a test domain, and a fresh database with test addresses the studio controls. If you also rehearse loading the RIT records, keep **EmailEnabled** `false` on that copy: it holds real members' addresses and emails that were waiting to go out. Its members' passwords also work and the site is on the internet, so get the owner's approval first, keep it separate from the email test, don't share its address, check the records the same day, and delete it as soon as you're done, including its final, manual and pre-update snapshots (below).
+1. Do one complete test setup, with an agent or by hand, using the CloudFront address or a test domain, and a fresh database with test addresses the studio controls.
 2. Sign up with a real email address and confirm the email arrives. If you want to try payments, make one Stripe test payment here, on the test site. Leave the Stripe keys off the real site: with test keys anyone could "pay" with a test card and get a real membership. Real payments are taken outside ARBOR and recorded at the front desk.
 3. Take a backup and practice restoring it ([§12](#12-backups-and-recovery)); note who did it, when, and what was checked.
-4. Delete the test stack (below), then set up the real one. If you reuse the settings file, set `EmailEnabled` back to `"false"` before moving the RIT records, and update the web address and any other final settings.
-5. **On the real site,** before inviting members: save a copy of the card key (**Secrets Manager →** `arbor/access-card-hash-key` **→ Retrieve secret value**) in the studio's private recovery files, apart from the database backups (no backup or snapshot includes it); check the owner can sign in; if you moved the RIT records, review and cancel the emails still waiting from RIT (§7) before setting **EmailEnabled** `true`; try a new sign-up through the final address, confirm the new alarm subscription, leave Stripe keys out, and check the moved records (member counts, memberships, recent payments). The uploaded copy of the RIT database under `transfer/` in the `SourceBucket` deletes itself after about 30 days; to remove it sooner, an administrator opens the bucket in S3, turns on **Show versions**, and deletes every version of `transfer/arbor-to-aws.dump` (leave `source/` alone). Then delete the spare private copies of the records file, the `arbor-agent` access key (§2; after the reader move if that comes next) and any administrator sign-in the studio isn't keeping for its technical contact.
+4. Delete the test stack (below), then set up the real one. If you reuse the settings file, update the web address and any other final settings.
+5. **On the real site,** before inviting members: save a copy of the card key (**Secrets Manager →** `arbor/access-card-hash-key` **→ Retrieve secret value**) in the studio's private recovery files, apart from the database backups (no backup or snapshot includes it); check the owner can sign in; try a new sign-up through the final address, confirm the new alarm subscription, and leave Stripe keys out. Then delete the `arbor-agent` access key (§2; after the reader move if that comes next) and any administrator sign-in the studio isn't keeping for its technical contact.
 
 ### Removing everything
 
 Deleting a stack is permanent and only a person with administrator access can do it; the agent's limited access can't. In this order:
 
-1. **Keep what you need.** Deleting the stack deletes its secrets **immediately** (no recovery window), including the **card key**: without it, cards and readers enrolled on this site can't be used anywhere else. Copy it first if you might need it (**Secrets Manager → arbor/access-card-hash-key → Retrieve secret value**). The database gets a final snapshot automatically. If this is the test run before the real site and you moved the RIT records, also keep the records file and the card key file until the real site is running and checked; the real site needs its own email key and webhook token too.
+1. **Keep what you need.** Deleting the stack deletes its secrets **immediately** (no recovery window), including the **card key**: without it, cards and readers enrolled on this site can't be used anywhere else. Copy it first if you might need it (**Secrets Manager → arbor/access-card-hash-key → Retrieve secret value**). The database gets a final snapshot automatically. If this is the test run before the real site, the real site needs its own email key and webhook token.
 2. **Turn off deletion protection:** **CloudFormation → arbor → Update stack → Make a direct update → Use existing template**, set **DeletionProtection** `false`, submit, wait for `UPDATE_COMPLETE`.
 3. **Empty both buckets:** in **S3**, select `arbor-sitebucket-…` → **Empty**, confirm; then the same for `arbor-sourcebucket-…` (it keeps old versions of each file, and **Empty** removes those too). CloudFormation can't delete a bucket that still holds anything.
 4. **Delete the stack:** **CloudFormation → arbor → Delete**. About 15 minutes. If it ends in `DELETE_FAILED`, the **Events** tab names what's left; fix that (usually step 3) and delete again.
@@ -476,6 +446,6 @@ If the real stack was deleted (by mistake, or to stop the costs) and you kept th
 1. If `arbor-agent-access` was removed too, create it, the `arbor-agent` user and the profile again (§2). Move the old settings file aside, run `AWS_PROFILE=arbor-agent npm run aws -- settings`, and copy your previous site choices into the new file, keeping its new role and boundary values. Then set ARBOR up again as a new site (§2, or §5–§8) with **DatabaseSetup** `new` and **EmailEnabled** `false`, using the source package of the release that was running.
 2. Restore the final snapshot over it as in [§12](#restore-the-database).
 3. Put the saved card key back: `AWS_PROFILE=arbor-agent npm run aws -- card-key --replace-running < card-key.txt` (by hand: edit `arbor/access-card-hash-key` in Secrets Manager, then `sudo arbor restart`).
-4. Save the email and gateway keys again (§9), review the waiting emails (§7) before turning email on, and unless you use your own domain, update the site address in the email webhook and on the gateway (the AWS address changes). Everyone signs in again once.
+4. Save the email and gateway keys again (§9), review the waiting emails ([§12](#emails-waiting-to-go-out)) before turning email on, and unless you use your own domain, update the site address in the email webhook and on the gateway (the AWS address changes). Everyone signs in again once.
 
 This combines steps that are each documented above; the whole sequence hasn't been run end to end.

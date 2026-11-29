@@ -87,9 +87,9 @@ A snapshot taken before a release changed the database can only be restored with
 
 Decide with whoever runs the website how much recent data you could afford to lose and how quickly the site has to be back after a failure. We haven't set those targets for you. As set up, you can go back to any minute in the last 14 days. Restoring a saved backup took about 20 minutes in our test; going back to a chosen minute has extra steps, wasn't tested, and is best planned as an hour or more. Whoever runs the website does it in the AWS console. Decide too whether you want copies of backups in another AWS region or account (copies outside AWS need separate export work).
 
-### Moving the records from RIT
+### Starting the studio's database
 
-At RIT, test, demonstration and real records are kept in different places, and the database names don't tell you which is which. Before anything is moved, and before December 12, 2026, we'll agree with you which records are real. The move copies the whole RIT database, so test accounts we agree to drop are closed on the new site afterwards, before launch. The move copies the database once, from one export; anything changed at RIT afterwards isn't carried over. Pay particular attention to accounts, card enrollments, payment references and waiver versions when you check the result.
+The RIT server only ever held our test and demonstration accounts, so nothing is copied from it. Your site starts with a new database holding the starting plans, studios, equipment, terms of service, certifications and class templates (document 2, section 7), and members sign up on it themselves.
 
 ### Who does what
 
@@ -114,8 +114,7 @@ All of these are in **Setting Up ARBOR on AWS**:
 
 | Task | Section |
 | --- | --- |
-| Start with an empty database | 7, "New studio database" |
-| Move the existing records from RIT | 7, "Moving the existing records". Before going live, compare member counts, memberships, policies, certifications and recent payments with the RIT site |
+| Start the studio's database | 7 |
 | Apply an update | 11. A snapshot is taken first; check the result and the site afterwards |
 | Restore a backup | 12. Then check the records listed in section 4 above, and write down what was restored, by whom and when |
 
@@ -123,7 +122,7 @@ All of these are in **Setting Up ARBOR on AWS**:
 
 | Item | What to settle |
 | --- | --- |
-| Records and ownership | Which records are real, which to keep, who owns the hosting, and who may run it |
+| Ownership | Who owns the hosting, and who may run it |
 | Policies | Membership terms, prices, permissions, waiver wording and training requirements. Waivers and certifications last 365 days; changing that needs a software change |
 | Backups | Who looks after them, how long they're kept, whether there are copies in another AWS region or account, and your recovery targets. Do one practice restore on AWS, and note who did it, when, from which snapshot and release, and what they checked |
 | Payments | Payments staff record in ARBOR are notes of money taken outside it. Stripe is in test mode in this release, so no real cards are charged |
@@ -131,7 +130,7 @@ All of these are in **Setting Up ARBOR on AWS**:
 | Launch and rollback | Who runs the launch and when, who can call a rollback, and what would trigger one |
 | Staff training | Who trained staff, and who has practiced issuing memberships, recording payments, and checking waivers and training |
 | Support | Who handles updates, backups, restores and staff questions, and how to reach them. Confirm the next maintainer has the source code |
-| Sign-off | Check moved records, permissions, reports and everyday tasks. Sign off the card readers separately, at the studio |
+| Sign-off | Check permissions, reports and everyday tasks. Sign off the card readers separately, at the studio |
 
 ### Where to look in the source code
 
@@ -142,4 +141,3 @@ For whoever maintains ARBOR next, these files hold the details behind this overv
 - `docs/rbac.md` and `backend/src/passwords.ts`: permissions and password hashing
 - `docs/AWS-DEPLOYMENT.md`, `deploy/aws/arbor.yaml` and `deploy/aws/host/arbor`: the AWS database, backups, updates and restores
 - `docs/PRIMARY-VERIFICATION.md` (September 8), `docs/hosting/VALIDATION.md` (October 16) and `docs/reviews/load-testing-2026-11-11/` (November 11): the test results above
-- `docs/UNIFIED-ENVIRONMENT.md`: where the different sets of records live at RIT

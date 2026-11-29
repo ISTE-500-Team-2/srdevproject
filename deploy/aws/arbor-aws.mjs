@@ -1,6 +1,6 @@
 // ARBOR on AWS, run from your computer: set up, release, check and operate the CloudFormation
 // stack in deploy/aws/arbor.yaml. Written so an AI agent can run every step without a person,
-// and stops with "NEEDS A PERSON" where only a person can act (accounts, decisions, data from RIT).
+// and stops with "NEEDS A PERSON" where only a person can act (accounts, decisions, keys).
 //
 //   npm run aws -- help
 //
@@ -427,7 +427,7 @@ async function cmdSettings() {
   - parameters.AppTimeZone: the studio's time zone (pre-filled America/New_York)
   - parameters.AlertEmail: who gets health alarms
   - parameters.DomainName (+ HostedZoneId if its DNS is in Route 53, else CertificateArn): or leave blank to use the CloudFront address
-  - parameters.DatabaseSetup: "new", or "restore" with RestoreDumpKey to move the RIT records
+  - parameters.DatabaseSetup: "new", or "restore" with RestoreDumpKey to load a database dump (the studio uses "new")
 ${settings.cloudFormationRoleArn ? '' : '  - cloudFormationRoleArn and parameters.RolePermissionsBoundary: filled in automatically when the arbor-agent-access stack exists (AWS-DEPLOYMENT.md §2); rerun after deleting this file if you create it later\n'}`.trimEnd());
   return 0;
 }
@@ -512,18 +512,18 @@ async function cmdDeploy(given) {
 
   const running = stack.params.ImageTag;
   if (running && p.DatabaseSetup === 'restore' && stack.params.DatabaseSetup !== 'restore')
-    throw new NeedsPerson('The settings now say DatabaseSetup "restore", but this stack already made a new database, and a restore only loads into an empty one. To move the RIT records, a person deletes this stack (AWS-DEPLOYMENT.md §16, "Removing everything") and the agent deploys again with "restore" set from the start. Otherwise set DatabaseSetup back to "new".');
+    throw new NeedsPerson('The settings now say DatabaseSetup "restore", but this stack already made a new database, and a restore only loads into an empty one. To load the dump, a person deletes this stack (AWS-DEPLOYMENT.md §16, "Removing everything") and the agent deploys again with "restore" set from the start. Otherwise set DatabaseSetup back to "new".');
   if (!running) {
     if (p.DatabaseSetup === 'restore' && p.EmailEnabled === 'true')
-      throw new NeedsPerson('The RIT records include emails that were waiting to go out, and with EmailEnabled "true" they would be sent as soon as the site starts. Set EmailEnabled to "false" for the move; a person reviews the waiting emails (AWS-DEPLOYMENT.md §7) before email is turned on.');
+      throw new NeedsPerson('A database dump can include emails that were waiting to go out, and with EmailEnabled "true" they would be sent as soon as the site starts. Set EmailEnabled to "false" for the restore; a person reviews the waiting emails (AWS-DEPLOYMENT.md §12, "Emails waiting to go out") before email is turned on.');
     if (p.DatabaseSetup === 'restore') {
       step('Checking what the restore needs');
       // Listing needs no permission to read member data, unlike opening the file.
       const listed = aws(['s3api', 'list-objects-v2', '--bucket', stack.outputs.SourceBucket, '--prefix', p.RestoreDumpKey]);
-      if (!(listed.Contents ?? []).some((o) => o.Key === p.RestoreDumpKey)) throw new NeedsPerson(`The database dump isn't uploaded yet (${p.RestoreDumpKey}). A team member exports it from the RIT server (AWS-DEPLOYMENT.md §7); then: npm run aws -- upload-dump <file>`);
+      if (!(listed.Contents ?? []).some((o) => o.Key === p.RestoreDumpKey)) throw new NeedsPerson(`The database dump isn't uploaded yet (${p.RestoreDumpKey}). Upload it with: npm run aws -- upload-dump <file>`);
       const card = aws(['secretsmanager', 'describe-secret', '--secret-id', stack.outputs.CardKeySecret]);
       if (!card.LastChangedDate || new Date(card.LastChangedDate) - new Date(card.CreatedDate) < 60000)
-        throw new NeedsPerson('The card key from the RIT site isn\'t copied yet. A team member copies ACCESS_CARD_HASH_KEY from the RIT server into a file; then: npm run aws -- card-key < that-file. If you already saved it within a minute of this stack being created, save the same key again.');
+        throw new NeedsPerson('The card key from the site the dump came from isn\'t copied yet. Save its ACCESS_CARD_HASH_KEY value in a file; then: npm run aws -- card-key < that-file. If you already saved it within a minute of this stack being created, save the same key again.');
       say('  Dump uploaded and card key set.');
     }
   } else if (running !== tag) {
@@ -558,7 +558,7 @@ function printNextSteps(stack, p, integrations) {
   if (p.DomainName && !p.HostedZoneId) steps.push(`DNS: add a CNAME from ${p.DomainName} to ${stack.outputs.CloudFrontDomain} at the domain's DNS provider (a person, unless the agent has access there).`);
   const email = emailService(p);
   if (p.EmailEnabled !== 'true' && p.DatabaseSetup === 'restore')
-    steps.push('Before email goes on: the moved RIT records include emails that were waiting to go out. A person reviews them and cancels unwanted ones (AWS-DEPLOYMENT.md §7, "Moving the existing records"); ask them to confirm before setting EmailEnabled "true".');
+    steps.push('Before email goes on: the restored records may include emails that were waiting to go out. A person reviews them and cancels unwanted ones (AWS-DEPLOYMENT.md §12, "Emails waiting to go out"); ask them to confirm before setting EmailEnabled "true".');
   if (p.EmailEnabled !== 'true') steps.push(`Email (sign-up needs it): a person opens a ${email.name} account and verifies the sender (AWS-DEPLOYMENT.md §9, ${email.name}); save the key with \`npm run aws -- secret ${email.key} < file\`, set EmailEnabled "true" in settings and deploy again.`);
   else if (!integrations[email.webhookKey]) steps.push(email.name === 'Brevo'
     ? `Email delivery tracking: make a random token (openssl rand -hex 32 > brevo-webhook-token.txt), save it with npm run aws -- secret BREVO_WEBHOOK_TOKEN < brevo-webhook-token.txt, then a person adds the transactional webhook ${stack.outputs.SiteUrl}/api/webhooks/brevo in Brevo with that token as Bearer authentication (AWS-DEPLOYMENT.md §9, Brevo)`
@@ -706,7 +706,7 @@ async function cmdCardKey(flags) {
   if (!stack) throw new Failed('No stack yet. Run deploy first (it stops before the servers start when the card key is missing).');
   if (stack.params.ImageTag && !flags.includes('--replace-running'))
     throw new NeedsPerson('The site is already running with its card key. Replacing it makes every enrolled card and reader stop working until re-enrolled. Only a person decides that; rerun with --replace-running if they do.');
-  // Take just the value from a line copied out of the RIT env file, with or without quotes.
+  // Take just the value from a line copied out of an env file, with or without quotes.
   const value = (await readSecretInput('ACCESS_CARD_HASH_KEY')).trim().replace(/^(export\s+)?ACCESS_CARD_HASH_KEY\s*=\s*/, '').replace(/^(['"])(.*)\1$/, '$2');
   if (value.length < 32) throw new Failed('The card key must be at least 32 characters.');
   withSecretFile(value, (url) => aws(['secretsmanager', 'put-secret-value', '--secret-id', stack.outputs.CardKeySecret, '--secret-string', url]));
@@ -728,7 +728,7 @@ async function cmdUploadDump(file) {
   if (!stack) throw new Failed('No stack yet. Run deploy first; it creates the bucket and stops when it needs the dump.');
   const key = `transfer/${path.basename(file).replace(/[^A-Za-z0-9._-]/g, '-')}`;
   aws(['s3', 'cp', '--only-show-errors', file, `s3://${stack.outputs.SourceBucket}/${key}`], { json: false });
-  say(`Uploaded to ${key} (deleted automatically after 30 days). In settings set "DatabaseSetup": "restore" and "RestoreDumpKey": "${key}". It holds member data: keep one private copy until the real site is running and checked (it can't be exported again once RIT's server is gone), and delete any others.`);
+  say(`Uploaded to ${key} (deleted automatically after 30 days). In settings set "DatabaseSetup": "restore" and "RestoreDumpKey": "${key}". It holds member data: keep one private copy until the real site is running and checked and delete any others.`);
   return 0;
 }
 
@@ -745,8 +745,8 @@ const HELP = `ARBOR on AWS. Usage: npm run aws -- <command>
   server <command> [arg]   run on the app server: status, logs [N], restart, backup,
                            check-migrations [tag], migrate <tag>, promote-owner <email>
   secret <NAME> < file     save an integration key (${INTEGRATION_KEYS.join(', ')})
-  card-key < file          save ACCESS_CARD_HASH_KEY copied from the RIT site (when deploy stops and asks for it)
-  upload-dump <file>       upload a pg_dump -Fc file of the RIT database for DatabaseSetup "restore"
+  card-key < file          save the card key from a file (restoring a removed site, or when deploy stops and asks for it)
+  upload-dump <file>       upload a pg_dump -Fc file of an ARBOR database for DatabaseSetup "restore"
 
 Exit codes: 0 done, 1 failed, 3 a person needs to act (the message says what).
 Guide: docs/AWS-DEPLOYMENT.md`;
