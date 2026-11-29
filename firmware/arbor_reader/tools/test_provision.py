@@ -136,6 +136,19 @@ class ProvisionTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "couldn't save it"):
             provision.provision(reader, "Studio", bytearray(b"pw"))
 
+    def test_a_board_that_does_not_restart_is_asked_for_the_prompt(self):
+        # The mini's built-in USB may not restart when the port opens: no banner at all.
+        reader = FakeReader("", CONNECTED)
+        started = __import__("time").monotonic()
+        self.assertEqual(provision.provision(reader, "Studio", bytearray(b"pw")), "192.0.2.9")
+        self.assertEqual(reader.written[0], provision.COMMAND)
+        self.assertLess(__import__("time").monotonic() - started, 10)
+
+    def test_an_address_from_the_old_network_is_not_taken_as_the_result(self):
+        reader = FakeReader("READY_FOR_WIFI\r\n", "WIFI_CONNECTING\r\nIP=192.0.2.50\r\nNFC_WEB_READY\r\n")
+        reader.output = bytearray(b"IP=10.0.0.9\r\nREADY_FOR_WIFI\r\n")
+        self.assertEqual(provision.provision(reader, "Studio", bytearray(b"pw")), "192.0.2.50")
+
     def test_hostname_rules_match_the_firmware(self):
         for name in ["nfc-reader", "a", "nfc-reader-mini2", "x" * 32]:
             provision.validate_hostname(name)

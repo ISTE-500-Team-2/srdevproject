@@ -115,8 +115,24 @@ def set_link_key(connection, key: str) -> None:
         raise RuntimeError("The reader refused the link key")
 
 
-def wait_for_boot(connection) -> None:
-    wait_for(connection, time.monotonic() + 25, lambda line: line.startswith(BOOT_MARKERS))
+def wait_for_boot(connection, quiet_after: float = 3.0) -> str | None:
+    """Wait for the boot banner if opening the port restarted the board.
+
+    Opening the port restarts most boards (the DTR/RTS auto-reset), but the mini's built-in USB
+    may not. The firmware accepts commands at any time, so after a few quiet seconds go ahead.
+    """
+    start = time.monotonic()
+    while time.monotonic() - start < quiet_after:
+        line = read_line(connection, min(time.monotonic() + 0.5, start + quiet_after))
+        if line is None:
+            continue
+        print(line, flush=True)
+        if line.startswith(BOOT_MARKERS):
+            return line
+        quiet_after = max(quiet_after, time.monotonic() - start + 3.0)  # still booting: keep listening
+        if time.monotonic() - start > 25:
+            break
+    return None
 
 
 def set_hostname(connection, hostname: str, domain: str | None = None) -> None:
@@ -131,9 +147,7 @@ def set_hostname(connection, hostname: str, domain: str | None = None) -> None:
 
 
 def provision(connection, ssid: str, password: bytearray) -> str:
-    # Opening the port reset the board; wait for it to finish booting.
-    marker = wait_for(connection, time.monotonic() + 25,
-                      lambda line: line.startswith(BOOT_MARKERS))
+    marker = wait_for_boot(connection)
     if marker != "READY_FOR_WIFI":
         connection.write(COMMAND)
         connection.flush()
@@ -145,13 +159,16 @@ def provision(connection, ssid: str, password: bytearray) -> str:
 
     deadline = time.monotonic() + 50
     ip_address = None
+    connecting = False  # an address printed before this belongs to the old network
     while True:
         line = wait_for(connection, deadline, lambda _line: True)
+        if line.startswith("WIFI_CONNECTING"):
+            connecting = True
         if line.startswith(FAILURES):
             raise RuntimeError(f"{line}: check the network name and password, and that it's a 2.4 GHz network")
         if line.startswith(NOT_SAVED):
             raise RuntimeError(f"{line}: the reader joined the network but couldn't save it, so it would forget it at the next restart. Run this again; if it repeats, reflash the reader")
-        if line.startswith("IP="):
+        if line.startswith("IP=") and connecting:
             ip_address = line.removeprefix("IP=")
         elif line == "NFC_WEB_READY" and ip_address:
             return ip_address

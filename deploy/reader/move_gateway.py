@@ -685,7 +685,7 @@ def cmd_apply(args, found):
     print_check(results)
     if not all(r['ok'] for r in results):
         raise Stop(PERSON, 'The files point at the new site, but the checks above failed. Fix them on the website '
-                           f'(or the network), then run: python3 {Path(__file__).name} check')
+                           f'(or the network), then run: {sys.executable} {Path(__file__).name} check')
     return DONE
 
 

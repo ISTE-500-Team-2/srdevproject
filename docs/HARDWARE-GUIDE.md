@@ -29,7 +29,7 @@ We recommend doing reader setup with an AI coding agent (Claude Code, Codex, Cur
 |---|---|
 | Wires the reader ([§3](#3-wiring)) and plugs it into the agent's computer by USB | Finds the port, checks it's the right chip, backs up the whole chip, flashes 1.9.1 and checks the image against `SHA256SUMS` ([§5](#5-reader-firmware)) |
 | Gives the reader a fixed address: a DHCP reservation on the studio router (at RIT, a device registration), by the MAC address the agent reads from the chip. Tells the agent the Wi-Fi network's name | Sets the hostname, and walks the person through the Wi-Fi password: they type it at `provision.py`'s prompt, or save it in a private file for `--password-file` |
-| Creates the reader in the website (Reader access → Add reader → *Advanced manual setup*) and saves the backend secret in a file | Generates the link key, loads it over USB, and writes the Pi's controller config or profile ([§7](#7-adding-another-reader)). The person sets up the agent's SSH access to the Pi |
+| Creates the reader in the website (Reader access → Readers → Add reader → *Advanced manual setup*) and saves the backend secret in a file | Generates the link key, loads it over USB, and writes the Pi's controller config or profile ([§7](#7-adding-another-reader)). The person sets up the agent's SSH access to the Pi |
 | Taps cards and watches the LEDs | Runs the checks in [§8](#8-verification) and reads the statuses back |
 
 A prompt to start with:
@@ -352,7 +352,7 @@ Update the controller **before** flashing a reader to a new protocol version (se
 
 ### What the website's Add reader flow supports
 
-**Reader access → Add reader** (admins only) pairs a mini reader (ESP32-C3) plugged into the Pi by USB: it backs up the chip, sets Wi-Fi, creates the reader's keys, and verifies a heartbeat. Steps are in [reader-guided-setup.md](reader-guided-setup.md).
+**Reader access → Readers → Add reader** (admins only) pairs a mini reader (ESP32-C3) plugged into the Pi by USB: it backs up the chip, sets Wi-Fi, creates the reader's keys, and verifies a heartbeat. Steps are in [reader-guided-setup.md](reader-guided-setup.md).
 
 It accepts minis running firmware `1.7.1-c3-*` or `1.9.1` (`deploy/reader/setup_usb.py`). At the studio, flash the mini with the studio build first (see [Moving the readers and gateway to the studio](#moving-the-readers-and-gateway-to-the-studio), step 5); the released image only finds the Pi at RIT. Other versions, and all big readers, are refused with `unsupported_firmware`. **The 1.9.1 path is tested against the firmware's own serial and gateway messages in unit tests (`deploy/reader/test_setup_arbor.py`), but has not yet been run on a real reader.** Check the first guided setup on a real reader with the checks in [§8](#8-verification).
 
@@ -367,7 +367,7 @@ We haven't run this sequence end to end on a brand-new reader yet, so check each
 3. **Flash 1.9.1** for the right board (section 5). At the studio, a mini needs the studio build from step 5 of the move (with the studio's gateway name), not the released `dist/1.9.1` mini image, which only finds the Pi at RIT.
 4. **Set Wi-Fi and the hostname** with `provision.py` (§5; the agent walks the person through the Wi-Fi password).
 5. **Create the link key and load it over USB:** `(umask 077; openssl rand -hex 32 > link.key)`, then `python3 provision.py --port PORT --skip-wifi --link-key link.key`. It never prints the key and fails if the reader refuses it. Keep `link.key` as an owner-only file on the Pi (the controller config or the gateway profile points at it, step 7), and delete other copies.
-6. **Create the reader in the website:** Reader access → Add reader → *Advanced manual setup*. Choose its building, room and machine. Save the backend secret it shows into an owner-only file on the Pi.
+6. **Create the reader in the website:** Reader access → Readers → Add reader → *Advanced manual setup*. Choose its building, room and machine. Save the backend secret it shows into an owner-only file on the Pi.
 7. **Connect it to the Pi:**
    - *Big-style (Pi calls the reader):* run another copy of `wifi_controller.py` with its own config (section 6) and its own user service. Keep the `arbor-` prefix in the service name, so `move_gateway.py` finds its config later:
 
@@ -412,7 +412,7 @@ An AI agent can do all of the computer work. A person carries the hardware, plug
 
 **The computer for the readers**
 
-A Mac or Linux computer (or an AI agent on one) with the unzipped source package, Python 3 and OpenSSL. In a Python virtual environment, install `pyserial` and `esptool>=5,<6`. For the mini's rebuild (step 5), also install Arduino CLI, then `arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json`, `arduino-cli core update-index`, and the core and libraries listed in [§5](#build). Work from `firmware/arbor_reader`. To find a reader's port, unplug and replug it and see which port appears; if none does, try another cable. Close any serial monitor before flashing or setting Wi-Fi. On Linux, a "permission denied" on the port means your user needs serial-port access (the `dialout` group).
+A Mac or Linux computer (or an AI agent on one) with the unzipped source package, Python 3 and OpenSSL. In a Python virtual environment, install `pyserial` and `esptool>=5,<6`. For the mini's rebuild (step 5), also install Arduino CLI, then `arduino-cli config init`, `arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json`, `arduino-cli core update-index`, and the core and libraries listed in [§5](#build). Work from `firmware/arbor_reader`. To find a reader's port, unplug and replug it and see which port appears; if none does, try another cable. Close any serial monitor before flashing or setting Wi-Fi. On Linux, a "permission denied" on the port means your user needs serial-port access (the `dialout` group).
 
 **Before you start**
 
@@ -438,7 +438,7 @@ A Mac or Linux computer (or an AI agent on one) with the unzipped source package
    Copy `gateway-entry.json` privately (for example with `scp` over the studio network) to the computer that runs the AWS tool, and from its unzipped package folder run `npm run aws -- secret ACCESS_SETUP_GATEWAYS_JSON < gateway-entry.json`. That replaces the site's whole gateway list, which is right for the one Pi; with more than one gateway, put all their entries in one list. If the upload or the app restart fails, run it again with the same file; don't run `gateway-key` again, because that makes a new key. Delete the file on both computers once step 4's check passes.
 4. **Check, then move the Pi to the AWS site.** `$PY move_gateway.py check --to https://SITE` must pass for the gateway and every reader.
 
-   For each reader it says the site doesn't know (a fresh database): add it in the website (**Reader access → Add reader → Advanced manual setup**, same building, room or machine; in **Reader ID** type the reader's old ID, the name after `reader` in `check`'s output, such as `arbor-pi-01-prod`), save the secret it shows once into a one-line file on the Pi, and run `$PY move_gateway.py reader --config <profile or controller file from plan> --id <new reader ID> --secret-file <file> --to https://SITE`, then delete the file.
+   For each reader it says the site doesn't know (a fresh database): add it in the website (**Reader access → Readers → Add reader → Advanced manual setup**, same building, room or machine; in **Reader ID** type the reader's old ID, the name after `reader` in `check`'s output, such as `arbor-pi-01-prod`), save the secret it shows once into a one-line file on the Pi, and run `$PY move_gateway.py reader --config <profile or controller file from plan> --id <new reader ID> --secret-file <file> --to https://SITE`, then delete the file.
 
    If `check` names a reader you no longer have, move its `profiles/usb-….json` file out of the `profiles` folder instead of adding or switching it on.
 
@@ -461,7 +461,7 @@ To undo the whole move, write each reader's pre-move backup back over USB (`espt
 | Reader identifies | `reader_admin.py --config <file> identify` | LEDs chase for 10 s |
 | Pi services | `systemctl --user status arbor-reader-network arbor-reader-setup arbor-classic-demo-wifi` | `active (running)` |
 | Pi sees the reader | Controller status file / `profiles/usb-*.status` | `"esp32": {"state": "ready"}`, `"backendReachable": true` |
-| Backend sees the reader | Website → Reader access → reader list and Reader health | Online (heard from within 45 s), firmware version shown |
+| Backend sees the reader | Website → **Reader access → Readers**, and each reader's health | *Working* (mini) or *Online* (big), heard from within 45 s. Firmware 1.9.1 minis and `wifi_controller.py` don't report a version here, so the firmware shows as —. For the big reader, *Online* only means the Pi is talking to the website; check the controller status file above to confirm the Pi reaches the reader |
 | Idle state | Look at the reader | Red steady |
 | Allowed card | Tap a card belonging to an active member allowed on that machine | Red blink, then green for up to 2 s; the tap appears under Recent taps |
 | Denied card | Tap an unenrolled card, or one whose membership has expired | Red flashes, no green, no check-in |
