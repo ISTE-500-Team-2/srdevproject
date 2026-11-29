@@ -758,8 +758,9 @@ def cmd_gateway_key(args, found):
         raise Stop(FAILED, f'Could not write {secret_file} ({error.strerror}); nothing changed.') from None
     print(f'Wrote {out}')
     print('Next: copy it to the computer that runs the AWS tool and run there')
-    print(f'  npm run aws -- secret ACCESS_SETUP_GATEWAYS_JSON < {out.name}')
-    print(f'then delete {out.name} on both computers.')
+    print(f'  AWS_PROFILE=arbor-agent npm run aws -- secret ACCESS_SETUP_GATEWAYS_JSON < {out.name}')
+    print(f'Keep {out.name} on both computers until "check --to" passes: if the upload or the restart fails,')
+    print('run it again with the same file (running gateway-key again makes a new key). Then delete both copies.')
     # setup_agent reads the key only when it starts; setup_gateway never reads it.
     agents = sorted(u for u in host.units if 'setup_agent.py' in found.scripts.get(u, ()))
     running = [u for u in agents if found.active.get(u)]

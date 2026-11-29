@@ -153,7 +153,7 @@ python3 tools/build.py --out DIR mini   # one board, into DIR (dist/ untouched)
 USB flashing writes only the application and never erases NVS (saved Wi-Fi and the link key). Back up the whole chip first.
 
 ```bash
-esptool --chip esp32 --port PORT read-flash 0 0x400000 reader-backup.bin
+(umask 077; esptool --chip esp32 --port PORT read-flash 0 0x400000 reader-backup.bin)   # private: it holds Wi-Fi and link keys
 esptool --chip esp32 --port PORT erase-region 0xe000 0x2000      # otadata: boot slot 0
 esptool --chip esp32 --port PORT write-flash 0x10000 dist/1.9.1/arbor-reader-1.9.1-big.bin
 ```
@@ -213,7 +213,7 @@ python3 tools/gateway_trust.py show
 5. **Back up and flash the mini over USB**, as in [Flash](#flash), with `--chip esp32c3` and the new image. Wi-Fi, the link key and the hostname stay in NVS, and the Pi's reader profile stays valid.
 
    ```bash
-   esptool --chip esp32c3 --port PORT read-flash 0 0x400000 mini-backup.bin
+   (umask 077; esptool --chip esp32c3 --port PORT read-flash 0 0x400000 ~/arbor-reader-backups/mini-before-studio-build.bin)
    esptool --chip esp32c3 --port PORT erase-region 0xe000 0x2000
    esptool --chip esp32c3 --port PORT write-flash 0x8000 ~/arbor-mini-studio/mini-partitions.bin 0x10000 ~/arbor-mini-studio/arbor-reader-1.9.1-mini.bin
    ```
@@ -229,7 +229,7 @@ python3 tools/gateway_trust.py show
    - On the mini, `http://<mini IP>/api/status` shows `direct_gateway.endpoint` as the new URL, `clock_ready: true`, a small `last_reply_age_ms` and rising `polls`. `reason: waiting_wifi_key_or_clock` means no Wi-Fi, no saved link key, or no network time: check Wi-Fi, the link key (`provision.py --skip-wifi --link-key`), and that it can reach `time.cloudflare.com`, `pool.ntp.org` or `time.google.com`. A link key that doesn't match the Pi's profile shows as `https_or_reply_invalid` instead. `https_or_reply_invalid` means the TLS check or the signed reply failed, for example because the Pi still serves the old certificate.
    - The website's Reader access page shows the reader online, and a test badge tap gets a decision.
 
-**One certificate at a time.** The old certificate keeps working until the mini is reflashed. A reflashed mini trusts only the new one. Between steps 5 and 6 the mini shows the yellow fault blink, so do them together. To roll back, put the old `tls_cert`/`tls_key` back, restart the gateway, and flash `dist/1.9.1/arbor-reader-1.9.1-mini.bin` at `0x10000` after erasing `otadata`, as in [Flash](#flash); or restore the whole-chip backup at offset 0 (`esptool --chip esp32c3 --port PORT write-flash 0 mini-backup.bin`). The released image finds the Pi only as `arbor.device.rit.edu`, so off RIT's network the rollback also needs a local DNS entry for that name pointing at the Pi. For a renewal under the **same** name, you can avoid the gap: build with `--also-trust` and the current certificate, flash, then switch the Pi.
+**One certificate at a time.** The old certificate keeps working until the mini is reflashed. A reflashed mini trusts only the new one. Between steps 5 and 6 the mini shows the yellow fault blink, so do them together. To roll back, put the old `tls_cert`/`tls_key` back, restart the gateway, and flash `dist/1.9.1/arbor-reader-1.9.1-mini.bin` at `0x10000` after erasing `otadata`, as in [Flash](#flash); or restore the whole-chip backup at offset 0 (`esptool --chip esp32c3 --port PORT write-flash 0 ~/arbor-reader-backups/mini-before-studio-build.bin`). The released image finds the Pi only as `arbor.device.rit.edu`, so off RIT's network the rollback also needs a local DNS entry for that name pointing at the Pi. For a renewal under the **same** name, you can avoid the gap: build with `--also-trust` and the current certificate, flash, then switch the Pi.
 
 ```bash
 python3 tools/gateway_trust.py write-header --cert new.crt --also-trust old.crt --url https://arbor.device.rit.edu:18443/v1/poll

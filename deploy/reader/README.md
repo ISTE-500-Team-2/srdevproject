@@ -58,9 +58,10 @@ PY=../venv/bin/python
 $PY move_gateway.py plan --to https://NEW-SITE          # what would change; writes nothing (--json too)
 $PY move_gateway.py gateway-key --out ~/gateway-entry.json
 #   on the computer that runs the AWS tool:
-#   npm run aws -- secret ACCESS_SETUP_GATEWAYS_JSON < gateway-entry.json
-#   then delete gateway-entry.json on both computers
-$PY move_gateway.py check --to https://NEW-SITE         # optional: does the new site accept the gateway and readers?
+#   AWS_PROFILE=arbor-agent npm run aws -- secret ACCESS_SETUP_GATEWAYS_JSON < gateway-entry.json
+#   (if the upload or restart fails, retry with the same file; gateway-key again makes a new key)
+$PY move_gateway.py check --to https://NEW-SITE         # does the new site accept the gateway and readers?
+#   once it passes, delete gateway-entry.json on both computers
 $PY move_gateway.py apply --to https://NEW-SITE
 $PY move_gateway.py check                               # any time later
 ```
