@@ -4,7 +4,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -56,10 +56,11 @@ const patch = (change) => writeFileSync(path.join(dir, 'state.json'), JSON.strin
 function writeSettings(parameters = {}) {
   writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ ...defaultSettings, parameters: { ...defaultSettings.parameters, StudioContactEmail: 'owner@studio.example', ...parameters } }));
 }
-function run(args, input, cwd) {
+function run(args, input, cwd, extraEnv = {}, script = tool, copyTo) {
+  if (copyTo) writeFileSync(path.join(copyTo, 'arbor-aws.mjs'), readFileSync(tool));
   return new Promise((resolve) => {
-    const child = execFile(process.execPath, [tool, ...args], { cwd,
-      env: { ...process.env, AWS_REGION: '', AWS_DEFAULT_REGION: '', ARBOR_AWS_CLI: fake, FAKE_AWS_STATE: path.join(dir, 'state.json'), ARBOR_AWS_SETTINGS: path.join(dir, 'settings.json'), ARBOR_AWS_POLL_MS: '1', ARBOR_AWS_HEALTH_BASE: healthBase },
+    const child = execFile(process.execPath, [script, ...args], { cwd,
+      env: { ...process.env, AWS_REGION: '', AWS_DEFAULT_REGION: '', ARBOR_AWS_CLI: fake, FAKE_AWS_STATE: path.join(dir, 'state.json'), ARBOR_AWS_SETTINGS: path.join(dir, 'settings.json'), ARBOR_AWS_POLL_MS: '1', ARBOR_AWS_HEALTH_BASE: healthBase, ...extraEnv },
     }, (error, stdout, stderr) => resolve({ code: error ? error.code : 0, out: stdout + stderr }));
     child.stdin.end(input ?? '');
   });
@@ -393,6 +394,26 @@ test('a package is deployed by its own copy of the tool, with this folder\'s set
   assert.match(result.out, /continuing with that one/);
   assert.match(result.out, new RegExp(`packaged tool: deploy ${path.join(dir, 'settings.json').replace(/[.\\]/g, '\\$&')}`));
   assert.ok(!state().calls.some((c) => c.startsWith('cloudformation')), 'this folder\'s tool hands over before touching AWS');
+});
+
+test('the hand-over and the start check work when the temp folder or project folder is behind a symlink, as on a Mac', async () => {
+  freshAccount(); writeSettings();
+  const real = mkdtempSync(path.join(tmpdir(), 'arbor-real-')), linked = path.join(dir, 'linked-tmp');
+  symlinkSync(real, linked);
+  try {
+    // The real tool, changed by one comment so this folder's copy hands over to it.
+    const file = path.join(dir, 'arbor-source-handoff-01-abc12346.zip');
+    writeFileSync(file, zip([
+      { name: 'arbor/deploy/aws/arbor-aws.mjs', text: `${readFileSync(tool, 'utf8')}\n// packaged copy\n`, deflate: true },
+      { name: 'arbor/deploy/aws/arbor.yaml', text: template, deflate: true },
+      { name: 'arbor/VERSION.txt', text: 'Version label: handoff-01\nCommit: abc12346ffff\n', deflate: true },
+    ]));
+    const result = await run(['deploy', file], '', undefined, { TMPDIR: linked });
+    assert.match(result.out, /continuing with that one/);
+    assert.ok(result.out.split('continuing with that one')[1].trim().length > 0, `the packaged tool printed nothing:\n${result.out}`);
+    const viaLink = await run(['help'], '', undefined, {}, path.join(linked, 'arbor-aws.mjs'), real);
+    assert.match(viaLink.out, /ARBOR on AWS\. Usage/);
+  } finally { rmSync(real, { recursive: true, force: true }); }
 });
 
 test('settings on a new computer start from the running site, not from defaults', async () => {

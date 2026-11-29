@@ -8,7 +8,7 @@
 // where things stand first, so rerunning one is always safe. It never prints secret values.
 // Exit codes: 0 done, 1 failed, 3 a person needs to act (the message says what).
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { createInterface } from 'node:readline';
 import { inflateRawSync } from 'node:zlib';
@@ -156,7 +156,8 @@ function cloudFrontPrefixList(aws) {
 
 /** Run a package's copy of this tool with this folder's settings, and return its exit code. */
 function runPackagedTool(source, args) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'arbor-tool-'));
+  // realpath: on a Mac the temp folder is behind a symlink (/var -> /private/var), and the start check below compares real paths.
+  const dir = mkdtempSync(path.join(realpathSync(tmpdir()), 'arbor-tool-'));
   try {
     const file = path.join(dir, 'arbor-aws.mjs');
     writeFileSync(file, source);
@@ -734,5 +735,5 @@ export async function main(argv) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href)
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(path.resolve(process.argv[1]))).href)
   main(process.argv.slice(2)).then((code) => { process.exitCode = code; });
