@@ -204,7 +204,7 @@ For a fresh database, set **DatabaseSetup** to `new` in the second pass. The emp
 
 Anything changed on the RIT server after the dump is not moved, so the team stops all activity there (members, staff and readers) from the dump until the AWS site takes over. If the RIT site was used after a practice export, take a fresh one before access ends on December 12, 2026.
 
-1. **On the RIT server**, a team member signs in, pauses releases and, for the final export, waits for any release in progress to finish and stops the public ARBOR app (`docker ps` shows it as `arbor-email-app-green` or `arbor-email-app-blue`; `docker stop` it, and leave `arbor-email-db` running), so nothing is written or emailed after the dump. Note the container's name: putting things back at RIT means starting it again. Then the dump:
+1. **On the RIT server**, a team member signs in, pauses releases and, for the final export, waits for any release in progress to finish and stops the public ARBOR app (`docker ps` shows it as `arbor-email-app-green` or `arbor-email-app-blue`; `docker stop` it, and leave `arbor-email-db` running), so nothing is written or emailed after the dump. Note the container's name: putting things back at RIT means starting it again and removing the pause file. Then the dump:
 
    ```sh
    touch /srv/arbor-full/auto-deploy/PAUSED

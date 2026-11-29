@@ -67,6 +67,12 @@ class ProvisionTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "WIFI_FAILED"):
             provision.provision(reader, "Lab", bytearray(b"wrong"))
 
+    def test_old_network_retry_failing_before_the_new_attempt_is_ignored(self):
+        # At the studio the saved RIT network keeps failing in the background; one can land just before WIFI_CONNECTING.
+        reader = FakeReader("PROVISION_AVAILABLE command=ARBOR WIFI\r\n",
+                            "WIFI_FAILED status=1; saved credentials retained; retrying\r\n" + CONNECTED)
+        self.assertEqual(provision.provision(reader, "Lab", bytearray(b"pw")), "192.0.2.9")
+
     def test_hostname_is_set_after_wifi(self):
         reader = FakeReader("", "")
         reader.output += b'{"type":"hostname_configured","configured":true,"restarting":true}\r\n'

@@ -37,7 +37,7 @@ import time
 
 COMMAND = b"ARBOR WIFI\n"
 BOOT_MARKERS = ("PROVISION_AVAILABLE", "READY_FOR_WIFI")
-FAILURES = ("WIFI_FAILED", "WIFI_INPUT_INVALID", "WIFI_INPUT_TIMEOUT")
+INPUT_FAILURES = ("WIFI_INPUT_INVALID", "WIFI_INPUT_TIMEOUT")
 # Connected, but the reader couldn't store the network, so it would be lost at the next restart.
 NOT_SAVED = ("WIFI_CREDENTIALS_SAVE_FAILED", "WIFI_STORAGE_OPEN_FAILED")
 
@@ -164,7 +164,8 @@ def provision(connection, ssid: str, password: bytearray) -> str:
         line = wait_for(connection, deadline, lambda _line: True)
         if line.startswith("WIFI_CONNECTING"):
             connecting = True
-        if line.startswith(FAILURES):
+        # A WIFI_FAILED before WIFI_CONNECTING is a retry of the old saved network, not this one.
+        if line.startswith(INPUT_FAILURES) or (connecting and line.startswith("WIFI_FAILED")):
             raise RuntimeError(f"{line}: check the network name and password, and that it's a 2.4 GHz network")
         if line.startswith(NOT_SAVED):
             raise RuntimeError(f"{line}: the reader joined the network but couldn't save it, so it would forget it at the next restart. Run this again; if it repeats, reflash the reader")
