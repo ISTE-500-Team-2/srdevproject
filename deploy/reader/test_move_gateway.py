@@ -255,9 +255,10 @@ class MoveGatewayTests(unittest.TestCase):
         self.assertEqual(list(self.home.rglob('*.tmp')), [])
         running = ('arbor-classic-demo-wifi.service', 'arbor-reader-network.service', 'arbor-reader-setup.service')
         self.assertEqual(self.pi.systemd.changed(), [('stop', *running), ('start', *running)])
-        # Gateway, the adopted profile (its legacy config is the same reader) and the big reader.
-        self.assertIn('All 3 checks passed (1 skipped).', out)
-        self.assertNotIn('mini-2', out)    # not activated, so the gateway doesn't serve it yet
+        # Gateway, both profiles (the adopted one's legacy config is the same reader) and the big reader.
+        self.assertIn('All 4 checks passed (1 skipped).', out)
+        # Setup never finished, but the gateway's listener loads it anyway, so it's checked and named.
+        self.assertIn('reader mini-2 (profile usb-' + 'b' * 24 + '.json, setup not finished)', out)
         self.assertNotIn('old-dev', out)   # on another site; the gateway ignores it
 
     def test_second_apply_changes_nothing(self):
@@ -289,7 +290,7 @@ class MoveGatewayTests(unittest.TestCase):
         self.assertTrue(any(l.startswith('ok      gateway orange-pi-01') for l in lines), out)
         self.assertTrue(any(l.startswith('FAILED  reader arbor-pi-01-prod') and "website refused this reader's ID or secret" in l for l in lines), out)
         self.assertTrue(any(l.startswith('FAILED  reader c3-direct') and "can't reach the site (Name or service not known)" in l for l in lines), out)
-        self.assertIn('2 of 3 checks failed (1 skipped).', out)
+        self.assertIn('2 of 4 checks failed (1 skipped).', out)
         FakeReader.errors = {}
         code, out, _ = self.run_tool('check', '--json')
         self.assertEqual(code, 0)

@@ -215,8 +215,10 @@ python3 tools/gateway_trust.py show
    ```bash
    esptool --chip esp32c3 --port PORT read-flash 0 0x400000 mini-backup.bin
    esptool --chip esp32c3 --port PORT erase-region 0xe000 0x2000
-   esptool --chip esp32c3 --port PORT write-flash 0x10000 ~/arbor-mini-studio/arbor-reader-1.9.1-mini.bin
+   esptool --chip esp32c3 --port PORT write-flash 0x8000 ~/arbor-mini-studio/mini-partitions.bin 0x10000 ~/arbor-mini-studio/arbor-reader-1.9.1-mini.bin
    ```
+
+   Writing the partition table too is harmless if the mini already has it, and needed if it's still on the default layout (the studio image is too big for that layout's app slot). It keeps saved settings, as above.
 
    If the mini is moving to a new Wi-Fi network, set it now with `provision.py --ssid` (see [Wi-Fi and hostname provisioning](#wi-fi-and-hostname-provisioning)).
 

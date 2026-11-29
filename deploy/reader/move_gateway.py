@@ -497,11 +497,13 @@ def check_targets(found, to=None):
                             item.data.get('gateway_id'), lambda i=item: read_secret(i.data.get('gateway_secret_file'))))
     for item in found.files:
         if item.kind == 'profile':
-            # Only profiles the gateway actually loads: activated and on the host's site.
-            if not item.data.get('activated') or not same(item.data.get('backendUrl'), item.host.data.get('backend_url')):
+            # Only profiles the gateway actually loads: those on the host's site. It loads them whether
+            # or not guided setup finished (activated), so an unfinished one is checked too.
+            if not same(item.data.get('backendUrl'), item.host.data.get('backend_url')):
                 continue
             reader, secret = item.data.get('readerId'), (lambda i=item: str(i.data.get('readerSecret', '')))
-            url, label = to or item.data.get('backendUrl'), f'reader {item.data.get("readerId")} (profile {item.path.name})'
+            pending = '' if item.data.get('activated') else ', setup not finished'
+            url, label = to or item.data.get('backendUrl'), f'reader {item.data.get("readerId")} (profile {item.path.name}{pending})'
         elif item.kind == 'controller':
             if item.units and not any(found.active.get(u) or found.enabled.get(u) for u in item.units):
                 # A leftover controller whose services are stopped and off at boot talks to no website.
