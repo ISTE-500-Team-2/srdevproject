@@ -33,6 +33,18 @@ def certificate_name(path):
     return names[0] if names else 'arbor.device.rit.edu'
 
 
+def gateway_poll(client,tries=3,wait=1.5):
+    """A running setup service polls with the same gateway ID every 2 seconds, and the site refuses
+    a poll that isn't newer than the last one it took (HTTP 409), so retry a collision."""
+    import urllib.error
+    for attempt in range(tries):
+        try:
+            return client.poll([],[])
+        except urllib.error.HTTPError as error:
+            if error.code!=409 or attempt==tries-1:raise
+            time.sleep(wait)
+
+
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('--config',required=True);parser.add_argument('--apply',action='store_true')
     args=parser.parse_args();config_path=Path(args.config).resolve();cfg=json.loads(config_path.read_text())
@@ -65,7 +77,7 @@ def main():
     # Verify the actual deployed application supports this gateway BEFORE any
     # listener/service switch. Failure leaves the old reader service running.
     from setup_agent import GatewayClient
-    GatewayClient(cfg['backend_url'],cfg['gateway_id'],Path(cfg['gateway_secret_file']).read_text().strip()).poll([],[])
+    gateway_poll(GatewayClient(cfg['backend_url'],cfg['gateway_id'],Path(cfg['gateway_secret_file']).read_text().strip()))
     profiles=Path(cfg['profiles']);profiles.mkdir(parents=True,exist_ok=True,mode=0o700)
     if legacy and legacy.exists():
         prior=json.loads(legacy.read_text())
