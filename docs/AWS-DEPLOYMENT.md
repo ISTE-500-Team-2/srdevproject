@@ -210,7 +210,7 @@ sudo arbor psql -c "SELECT roomid, name, location, capacity, status FROM room OR
 
 Replace the two examples with the studio's rooms; each name must be different. To take a room out of use later: `sudo arbor psql -c "UPDATE room SET status = 'unavailable' WHERE name = 'Project Room A';"` (`'available'` puts it back). Machines, by contrast, are added in the staff workspace under **Equipment**.
 
-Studios are a fixed list of eight (Harkonnen, Atreides, Corrine, Coruscant, Alderaan, Corellia, Paris, Big Apple). Staff set each one's rate and cancellation policy under **Studios**; one left unset isn't offered. To add, rename or retire one, ask the studio, then (sizes are `small`, `medium` or `large`):
+Studios are a fixed list of eight (Harkonnen, Atreides, Corrine, Coruscant, Alderaan, Corellia, Paris, Big Apple). An administrator sets each one's rate and cancellation policy under **Studios**; one left unset isn't offered. To add, rename or retire one, ask the studio, then (sizes are `small`, `medium` or `large`):
 
 ```sh
 sudo arbor psql -c "INSERT INTO app_studio (name, size) VALUES ('Studio 9', 'small');"
