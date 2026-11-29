@@ -21,7 +21,7 @@ While we built and tested ARBOR, it ran on a server at RIT. We lose access to th
 
 ## Who should do the setup
 
-We recommend having an **AI coding agent** do the setup (for example Claude Code), run by someone comfortable at a computer. We built the setup for this: the agent runs the technical steps and stops whenever a person has to act or decide. A technician can follow the manual steps in document 2 instead.
+We recommend having an **AI coding agent** do the setup (for example Claude Code), run by someone comfortable running commands and using the AWS console. We built the setup for this: the agent runs the technical steps and stops whenever a person has to act or decide. A technician can follow the manual steps in document 2 instead.
 
 Either way, you own every account, and nobody needs your own passwords. Document 2 explains how to give limited access instead.
 
@@ -30,7 +30,7 @@ Either way, you own every account, and nobody needs your own passwords. Document
 | When | Step | Time |
 |---|---|---|
 | First | Open an AWS account for the studio, turn on two-step sign-in (MFA), and set a monthly budget alert | 20 minutes |
-| First | Decide whether to **start fresh** or **keep the records** from RIT's server (members, memberships, payments, waivers, check-ins). Those records include our test and demonstration accounts, so we'll go through which ones are real with you. Keeping them has to happen before the course ends | A conversation |
+| First | Decide whether to **start fresh** or **keep the records** from RIT's server (members, memberships, payments, waivers, check-ins). Those records include our test and demonstration accounts, so we'll go through which ones are real with you. If you want to keep them, tell us before the course ends; after that we can't reach the server | A conversation |
 | First | Choose the address emails come from, ideally one at your own web domain. Someone at the studio needs to be able to read that mailbox | A decision |
 | First | Choose the web address: a new address under your website, or Amazon's own address to start with | A decision |
 | During setup | Give an AI agent limited access to AWS (document 2, section 2). A technician working by hand needs an administrator sign-in of their own, not yours | 10 minutes |
@@ -52,15 +52,16 @@ About **$55 a month** at Amazon's current prices with the recommended setup, plu
 | The web server fails | AWS replaces it automatically |
 | An update causes a problem | One command puts the previous version back; member records stay as they are |
 | Records are lost or damaged | The database is backed up every day, and you can restore it to any minute in the last 14 days. A backup is also taken before every update that changes the database |
-| The **card key** is lost | Every card and reader has to be set up again. The card key is a secret stored in AWS that ties member cards and readers to ARBOR. Removing the AWS setup deletes it straight away, so copy it first (document 2, section 16) |
+| The **card key** is lost | Every card and reader has to be set up again. The card key is a secret stored in AWS that ties member cards and readers to ARBOR. Removing the AWS setup deletes it immediately, so copy it first (document 2, section 16) |
 
 Document 2 covers each of these in detail.
 
 ## What this version doesn't do
 
-- **Card payments are in test mode.** You can try payments with Stripe's test cards and record payments taken at the front desk, but no real card is charged. Taking real card payments needs a further software change and a review.
-- **Card readers only show green or red.** They don't unlock doors or switch machines on.
-- **The card readers need setting up at the studio.** We built and tested two prototype readers and their gateway (a small Orange Pi computer) on RIT's network. Moving them means connecting them to your network and the new site, and updating the smaller reader's built-in software so it can find the gateway there. The tools and instructions are in the source code (`docs/HARDWARE-GUIDE.md`, "Moving the readers and gateway to the studio"). An AI coding agent can do most of it, with a reader plugged into a computer and someone to handle the hardware and your router. We'll hand over the gateway's sign-in key with the hardware. Both readers have been offline since November 19, so check them first.
+- **Card payments are in test mode.** You can try payments with Stripe's test cards and record payments taken at the front desk, but no real card is charged. Taking real card payments means changing the software to accept live Stripe keys, then testing real charges.
+- **Card readers only light up.** Green means allowed, flashing red means refused, and blinking yellow means a fault. They don't unlock doors or switch machines on.
+- **The card readers need setting up at the studio.** We built and tested two prototype readers and their gateway (a small Orange Pi computer) on RIT's network. Both have been offline since November 19, so check them first.
+- **Moving the readers** means joining them to your network, pointing them at the new site, and updating the smaller reader's software. An AI coding agent can do most of it, with someone to handle the hardware and your router. The instructions are in the hardware guide in the source code (`docs/HARDWARE-GUIDE.md`, "Moving the readers and gateway to the studio"), and we'll hand over the gateway's sign-in key with the hardware.
 - **Waivers and certifications last one year.** The 365-day period is fixed in this version.
 - **We've tested the AWS setup once in a real AWS account.** On November 28, 2026 we set it up, updated it, restored it from a backup and removed it again, and fixed the problems we found. Email, payments, your own web address and alarm emails weren't connected in that test. Before the real launch, do one complete test setup, check that a sign-up email arrives, then delete the test and set up the real site (document 2, section 16).
 

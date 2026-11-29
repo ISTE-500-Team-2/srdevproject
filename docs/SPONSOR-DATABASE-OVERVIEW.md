@@ -8,7 +8,7 @@
 
 Everything ARBOR knows lives in one database: member accounts, memberships and day passes, payments, reservations, training, signed waivers and card taps. Because these records are linked, staff see a member's whole history in one place instead of across spreadsheets.
 
-The website doesn't take the browser's word for anything. When a member books a machine or taps a card, ARBOR looks up their membership or pass, waiver, training, account status and the booking rules in the database, and decides from those records.
+ARBOR's server checks the database before it approves a booking or a card tap. It looks up their membership or pass, waiver, training, account status and the booking rules, and decides from those records.
 
 The database also:
 
@@ -39,7 +39,7 @@ The card readers talk to the same ARBOR server as the website, so a tap is check
 
 ![One account links to many memberships, payments, reservations, and waiver signatures.](assets/database-account-map.svg)
 
-Each member account can have any number of memberships, payments, reservations and waiver signatures. A payment can point to the membership it paid for, a reservation points to a machine or room, and a waiver signature points to the exact version of the waiver that was signed. Members also have check-ins and certifications, and classes record their training.
+Each member account can have any number of memberships, payments, reservations and waiver signatures. A payment can point to the membership it paid for, a reservation points to a machine or room, and a waiver signature points to the exact version of the waiver that was signed. Members also have check-ins and certifications, and class enrollments record the training they've taken.
 
 Plans and certification types are defined once and shared. When a member gets a plan, ARBOR keeps a copy of its terms and price at that moment, so changing a price later doesn't change what an existing member agreed to.
 
@@ -53,7 +53,7 @@ Plans and certification types are defined once and shared. When a member gets a 
 - An email address can belong to only one account, whatever its capitalization.
 - A booking's end has to be after its start, and two pending or confirmed bookings for the same machine or room can't overlap. The database enforces this itself, so it holds even when two people book at once.
 - Changes that belong together are saved together or not at all. Issuing a membership saves the membership, its payment and the log entry in one step, so you never end up with half of it.
-- If a payment provider sends the same event twice, or a staff member's screen is out of date when they save, ARBOR notices instead of recording it twice or overwriting someone else's newer change. This covers the workflows built for it, not every screen.
+- If a payment provider sends the same event twice, or a staff member's screen is out of date when they save, ARBOR notices instead of recording it twice or overwriting someone else's newer change.
 
 ### Privacy and access
 
@@ -63,7 +63,7 @@ On AWS, database passwords and other keys are kept in AWS Secrets Manager, and t
 
 ### The change log
 
-ARBOR logs staff actions. The database also records which tables changed and when, without copying passwords or whole records into the log. Normal use can't edit or delete log entries. Someone with full control of the database could still switch that protection off, and ARBOR's own database account is such an account on AWS, so the log protects against mistakes, not against whoever runs the server.
+ARBOR logs staff actions. The database also records which tables changed and when, without copying passwords or whole records into the log. Normal use can't edit or delete log entries. An account with full control of the database could still turn that protection off. On AWS, ARBOR's own database account is one of those, so the log guards against mistakes, not against someone who controls the server.
 
 Waiver signatures are kept with a copy of the document as it was signed. Signatures from before we started storing copies don't have one, and the original wording can't always be rebuilt for them, so check those individually if you need them.
 
@@ -93,7 +93,7 @@ At RIT, test, demonstration and real records are kept in different places, and t
 
 ### Who does what
 
-Someone at the studio, or someone you hire, needs to look after backups, keep an eye on the site's health and disk space, apply updates and practise restores. Day to day, staff keep plans, permissions, training approvals, equipment and policies up to date through ARBOR's own screens.
+Someone at the studio, or someone you hire, needs to look after backups, keep an eye on the site's health and disk space, apply updates and practice restores. Day to day, staff keep plans, permissions, training approvals, equipment and policies up to date through ARBOR's own screens.
 
 <!-- pagebreak -->
 
@@ -106,7 +106,7 @@ Someone at the studio, or someone you hire, needs to look after backups, keep an
 - **November 11:** a load test with 500 made-up members and 45,414 requests, mostly card-reader decisions, had no errors and no wrong access decisions, and all 390 backend integration tests passed. It ran on an earlier version of ARBOR on a 16-core computer, not on AWS or real readers.
 - **November 28:** we set ARBOR up in a real AWS account, created a new database, took a snapshot and restored it (records made after the snapshot were gone and earlier ones were intact), then deleted everything.
 
-We wrote this overview from the source code and those test notes. We didn't rerun the database tests for it or look at a live studio database, so check everything again on the version you actually launch.
+These results come from our test runs at the time. We didn't rerun them against a live studio database, so check them again on the version you launch.
 
 ### Where the steps are
 
@@ -125,12 +125,11 @@ All of these are in **Setting Up ARBOR on AWS**:
 | --- | --- |
 | Records and ownership | Which records are real, which to keep, who owns the hosting, and who may run it |
 | Policies | Membership terms, prices, permissions, waiver wording and training requirements. Waivers and certifications last 365 days; changing that needs a software change |
-| Backups | Who looks after them, how long they're kept, whether there are copies outside AWS, and your recovery targets. Do one practice restore on AWS |
+| Backups | Who looks after them, how long they're kept, whether there are copies outside AWS, and your recovery targets. Do one practice restore on AWS, and note who did it, when, from which snapshot and release, and what they checked |
 | Payments | Payments staff record in ARBOR are notes of money taken outside it. Stripe is in test mode in this release, so no real cards are charged |
-| Reports | Run a few staff reports and check them against what you know. They're only as good as the records behind them |
+| Reports | Run a few staff reports and check them against what you know |
 | Launch and rollback | Who runs the launch and when, who decides to roll back, and what would make them |
-| Practice restore | Who did it, when, from which snapshot and release, and what they checked |
-| Staff training | Who trained staff, and who has practised issuing memberships, recording payments, and checking waivers and training |
+| Staff training | Who trained staff, and who has practiced issuing memberships, recording payments, and checking waivers and training |
 | Support | Who handles updates, backups, restores and staff questions, how to reach them, and confirm the next maintainer has the source code |
 | Sign-off | Check moved records, permissions, reports and everyday tasks. Sign off the card readers separately, at the studio |
 

@@ -49,7 +49,7 @@ These apply when the person asks you to set up or repair a reader or the gateway
 - **Moving to the studio:** follow [Moving the readers and gateway to the studio](#moving-the-readers-and-gateway-to-the-studio). Run `move_gateway.py plan` and `check` before `apply`, and stop with the person if `check` fails.
 - **On the Orange Pi,** change only what the task needs. Don't replace its TLS certificate (the mini's firmware trusts that exact certificate) except as step 5 of the studio move says, and run `install_setup.py` without `--apply` first.
 - **Ask before** updating a reader over the air, changing a running reader's link key, or connecting any door strike or relay (untested, [§4](#4-door-strike-and-relay-tested-vs-untested)).
-- **Report exactly what you saw:** the card was read, the Pi answered, the website allowed it, or something physically switched. Report only what you saw: a card being read doesn't mean the website allowed it.
+- **Report only what you saw:** the card was read, the Pi answered, the website allowed it, or something physically switched. A card being read doesn't mean the website allowed it.
 
 ## 1. System overview
 
@@ -61,7 +61,7 @@ There are two readers and one gateway.
 | Mini reader | ESP32-C3 SuperMini + PN532 | Rachel Equipment Access — C3 Mini | `minireaderarbor.device.rit.edu` | 1.9.1 flashed over USB on Nov 19; it has not reported a version since |
 | Gateway | Orange Pi 4 Pro | — | `arbor.device.rit.edu` (129.21.29.18) | Orange Pi 1.0.6 Bookworm, kernel 5.15 |
 
-The two readers reach the gateway in opposite directions:
+The Pi calls the big reader; the mini reader calls the Pi:
 
 ```mermaid
 flowchart TB
@@ -104,7 +104,7 @@ Photos are the sellers' product images from the team's Amazon orders.
 | <img src="assets/hardware/parts/esp32-c3-supermini.jpg" width="220" alt="ESP32-C3 SuperMini, front and back"> | **ESP32-C3 SuperMini** (mini reader) | [Amazon B0FQ9VTL9K](https://www.amazon.com/dp/B0FQ9VTL9K), pack of 5. Single-core RISC-V at 160 MHz, Wi-Fi 4 and Bluetooth 5, USB-C for power and programming, 22 × 18 mm. Board labels `GPIO 0`–`10`, `20`, `21`, `5V`, `3.3`, `G` |
 | <img src="assets/hardware/parts/esp32-devkit.jpg" width="220" alt="ESP32 ESP-WROOM-32 30-pin development board"> | **ESP32 development board, ESP-WROOM-32, 30-pin** (big reader) | [Amazon B07WCG1PLV](https://www.amazon.com/dp/B07WCG1PLV). Silkscreen "ESP32 DEVKITV1"; the firmware reports the chip as ESP32-D0WD-V3. Dual-core, Wi-Fi and Bluetooth, micro-USB for power and programming, 52 × 29 mm |
 | <img src="assets/hardware/parts/pn532-v3.jpg" width="220" alt="PN532 V3 module with card and key fob"> | **AITRIP PN532 NFC module V3** (both readers) | [Amazon B09BTH8GGJ](https://www.amazon.com/dp/B09BTH8GGJ), pack of 2, each with a white S50 card, a key fob, headers and jumper wires. Supports I²C, SPI and HSU (set by switches S1/S2); on-board level shifter. Reads MIFARE Classic 1k/4k, Ultralight, DESFire and other ISO 14443 cards |
-| <img src="assets/hardware/parts/prewired-led.jpg" width="220" alt="Pre-wired micro LED"> | **Evemodel pre-wired 0603 SMD LEDs** (status lights) | [Amazon B091BTV34C](https://www.amazon.com/dp/B091BTV34C), 240 pieces in 8 colours. Forward voltage 3 V, 15 mA typical, 20 mA max, 20 cm wires. **Gold wire is the anode (+), silver is the cathode (−).** One red, one yellow, one green per reader, each through its own series resistor (value not recorded) |
+| <img src="assets/hardware/parts/prewired-led.jpg" width="220" alt="Pre-wired micro LED"> | **Evemodel pre-wired 0603 SMD LEDs** (status lights) | [Amazon B091BTV34C](https://www.amazon.com/dp/B091BTV34C), 240 pieces in 8 colors. Forward voltage 3 V, 15 mA typical, 20 mA max, 20 cm wires. **Gold wire is the anode (+), silver is the cathode (−).** One red, one yellow, one green per reader, each through its own series resistor (value not recorded) |
 | | Jumper wires | Included with the PN532 kit |
 | | USB cables | Data-capable USB-C (mini) and micro-USB (big) cables. Charge-only cables won't flash |
 | | Case | 3D-printed. Models `esp32_nfc_v25` to `v30` and `esp32_pn532_side_by_side_press_fit_v3` are on Max's MacBook under `Documents/ChatGPT/3D Modeling/`, not in this repository |
@@ -156,7 +156,7 @@ LEDs are active-high: GPIO → resistor → LED → GND. These assignments are i
 ### Notes
 
 - **Big reader SDA is GPIO 17, not the usual GPIO 21.** GPIO 21 measured LOW on this board.
-- **Reset wire (RSTPDN).** A PN532 that holds the clock line low can only be cleared by a reset or by cutting its power. The firmware drives this pin open-drain and pulls it low for 50 ms when needed. On the V3 board, check with a meter which header pin actually reaches RSTPDN; the pin labelled `RSTO` may be the chip's reset *output*. Both readers passed the reset self-test on November 18, 2026.
+- **Reset wire (RSTPDN).** A PN532 that holds the clock line low can only be cleared by a reset or by cutting its power. The firmware drives this pin open-drain and pulls it low for 50 ms when needed. On the V3 board, check with a meter which header pin actually reaches RSTPDN; the pin labeled `RSTO` may be the chip's reset *output*. Both readers passed the reset self-test on November 18, 2026.
 - **Keep the big reader's PN532 on 3V3.** On 5 V, releasing reset caused a current surge that dropped the board off USB and rebooted it.
 - **ESP32-C3 pins to avoid:** 2, 8, 9 (boot straps), 11–17 (flash), 18–19 (USB). The firmware refuses to build if a pin is moved onto one of these. With the current wiring, **GPIO 3 and 10** are the only C3 pins left that pass those rules.
 - **Optional power switch.** The firmware can also switch the PN532's power through a P-MOSFET or load switch (`-DARBOR_PN532_POWER_PIN=<gpio>`). Neither reader has one fitted.
@@ -188,7 +188,7 @@ A card held on the reader counts once; it must leave the field before it is read
 | Relay module, strike, power supply, flyback protection, wiring | **Not chosen, not wired, never tested** | — |
 | Output polarity, fail-secure vs fail-safe, state at boot and power loss | **Not designed** | — |
 | Independent watchdog or interlock if the controller hangs | **Not designed** | — |
-| Behaviour on denial, revocation, timeout, network loss, reset and power loss with a real actuator | **Never tested** | — |
+| Behavior on denial, revocation, timeout, network loss, reset and power loss with a real actuator | **Never tested** | — |
 
 ### Before connecting any actuator
 
@@ -197,8 +197,8 @@ From [NFC-LED-PROTOTYPE.md](NFC-LED-PROTOTYPE.md), all of these are still open:
 1. Choose and document the actuator, the machine or door interface, and the wiring. Door strikes and machine power usually need their own supply and a relay or MOSFET driver; an ESP32 pin cannot drive them directly.
 2. Define output polarity, the safe state, the state at boot, and an independent watchdog or lease so the output turns off if the controller stops.
 3. Show that a valid card enables only the intended door or machine.
-4. Show that denial, revocation, timeout, network or backend loss, controller reset and power loss all remove the enable.
-5. Show that no old approval re-enables anything after recovery. Record the results with the sponsor or installer.
+4. Show that denial, revocation, timeout, network or backend loss, controller reset and power loss all turn the output off.
+5. Show that no old approval re-enables anything after recovery. Record the results with the studio or installer.
 
 Fire and building codes apply to door hardware. Treat this as an installer's job.
 
@@ -356,7 +356,7 @@ Add big readers by hand (below), or a mini if guided setup fails.
 
 ### Manual setup with firmware 1.9.1
 
-This sequence follows the firmware and gateway code. It has not been run end to end on a brand-new reader.
+We haven't run this sequence end to end on a brand-new reader yet, so check each step as you go.
 
 1. **Build the hardware** (sections 2 and 3). Check the PN532 switches and the 3V3 supply.
 2. **Register the device with RIT** by its Wi-Fi MAC address, choosing a hostname. That gives it `<hostname>.device.rit.edu`.

@@ -4,7 +4,7 @@
 **Prepared by:** Team ARBOR · RIT Senior Development Project  
 **Template:** [`deploy/aws/arbor.yaml`](../deploy/aws/arbor.yaml) (CloudFormation) · **Server tool:** [`deploy/aws/host/arbor`](../deploy/aws/host/arbor)
 
-This was our original AWS plan, built as one CloudFormation stack. During the project the site ran on a server at RIT to avoid cloud costs. This guide moves it to an AWS account the studio owns.
+We designed ARBOR to run on AWS as one CloudFormation stack. During the project the site ran on a server at RIT to avoid cloud costs. This guide moves it to an AWS account the studio owns.
 
 We recommend letting an AI coding agent do the setup ([§2](#2-set-up-with-an-ai-agent-recommended)). The manual steps are in §4–§10 if you'd rather do it by hand.
 
@@ -60,7 +60,7 @@ No servers accept SSH. Administration is through **AWS Systems Manager Session M
 
 ## 2. Set up with an AI agent (recommended)
 
-We'd have an AI coding agent do this: Claude Code, Codex, Cursor or similar. It's less work and harder to get wrong. The whole setup is one command, `npm run aws`, which we wrote for agents. Each step checks where things stand before acting, waits for AWS on its own, and is safe to rerun. When only a person can act, it stops with **NEEDS A PERSON** and says exactly what to do. Doing the same steps by hand in the AWS console ([§4–§10](#4-before-you-start)) takes an afternoon of careful work.
+Use an AI coding agent such as Claude Code, Codex or Cursor. The whole setup is one command, `npm run aws`, which we wrote for agents. Each step checks where things stand before acting, waits for AWS on its own, and is safe to rerun. When only a person can act, it stops with **NEEDS A PERSON** and says exactly what to do. Doing the same steps by hand in the AWS console ([§4–§10](#4-before-you-start)) takes an afternoon of careful work.
 
 ### What only a person can do
 
@@ -117,7 +117,7 @@ This section is for AI agents setting up or running ARBOR on AWS. The rules in [
 - Steps are slow: creating takes about 10 minutes, a build 2–5, the second pass 15–20, a release update about 10. Run the command in the background, save its output to a file, and wait for it to finish. If it's interrupted, run it again; it waits for anything still in progress.
 - **Exit code 3** (`NEEDS A PERSON`): stop and pass the message on in plain words. Continue only after the person says it's done.
 - When the person has already done a step ahead of time (for example, signed up as the owner), check rather than assume: `npm run aws -- status`, and the output of each `server` command.
-- **Own domain with DNS outside Route 53:** the certificate must be in us-east-1. Request it with `aws acm request-certificate --region us-east-1 --validation-method DNS` and `--domain-name` set to the web address, read the validation record with `aws acm describe-certificate --region us-east-1` and `--certificate-arn` set to the ARN the request printed, and give it to the person to add at their DNS provider. When `describe-certificate` shows `ISSUED`, put the ARN in `parameters.CertificateArn` and deploy. After the deploy, the person adds the CNAME the tool prints.
+- **Own domain with DNS outside Route 53:** the certificate must be in us-east-1. Request it with `aws acm request-certificate --region us-east-1 --validation-method DNS --domain-name arbor.yourstudio.com` (the studio's web address), read the validation record with `aws acm describe-certificate --region us-east-1 --certificate-arn` and the ARN the request printed, and give it to the person to add at their DNS provider. When `describe-certificate` shows `ISSUED`, put the ARN in `parameters.CertificateArn` and deploy. After the deploy, the person adds the CNAME the tool prints.
 - **Exit code 1** (`FAILED`): read the reasons it printed and [§15](#15-troubleshooting). Fix only what's yours (settings, package), and don't retry the same thing more than once.
 
 ### Keys and member data
@@ -144,7 +144,7 @@ This section is for AI agents setting up or running ARBOR on AWS. The rules in [
 | Recent app logs | `npm run aws -- server logs 200` |
 | Restart after changing a key | `npm run aws -- server restart` (`secret` does this for you) |
 | Manual database snapshot | `npm run aws -- server backup` |
-| Make the first administrator | `npm run aws -- server promote-owner`, then a space and the owner's email address (after they sign up and confirm) |
+| Make the first administrator | `npm run aws -- server promote-owner` with the owner's email address, for example `npm run aws -- server promote-owner owner@yourstudio.com` (after they sign up and confirm) |
 | Release an update | Put the new package where the old one was, then `npm run aws -- deploy` (applies database changes after a snapshot) |
 | Go back to the previous release | `npm run aws -- rollback` |
 
@@ -173,8 +173,7 @@ Set an AWS budget alert first (**Billing → Budgets**, e.g. $75/month) so surpr
 2. Stack name: `arbor` (lowercase; it prefixes every resource).
 3. Parameters:
    - **ImageTag:** leave blank.
-   - **Studio settings:** your time zone, contact email/phone, sender details. Keep **EmailEnabled** `false` for now.
-   - **Studio settings:** replace the default sender and reply-to addresses with the studio's own; someone at the studio must be able to read that mailbox (the email service sends its confirmation there).
+   - **Studio settings:** your time zone, contact email and phone, and sender details. Replace the default sender and reply-to addresses with the studio's own; someone at the studio has to be able to read that mailbox, because the email service sends its confirmation there. Keep **EmailEnabled** `false` for now.
    - **Sizing and safety:** **CloudFrontPrefixList** is required: in a second tab open **VPC → Managed prefix lists**, search for `com.amazonaws.global.cloudfront.origin-facing`, and copy its **Prefix list ID** (`pl-…`). It lets CloudFront's requests through to the load balancer. The other defaults are fine. Keep **DeletionProtection** `true`. Add an **AlertEmail** to receive alarms; AWS emails that address once, and no alarms arrive until someone clicks its confirmation link.
    - Web address fields can wait until the second pass.
 4. Acknowledge that the stack creates IAM roles, then **Submit**.
@@ -197,7 +196,7 @@ The build makes the server image (pushed to ECR) and uploads the website to the 
 
 ### New studio database
 
-Nothing to do. In the second pass set **DatabaseSetup** `new`: the empty database gets the ARBOR schema and starting catalog (plans, studios, equipment, waiver, roles). No sample accounts are created.
+For a fresh database, set **DatabaseSetup** to `new` in the second pass. The empty database gets the ARBOR schema and starting catalog (plans, studios, equipment, waiver, roles). No sample accounts are created.
 
 ### Moving the existing records from the RIT server
 
@@ -312,7 +311,7 @@ A new release arrives as a new source package from whoever maintains the code ([
 
 1. If the new package changes `deploy/aws/arbor.yaml`, first update the stack with **Replace existing template** (upload the new file), keeping every parameter as it is. The build uses the stack's own build steps, so this must come first. The tool does this for you.
 2. Upload the new package as `source/arbor-source.zip`, start the build, and note the new tag from the end of its log.
-3. **If the release adds migrations** (new files in `database/migrations/`), apply them first: in a Session Manager shell, run `sudo arbor migrate` followed by a space and the new tag. It takes an RDS snapshot, waits for it, then applies the migrations using the new release. The running site keeps working: migrations are written to work with the previous release.
+3. **If the release adds migrations** (new files in `database/migrations/`), apply them first: in a Session Manager shell, run `sudo arbor migrate` with the new tag, for example `sudo arbor migrate handoff-01-1f55ffd3`. It takes an RDS snapshot, waits for it, then applies the migrations using the new release. The running site keeps working: migrations are written to work with the previous release.
 4. **Update the stack** with the new **ImageTag**. A new server starts; only if it passes its checks does it replace the old one. If you forgot step 3, the new server refuses to start, the update rolls back, and the old server keeps running.
 
 **Rolling back an app release:** update the stack with the previous ImageTag. Leave migrations in place; the older release runs on the newer schema. Don't restore a database backup to undo an app release.
@@ -333,10 +332,10 @@ Copy snapshots to another region or account for disaster recovery (**RDS → Sna
 ### Restore the database
 
 1. **Pick or make a snapshot.** For point-in-time: **RDS → Databases → arbor-db → Actions → Restore to point in time**, launch it as a temporary instance, then **Take snapshot** of it and delete the temporary instance.
-2. **Turn off deletion protection first, in its own update:** **CloudFormation → arbor → Update → Use current template**, change only **DeletionProtection** to `false`, submit, and wait for `UPDATE_COMPLETE` (a minute or two). This has to be a separate update: protection set in the same update as the restore applies only to the new database, so the old one can't be deleted and keeps running, and billing, outside the stack.
+2. **Turn off deletion protection first, in its own update:** **CloudFormation → arbor → Update → Use current template**, change only **DeletionProtection** to `false`, submit, and wait for `UPDATE_COMPLETE` (a minute or two). This has to be a separate update: protection set in the same update as the restore applies only to the new database, so CloudFormation can't delete the old one. It keeps running outside the stack, and you keep paying for it.
 3. **Restore:** update again with **RestoreFromSnapshot** = the snapshot name, everything else unchanged. CloudFormation builds a new database from your snapshot, switches the server to it, then snapshots the old database and deletes it. About 20 minutes (measured November 28, 2026).
 4. **Check the records**, then update once more with **DeletionProtection** `true`. Leave **RestoreFromSnapshot** as it is: clearing it would replace the restored database with an empty one.
-5. **Check nothing was left behind:** **RDS → Databases** should list only the restored database (`arbor-db-` followed by the snapshot name). If the stack's **Events** say "One or more resources could not be deleted" and the old `arbor-db` is still there, open it → **Modify** → untick **Enable deletion protection** → **Apply immediately**, then **Actions → Delete** (keep a final snapshot if you aren't sure).
+5. **Check nothing was left behind:** **RDS → Databases** should list only the restored database (`arbor-db-` and the snapshot's name, for example `arbor-db-arbor-manual-20261129-022319`). If the stack's **Events** say "One or more resources could not be deleted" and the old `arbor-db` is still there, open it → **Modify** → uncheck **Enable deletion protection** → **Apply immediately**, then **Actions → Delete** (keep a final snapshot if you aren't sure).
 
 Anything written after the chosen snapshot is lost. The snapshot CloudFormation takes of the old database, and your manual ones, are kept until you delete them under **RDS → Snapshots**.
 
@@ -357,7 +356,7 @@ From a Session Manager shell on the app server, or from your computer with `npm 
 - **Logs:** CloudWatch → Log groups → `/arbor/arbor/app` (kept 30 days) and `/arbor/arbor/build`.
 - **Alarms** (with **AlertEmail**): no healthy app server for 5 minutes, more than 20 server errors in 5 minutes, database CPU over 80% for 15 minutes, database under 2 GB free.
 - **Patching:** RDS applies minor PostgreSQL updates in the Sunday maintenance window. Every stack update re-reads the latest Amazon Linux 2023 image; when a newer one exists, the app server is replaced with a patched one (rolling, the site stays up). Run a stack update with unchanged parameters once a month (with the tool: `npm run aws -- deploy` with the same package).
-- **Scaling:** one server is expected to be enough. The load test (500 members, 45,000 requests, no errors) ran on a faster computer, not on AWS. Sign-in rate limits are kept per server, so add servers only together with a shared limit store.
+- **Scaling:** one server is expected to be enough. The load test (500 members, 45,000 requests, no errors) ran on a 16-core computer, not on the AWS server. Sign-in rate limits are kept per server, so add servers only together with a shared limit store.
 
 ## 14. Costs
 
@@ -380,11 +379,11 @@ Optional extras: Multi-AZ database (**DatabaseMultiAz**) about +$14; Route 53 ho
 | "explicit deny in a service control policy" | The account's organization blocks that region (or service). Switch the console to a region the account allows, and set `region` in `.local/aws/settings.json` to the same one. The `arbor-agent-access` stack must be in that region too |
 | `settings` didn't fill in `cloudFormationRoleArn` | The `arbor-agent-access` stack is in a different region from the AWS profile. Fix the profile's region (`aws configure --profile arbor-agent`), delete `.local/aws/settings.json` and run `settings` again |
 | Update fails with "Received FAILURE signal" | The **Events** tab shows the end of the new server's setup log as the reason. For the full log, retry and connect to the new server while it runs: `sudo cat /var/log/arbor-bootstrap.log` |
-| "the database is unreachable ... or this release has migrations that are not applied yet" | `npm run aws -- deploy` applies them for you. By hand: on the current server, `sudo arbor migrate` followed by the new tag, then update the stack again |
+| "the database is unreachable ... or this release has migrations that are not applied yet" | `npm run aws -- deploy` applies them for you. By hand: on the current server, run `sudo arbor migrate` with the new tag, then update the stack again |
 | `deploy` stops with "a restore only loads into an empty one" | The stack already made a new, empty database. To move the RIT records, delete the stack ([§16](#removing-everything)) and deploy again with `DatabaseSetup` `restore` set from the start |
 | The site loads, but sign-in and every page with data fail; `/api/health` gives a 504 from CloudFront after 30 seconds | CloudFront can't reach the load balancer. Check that the stack's **CloudFrontPrefixList** is the `com.amazonaws.global.cloudfront.origin-facing` list of the stack's region (**VPC → Managed prefix lists**). |
 | An update finishes with "Update successful. One or more resources could not be deleted" | A replaced database was still deletion-protected (§12 step 2 was skipped). It keeps running outside the stack. Delete it by hand as in §12 step 5 |
-| A failed first setup leaves the stack in `ROLLBACK_COMPLETE` or `ROLLBACK_FAILED`, which can't be updated | Delete it ([§16](#removing-everything)); if the database blocks the delete, open it under **RDS → Databases → Modify**, untick **Enable deletion protection**, **Apply immediately**, then delete the stack again. Then fix the cause and run `deploy` again |
+| A failed first setup leaves the stack in `ROLLBACK_COMPLETE` or `ROLLBACK_FAILED`, which can't be updated | Delete it ([§16](#removing-everything)); if the database blocks the delete, open it under **RDS → Databases → Modify**, uncheck **Enable deletion protection**, **Apply immediately**, then delete the stack again. Then fix the cause and run `deploy` again |
 | Site shows the old version after an update | CloudFront caches pages for a few seconds; hard-refresh. Check the ImageTag in the stack parameters |
 | Sign-up email never arrives | `EmailEnabled` true and **EmailProvider** the service you set up? Its key (`BREVO_API_KEY` or `SENDGRID_API_KEY`) saved? Sender verified there? `npm run aws -- server logs 200` for "provider refused" |
 | Brevo webhook 401 | The Bearer token in Brevo doesn't match `BREVO_WEBHOOK_TOKEN` |
@@ -407,7 +406,7 @@ On November 28, 2026 the whole setup was run in a real AWS account, by an agent 
 
 Deleting a stack is permanent and only a person with administrator access can do it; the agent's limited access can't. In this order:
 
-1. **Keep what you need.** Deleting the stack deletes its secrets **at once** (no recovery window), including the **card key**: without it, cards and readers enrolled on this site can't be used anywhere else. Copy it first if you might need it (**Secrets Manager → arbor/access-card-hash-key → Retrieve secret value**). The database gets a final snapshot automatically.
+1. **Keep what you need.** Deleting the stack deletes its secrets **immediately** (no recovery window), including the **card key**: without it, cards and readers enrolled on this site can't be used anywhere else. Copy it first if you might need it (**Secrets Manager → arbor/access-card-hash-key → Retrieve secret value**). The database gets a final snapshot automatically.
 2. **Turn off deletion protection:** **CloudFormation → arbor → Update → Use current template**, set **DeletionProtection** `false`, submit, wait for `UPDATE_COMPLETE`.
 3. **Empty both buckets:** in **S3**, select `arbor-sitebucket-…` → **Empty**, confirm; then the same for `arbor-sourcebucket-…` (it keeps old versions of each file, and **Empty** removes those too). CloudFormation can't delete a bucket that still holds anything.
 4. **Delete the stack:** **CloudFormation → arbor → Delete**. About 15 minutes. If it ends in `DELETE_FAILED`, the **Events** tab names what's left; fix that (usually step 3) and delete again.
