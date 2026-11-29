@@ -75,6 +75,10 @@ export function validateSettings(settings) {
   if (p.DomainName && (p.HostedZoneId || p.CertificateArn) && settings.region !== 'us-east-1' && !p.CertificateArn)
     problems.push('region: a certificate made by the stack needs us-east-1 (or give CertificateArn from us-east-1)');
   if (p.EmailProvider !== undefined && !['sendgrid', 'brevo'].includes(p.EmailProvider)) problems.push('parameters.EmailProvider: "sendgrid" or "brevo"');
+  const address = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+  if (p.EmailEnabled === 'true')
+    for (const key of ['EmailFrom', 'EmailReplyTo', 'StudioContactEmail'])
+      if (!address.test(p[key] ?? '')) problems.push(`parameters.${key}: an email address is needed before EmailEnabled is "true"`);
   for (const key of ['EmailEnabled', 'DeletionProtection', 'DatabaseMultiAz'])
     if (p[key] !== undefined && !['true', 'false'].includes(p[key])) problems.push(`parameters.${key}: "true" or "false"`);
   return problems;
@@ -378,9 +382,16 @@ async function cmdSettings() {
     settings.cloudFormationRoleArn = access.outputs.CloudFormationRoleArn;
     settings.parameters.RolePermissionsBoundary = access.outputs.RoleBoundaryArn;
   }
+  // A site that's already running keeps its settings: start from the stack, never from defaults,
+  // or the next deploy would switch email off and drop the domain.
+  const running = describeStackQuietly(settings, settings.stack);
+  const copied = [];
+  if (running?.params) for (const key of SETTING_KEYS)
+    if (Object.hasOwn(running.params, key) && key !== 'RolePermissionsBoundary') { settings.parameters[key] = running.params[key]; copied.push(key); }
   mkdirSync(path.dirname(settingsPath), { recursive: true });
   writeFileSync(settingsPath, `${JSON.stringify(settings, null, 2)}\n`);
   say(`Region ${settings.region}${profileRegion() ? ' (from your AWS profile)' : ' (the default; your AWS profile sets none)'}.`);
+  if (copied.length) say(`Stack ${settings.stack} is already running, so its current settings were copied in (${copied.length} values). Change only what the person asks for.`);
   if (settings.cloudFormationRoleArn) say('Found the arbor-agent-access stack and filled in its role and boundary.');
   else say(`No arbor-agent-access stack in ${settings.region}. If the person created it in another region, set "region" to that one and run settings again after deleting the file.`);
   say(`Created ${settingsPath}. Confirm every value under "parameters" with the person, including the ones already filled in. In particular:
@@ -518,6 +529,7 @@ function printNextSteps(stack, p, integrations) {
   else if (!integrations[email.webhookKey]) steps.push(email.name === 'Brevo'
     ? `Email delivery tracking: make a random token (openssl rand -hex 32 > brevo-webhook-token.txt), save it with npm run aws -- secret BREVO_WEBHOOK_TOKEN < brevo-webhook-token.txt, then a person adds the transactional webhook ${stack.outputs.SiteUrl}/api/webhooks/brevo in Brevo with that token as Bearer authentication (AWS-DEPLOYMENT.md §9, Brevo)`
     : `Email delivery tracking: in SendGrid, add the event webhook ${stack.outputs.SiteUrl}/api/webhooks/sendgrid with signing on (AWS-DEPLOYMENT.md §9, SendGrid), then save its verification key: npm run aws -- secret SENDGRID_WEBHOOK_PUBLIC_KEY < file`);
+  if (p.AlertEmail) steps.push(`Alarms: ${p.AlertEmail} gets an email from AWS Notifications; someone must click "Confirm subscription" in it, or no alarms arrive.`);
   if (p.EmailEnabled === 'true') steps.push('Check email: sign up with a real address and confirm the email arrives. Until then, don\'t treat email as working.');
   if (p.DatabaseSetup === 'new') steps.push(`First administrator${p.EmailEnabled === 'true' ? '' : ', once email works'}: the owner signs up and confirms their email, then: npm run aws -- server promote-owner <their email>. They sign out and back in to get staff tools.`);
   if (steps.length) say(`\nStill to do:\n${steps.map((s) => `  - ${s}`).join('\n')}`);

@@ -204,12 +204,12 @@ test('secrets go through a file, keep the other keys, are never printed, and res
 });
 
 test('email can only be turned on once a SendGrid key is saved', async () => {
-  freshAccount(); writeSettings({ EmailEnabled: 'true', EmailProvider: 'sendgrid' });
+  freshAccount(); writeSettings({ EmailEnabled: 'true', EmailProvider: 'sendgrid', EmailFrom: 'hello@studio.example', EmailReplyTo: 'desk@studio.example' });
   const r = await run(['deploy', path.join(dir, 'arbor-source-handoff-01-ddd01988.zip')]);
   assert.equal(r.code, 3, r.out);
   assert.match(r.out, /SendGrid/);
 
-  freshAccount(); writeSettings({ EmailEnabled: 'true', EmailProvider: 'brevo' });
+  freshAccount(); writeSettings({ EmailEnabled: 'true', EmailProvider: 'brevo', EmailFrom: 'hello@studio.example', EmailReplyTo: 'desk@studio.example' });
   const brevo = await run(['deploy', path.join(dir, 'arbor-source-handoff-01-ddd01988.zip')]);
   assert.equal(brevo.code, 3, brevo.out);
   assert.match(brevo.out, /no Brevo key is saved/);
@@ -391,4 +391,22 @@ test('a package is deployed by its own copy of the tool, with this folder\'s set
   assert.match(result.out, /continuing with that one/);
   assert.match(result.out, new RegExp(`packaged tool: deploy ${path.join(dir, 'settings.json').replace(/[.\\]/g, '\\$&')}`));
   assert.ok(!state().calls.some((c) => c.startsWith('cloudformation')), 'this folder\'s tool hands over before touching AWS');
+});
+
+test('settings on a new computer start from the running site, not from defaults', async () => {
+  freshAccount(); writeSettings({ EmailEnabled: 'false', DomainName: '' });
+  assert.equal((await run(['deploy', sourcePackage('arbor-source-handoff-01-ddd01988.zip', 'ddd01988aaaabbbbcccc')])).code, 0);
+  const live = state(); live.stack.params.EmailProvider = 'brevo'; live.stack.params.EmailFrom = 'hello@studio.example'; patch({ stack: live.stack });
+  rmSync(path.join(dir, 'settings.json'), { force: true });
+  const created = await run(['settings']);
+  assert.match(created.out, /already running, so its current settings were copied in/);
+  const saved = JSON.parse(readFileSync(path.join(dir, 'settings.json'), 'utf8'));
+  assert.equal(saved.parameters.EmailFrom, 'hello@studio.example');
+  assert.equal(saved.parameters.StudioContactEmail, 'owner@studio.example');
+});
+
+test('email can only be switched on with real sender, reply-to and contact addresses', () => {
+  const p = { ...defaultSettings.parameters, EmailEnabled: 'true', EmailFrom: '', EmailReplyTo: 'desk@studio.example', StudioContactEmail: 'desk@studio.example' };
+  assert.ok(validateSettings({ ...defaultSettings, parameters: p }).some((x) => x.includes('EmailFrom')));
+  assert.deepEqual(validateSettings({ ...defaultSettings, parameters: { ...p, EmailFrom: 'hello@studio.example' } }), []);
 });

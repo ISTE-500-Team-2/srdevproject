@@ -68,6 +68,7 @@ class Discovery:
     problems: list = field(default_factory=list)    # (path, reason): referenced but unusable
     other_dirs: set = field(default_factory=set)    # folders of configs this tool doesn't manage
     active: dict = field(default_factory=dict)      # unit -> running?
+    enabled: dict = field(default_factory=dict)     # unit -> starts at boot?
     pythons: list = field(default_factory=list)     # interpreters the units run, for check's imports
     scripts: dict = field(default_factory=dict)     # unit -> file names on its command lines
 
@@ -142,6 +143,7 @@ def discover(extra=(), use_units=True):
         for name in unit_names():
             argvs, active, workdir = exec_lines(name)
             found.active[name] = active
+            found.enabled[name] = systemctl('is-enabled', name).stdout.strip() == 'enabled'
             for argv in argvs:
                 found.scripts.setdefault(name, set()).update(Path(a).name for a in argv)
                 configs = list(config_args(argv))
@@ -500,6 +502,10 @@ def check_targets(found, to=None):
             reader, secret = item.data.get('readerId'), (lambda i=item: str(i.data.get('readerSecret', '')))
             url, label = to or item.data.get('backendUrl'), f'reader {item.data.get("readerId")} (profile {item.path.name})'
         elif item.kind == 'controller':
+            if item.units and not any(found.active.get(u) or found.enabled.get(u) for u in item.units):
+                # A leftover controller whose services are stopped and off at boot talks to no website.
+                targets.append(('skipped', f'controller {item.path}', to or item.data.get('backend_url'), None, None))
+                continue
             reader = item.data.get('backend_reader_id')
             secret = lambda i=item: read_secret(i.data.get('backend_reader_secret_file'))
             url, label = to or item.data.get('backend_url'), f'reader {reader} (controller {item.path})'
@@ -526,6 +532,10 @@ def run_check(found, to=None, targets=None):
     results = []
     for kind, label, raw, identity, credential in targets:
         url = site_url(raw) or str(raw)
+        if kind == 'skipped':
+            results.append({'check': label, 'url': url, 'ok': True,
+                            'reason': 'skipped: its service is stopped and not started at boot, so nothing uses it'})
+            continue
         try:
             if not site_url(raw):
                 raise Stop(FAILED, 'its website address is not an https address')
@@ -556,9 +566,12 @@ def print_check(results, as_json=False):
         print(json.dumps({'checks': results, 'ok': all(r['ok'] for r in results)}, indent=2))
         return
     for r in results:
-        print(f"{'ok    ' if r['ok'] else 'FAILED'}  {r['check']} at {r['url']}: {r['reason']}")
+        print(f"{('skip  ' if r['reason'].startswith('skipped') else 'ok    ') if r['ok'] else 'FAILED'}  {r['check']} at {r['url']}: {r['reason']}")
+    skipped = sum(r['ok'] and r['reason'].startswith('skipped') for r in results)
+    checked = len(results) - skipped
     failed = sum(not r['ok'] for r in results)
-    print(f'All {len(results)} checks passed.' if not failed else f'{failed} of {len(results)} checks failed.')
+    note = f' ({skipped} skipped)' if skipped else ''
+    print(f'All {checked} checks passed{note}.' if not failed else f'{failed} of {checked} checks failed{note}.')
 
 
 # ---------------------------------------------------------------- commands

@@ -108,7 +108,7 @@ Photos are the sellers' product images from the team's Amazon orders.
 | <img src="assets/hardware/parts/prewired-led.jpg" width="220" alt="Pre-wired micro LED"> | **Evemodel pre-wired 0603 SMD LEDs** (status lights) | [Amazon B091BTV34C](https://www.amazon.com/dp/B091BTV34C), 240 pieces in 8 colors. Forward voltage 3 V, 15 mA typical, 20 mA max, 20 cm wires. **Gold wire is the anode (+), silver is the cathode (−).** One red, one yellow, one green per reader, each through its own series resistor (value not recorded) |
 | | Jumper wires | Included with the PN532 kit |
 | | USB cables | Data-capable USB-C (mini) and micro-USB (big) cables. Charge-only cables won't flash |
-| | Case | 3D-printed. Models `esp32_nfc_v25` to `v30` and `esp32_pn532_side_by_side_press_fit_v3` are on Max's MacBook under `Documents/ChatGPT/3D Modeling/`, not in this repository |
+| | Case | 3D-printed. Printable files and a parts list are in [`hardware/case/`](../hardware/case/README.md) (V25 base with V30 lid, and an earlier side-by-side case) |
 
 Keep USB as power only on the big reader in normal use: opening its serial port resets the board.
 
@@ -122,8 +122,8 @@ Keep USB as power only on the big reader in normal use: opening its serial port 
 | | Fan | GDSTIME 40 mm 5 V three-wire fan (ASIN `B07DFWRWM6`): red to header pin 4 (5 V), black to pin 6 (GND), yellow tach wire left unconnected |
 | | Network | Wired Ethernet (end0, 129.21.29.18); the Pi is also on campus Wi-Fi (wlan0) |
 | | First boot | HDMI display and keyboard |
-| | Case | 3D-printed (`orange-pi-4-pro-*`, `orange_pi_4_pro_big_brain_case_v13_refined`, on Max's MacBook) |
-| | Manual | *Orange Pi 4 Pro A733 User Manual v1.4* (on Max's MacBook) |
+| | Case | 3D-printed, version 13 ([`hardware/case/orange-pi/`](../hardware/case/README.md#orange-pi-gateway-orange-pi)) |
+| | Manual | *Orange Pi 4 Pro A733 User Manual* (v1.4 used here), from Orange Pi's website |
 
 <img src="assets/hardware/parts/orange-pi-4-pro-ports.jpg" width="560" alt="Orange Pi 4 Pro port and connector layout">
 
@@ -469,7 +469,7 @@ To undo a step, `move_gateway.py` keeps a `.before-move-<time>` backup of each f
 
 - **No actuator design or test** (section 4).
 - **Website setup for 1.9.1 minis is untested on hardware; big readers are manual** (section 7).
-- **The 1.7.1-c3-checkin source is lost.** The only copy is a full-flash backup on Max's MacBook (`Documents/ChatGPT/arbor-reader-backups/`), which also holds that reader's Wi-Fi password and link key.
+- **The 1.7.1-c3-checkin source is lost.** The only copy is a full-flash backup the team keeps privately, because it also holds that reader's Wi-Fi password and link key. It isn't needed for 1.9.1; ask the team before the course ends if you want it.
 - **Some Pi code isn't in any repository:** `reader-watch` and `/opt/arbor-console`. Copy them off the Pi before it is reimaged.
 - **No recorded resistor values, wiring photos or physical bill of materials** beyond the part numbers above.
 - **No acceptance proof files in the repository.** Four proof JSON files are on the Pi (`~/arbor-mini-setup-20261028/*/backup-proof.json`, `~/arbor-reader-setup-20261030/state/*/backup-proof.json`, `~/arbor-reader-ingest/direct-identity-proof.json`); the October reboot-trial files weren't found.

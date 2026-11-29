@@ -131,6 +131,11 @@ class ProvisionTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("--ssid is required", result.stderr)
 
+    def test_joined_but_not_saved_is_a_failure(self):
+        reader = FakeReader("READY_FOR_WIFI\r\n", "WIFI_CONNECTING\r\nWIFI_CONNECTED\r\nWIFI_CREDENTIALS_SAVE_FAILED\r\nIP=192.0.2.9\r\nNFC_WEB_READY\r\n")
+        with self.assertRaisesRegex(RuntimeError, "couldn't save it"):
+            provision.provision(reader, "Studio", bytearray(b"pw"))
+
     def test_hostname_rules_match_the_firmware(self):
         for name in ["nfc-reader", "a", "nfc-reader-mini2", "x" * 32]:
             provision.validate_hostname(name)

@@ -160,6 +160,13 @@ class MoveGatewayTests(unittest.TestCase):
     def snapshot(self):
         return {p: (p.read_bytes(), p.stat().st_mode) for p in self.home.rglob('*') if p.is_file()}
 
+    def test_check_skips_a_stopped_disabled_controller_so_it_cannot_block_the_move(self):
+        found = move_gateway.discover()
+        targets = move_gateway.check_targets(found, NEW)
+        skipped = [t for t in targets if t[0] == 'skipped']
+        self.assertEqual([t[1] for t in skipped], [f'controller {self.pi.legacy}'])
+        self.assertNotIn('c3-direct', [t[3] for t in targets if t[0] == 'reader' and 'legacy' in t[1]])
+
     def test_check_suggests_the_setup_services_python_even_when_a_plain_python_unit_comes_first(self):
         units = self.pi.systemd.units
         self.pi.systemd.units = {'arbor-c3-direct.service': units.pop('arbor-c3-direct.service'), **units}
@@ -249,7 +256,7 @@ class MoveGatewayTests(unittest.TestCase):
         running = ('arbor-classic-demo-wifi.service', 'arbor-reader-network.service', 'arbor-reader-setup.service')
         self.assertEqual(self.pi.systemd.changed(), [('stop', *running), ('start', *running)])
         # Gateway, the adopted profile (its legacy config is the same reader) and the big reader.
-        self.assertIn('All 3 checks passed.', out)
+        self.assertIn('All 3 checks passed (1 skipped).', out)
         self.assertNotIn('mini-2', out)    # not activated, so the gateway doesn't serve it yet
         self.assertNotIn('old-dev', out)   # on another site; the gateway ignores it
 
@@ -282,7 +289,7 @@ class MoveGatewayTests(unittest.TestCase):
         self.assertTrue(any(l.startswith('ok      gateway orange-pi-01') for l in lines), out)
         self.assertTrue(any(l.startswith('FAILED  reader arbor-pi-01-prod') and "database doesn't have this reader" in l for l in lines), out)
         self.assertTrue(any(l.startswith('FAILED  reader c3-direct') and "can't reach the site (Name or service not known)" in l for l in lines), out)
-        self.assertIn('2 of 3 checks failed.', out)
+        self.assertIn('2 of 3 checks failed (1 skipped).', out)
         FakeReader.errors = {}
         code, out, _ = self.run_tool('check', '--json')
         self.assertEqual(code, 0)
