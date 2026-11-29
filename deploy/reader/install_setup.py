@@ -23,6 +23,16 @@ def systemctl(*args,check=True):
     return subprocess.run(['systemctl','--user',*args],capture_output=True,text=True,check=check)
 
 
+def certificate_name(path):
+    """The first DNS name in the gateway certificate: the name the mini firmware connects to."""
+    # The certificate can be renewed under a new name (firmware/arbor_reader/tools/gateway_trust.py).
+    try:
+        names=[value for kind,value in ssl._ssl._test_decode_cert(path).get('subjectAltName',()) if kind=='DNS']
+    except (AttributeError,OSError,ssl.SSLError,ValueError):
+        names=[]
+    return names[0] if names else 'arbor.device.rit.edu'
+
+
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('--config',required=True);parser.add_argument('--apply',action='store_true')
     args=parser.parse_args();config_path=Path(args.config).resolve();cfg=json.loads(config_path.read_text())
@@ -107,10 +117,11 @@ WantedBy=default.target
         for name in definitions:
             if systemctl('is-active',name,check=False).stdout.strip()!='active':raise RuntimeError('Setup service did not start')
         trust=ssl.create_default_context(cafile=cfg['tls_cert'])
+        name=certificate_name(cfg['tls_cert'])
         for attempt in range(20):
             try:
                 with socket.create_connection(('127.0.0.1',cfg.get('port',18443)),timeout=2) as connection:
-                    with trust.wrap_socket(connection,server_hostname='arbor.device.rit.edu'):pass
+                    with trust.wrap_socket(connection,server_hostname=name):pass
                 break
             except (OSError,ssl.SSLError):
                 if attempt==19:raise RuntimeError('Reader TLS listener did not become ready')

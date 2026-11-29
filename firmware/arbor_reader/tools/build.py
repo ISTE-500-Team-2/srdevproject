@@ -3,8 +3,9 @@
 
   python3 tools/build.py            # both boards
   python3 tools/build.py big        # one board
+  python3 tools/build.py --out DIR mini   # write to DIR instead of dist/<version>/
 
-Writes dist/<version>/:
+Writes dist/<version>/ (or --out DIR):
   arbor-reader-<version>-<board>.bin   application image (OTA, or USB at 0x10000)
   <board>-bootloader.bin, <board>-partitions.bin (only for a blank chip)
   SHA256SUMS
@@ -12,6 +13,8 @@ Set ARDUINO_CLI to the arduino-cli to use (default: arduino-cli on PATH).
 """
 from __future__ import annotations
 
+import argparse
+import gzip
 import hashlib
 import os
 from pathlib import Path
@@ -39,14 +42,43 @@ def version() -> str:
     return match.group(1)
 
 
+def check_web_ui() -> None:
+    """web_ui.h must serve exactly web/index.html.
+
+    The gzip bytes depend on the zlib that ran embed_web.py (the committed file
+    differs from Linux's output), so compare what they decompress to.
+    """
+    sys.path.insert(0, str(ROOT / "tools"))
+    import embed_web
+    html = embed_web.SOURCE.read_text(encoding="utf-8")
+    expected = embed_web.render_header(html)
+    actual = embed_web.OUTPUT.read_text(encoding="utf-8") if embed_web.OUTPUT.exists() else ""
+    if actual == expected:
+        return
+    marker = "const uint8_t kWebUiGzip[] PROGMEM = {"
+    head, _, tail = actual.partition(marker)
+    data = bytes(int(byte, 16) for byte in re.findall(r"0x([0-9a-f]{2})", tail.partition("};")[0]))
+    try:
+        same = head == expected.partition(marker)[0] and gzip.decompress(data) == html.encode("utf-8")
+    except (OSError, EOFError):
+        same = False
+    if not same:
+        raise SystemExit("web_ui.h is stale; run tools/embed_web.py")
+
+
 def main(argv: list[str]) -> int:
-    boards = argv or list(BOARDS)
+    parser = argparse.ArgumentParser(description="Build the reader firmware.")
+    parser.add_argument("boards", nargs="*", metavar="board", help=f"{' or '.join(BOARDS)} (default: all)")
+    parser.add_argument("--out", help="write the images here instead of dist/<version>/ "
+                        "(use it for a build with a changed direct_trust.h)")
+    args = parser.parse_args(argv)
+    boards = args.boards or list(BOARDS)
     unknown = [board for board in boards if board not in BOARDS]
     if unknown:
         raise SystemExit(f"Unknown board(s) {unknown}; choose from {list(BOARDS)}")
-    subprocess.run([sys.executable, str(ROOT / "tools/embed_web.py"), "--check"], check=True)
+    check_web_ui()
     release = version()
-    dist = ROOT / "dist" / release
+    dist = Path(args.out).resolve() if args.out else ROOT / "dist" / release
     dist.mkdir(parents=True, exist_ok=True)
     cli = os.environ.get("ARDUINO_CLI", "arduino-cli")
     sums = []

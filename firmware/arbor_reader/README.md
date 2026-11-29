@@ -141,7 +141,10 @@ arduino-cli core install esp32:esp32@3.3.12
 arduino-cli lib install "ArduinoJson@7.4.3" "Adafruit PN532@1.3.4"
 python3 tools/embed_web.py      # after editing web/index.html
 python3 tools/build.py          # both boards -> dist/<version>/
+python3 tools/build.py --out DIR mini   # one board, into DIR (dist/ untouched)
 ```
+
+`build.py` checks that `web_ui.h` holds exactly `web/index.html`. It compares the decompressed page rather than the gzip bytes, which depend on the zlib build (the committed file doesn't match Linux's output, so `embed_web.py --check` fails there).
 
 `dist/<version>/arbor-reader-<version>-<board>.bin` is the application image, for OTA or for USB at `0x10000`. The big board uses the default layout (1.25 MB app slots; 1.9.0 uses 83%). The mini includes the HTTPS client for the gateway and uses the core's `min_spiffs` layout (1.875 MB app slots; 1.9.0 uses about 68%): NVS, otadata, the first app slot and the core-dump area are at the same addresses as in the default layout, so moving to it keeps saved settings. A mini still on the default layout refuses the larger OTA image (`IMAGE_TOO_LARGE`) without harm; move it once over USB, writing `mini-partitions.bin` at `0x8000` together with the app at `0x10000`.
 
@@ -169,10 +172,76 @@ python3 provision.py --port /dev/cu.usbserial-0001 --skip-wifi --hostname nfc-re
 
 New Wi-Fi credentials are saved only after they connect; if they fail, the reader goes back to the saved network. The reader retries the saved network every 30 s and never waits for Wi-Fi to start NFC. A new hostname restarts the reader. Defaults: `nfc-reader` (big), `nfc-reader-mini` (mini). On the RIT network the DNS name comes from the device registration, so set the hostname to the registered name (the mini's is `minireaderarbor`).
 
+## Changing the gateway's name or certificate
+
+The mini reaches the Pi only at the URL and certificate compiled into it (`direct_trust.h`). The 1.9.1 release has `https://arbor.device.rit.edu:18443/v1/poll` and a certificate for `arbor.device.rit.edu` and `129.21.29.18`. Off the RIT network that name doesn't lead to the Pi, so a mini moved to the studio can't reach the gateway until it is rebuilt and reflashed. See what a header trusts, and until when:
+
+```bash
+python3 tools/gateway_trust.py show
+```
+
+**Expiry.** The released certificate expires on **2027-10-16** (22:15:42 UTC). The 3.3.12 core builds the C3's TLS library without date checks (`CONFIG_MBEDTLS_HAVE_TIME_DATE` is off; `mbedtls_x509_time_is_past` always returns 0), so a 1.9.1 mini will most likely keep connecting after that date. That has not been tried on a reader, and a later core may check dates, so replace the certificate before then. The Pi's own TLS check in `deploy/reader/install_setup.py` does check dates.
+
+`tools/gateway_trust.py` needs only `python3` and `openssl`. The private key is made on the Pi and stays there. Only the certificate, which is public, goes into the firmware.
+
+1. **Choose the name.** It must resolve to the Pi on the network the mini uses: for example, a DHCP reservation for the Pi plus a DNS entry on the studio router. You can also give the Pi's IPv4 address in the URL, if it's in the certificate (`--ip`) and reserved so it never changes. The reader checks IP addresses in certificates too.
+
+2. **On the Pi, make the key and certificate.** Run this as `orangepi` (not root), into a new folder. It refuses to overwrite existing files, so the running gateway's files are safe.
+
+   ```bash
+   python3 gateway_trust.py new-cert --name arbor-gateway.studio.lan --ip 192.168.1.20 \
+       --out-dir ~/arbor-reader-ingest/direct-tls-studio
+   ```
+
+   This makes `server.key` (EC P-256, owner-only, never printed) and a self-signed `server.crt` with the same extensions as the released one: CN and DNS name `HOST`, any `--ip` addresses, `CA:TRUE`. It is valid for 10 years (3650 days) by default; `--days N` changes that. The output shows the exact dates. `gateway_trust.py` is a single file: copy it to the Pi from `firmware/arbor_reader/tools/`.
+
+3. **On the build computer, regenerate the header.** Copy only `server.crt` from the Pi (`scp orangepi@PI:~/arbor-reader-ingest/direct-tls-studio/server.crt .`), then:
+
+   ```bash
+   python3 tools/gateway_trust.py write-header --cert server.crt --url https://arbor-gateway.studio.lan:18443/v1/poll
+   python3 tools/gateway_trust.py show
+   ```
+
+   It refuses a URL whose host isn't in the certificate, an expired certificate, a file containing a private key, and a certificate that isn't self-signed. Commit the new `direct_trust.h` (public data only), so later builds keep it. `git checkout -- direct_trust.h` puts the released one back.
+
+4. **Build the mini image** into its own folder, so the released images in `dist/` stay untouched:
+
+   ```bash
+   python3 tools/build.py --out ~/arbor-mini-studio mini
+   ```
+
+5. **Back up and flash the mini over USB**, as in [Flash](#flash), with `--chip esp32c3` and the new image. Wi-Fi, the link key and the hostname stay in NVS, and the Pi's reader profile stays valid.
+
+   ```bash
+   esptool --chip esp32c3 --port PORT read-flash 0 0x400000 mini-backup.bin
+   esptool --chip esp32c3 --port PORT erase-region 0xe000 0x2000
+   esptool --chip esp32c3 --port PORT write-flash 0x10000 ~/arbor-mini-studio/arbor-reader-1.9.1-mini.bin
+   ```
+
+   If the mini is moving to a new Wi-Fi network, set it now with `provision.py --ssid` (see [Wi-Fi and hostname provisioning](#wi-fi-and-hostname-provisioning)).
+
+6. **Switch the gateway on the Pi.** Its private host config is the `--config` path in `systemctl --user cat arbor-reader-network`. In that file, set `"tls_cert"` and `"tls_key"` to the new `server.crt` and `server.key` (full paths), and keep the file owner-only. Write down the old values, which are your rollback. Then run `systemctl --user restart arbor-reader-network` and `systemctl --user status arbor-reader-network`. Don't run `install_setup.py --apply` afterwards: its readiness check connects as `arbor.device.rit.edu`, and its `legacy_config` check refuses a different certificate, so it would roll the services back.
+
+7. **Verify.**
+   - On the Pi (for an IP address, use `-verify_ip` instead of `-verify_hostname`): `openssl s_client -connect 127.0.0.1:18443 -servername HOST -verify_hostname HOST -CAfile ~/arbor-reader-ingest/direct-tls-studio/server.crt -verify_return_error </dev/null` prints `Verify return code: 0 (ok)`.
+   - On the mini, `http://<mini IP>/api/status` shows `direct_gateway.endpoint` as the new URL, `clock_ready: true`, a small `last_reply_age_ms` and rising `polls`. `reason: waiting_wifi_key_or_clock` means no Wi-Fi or no network time: the mini needs NTP from `time.cloudflare.com`, `pool.ntp.org` or `time.google.com` before it polls. `https_or_reply_invalid` means the TLS check or the signed reply failed, for example because the Pi still serves the old certificate.
+   - The website's Reader access page shows the reader online, and a test badge tap gets a decision.
+
+**One certificate at a time.** The old certificate keeps working until the mini is reflashed. A reflashed mini trusts only the new one. Between steps 5 and 6 the mini shows the yellow fault blink, so do them together. To roll back, put the old `tls_cert`/`tls_key` back, restart the gateway, and flash `dist/1.9.1/arbor-reader-1.9.1-mini.bin` (or write the backup). For a renewal under the **same** name, you can avoid the gap: build with `--also-trust` and the current certificate, flash, then switch the Pi.
+
+```bash
+python3 tools/gateway_trust.py write-header --cert new.crt --also-trust old.crt --url https://arbor.device.rit.edu:18443/v1/poll
+```
+
+The reader then accepts either certificate. Both must cover the URL's host; the tool refuses one that doesn't. This has not been tried on a reader yet. It relies on the core parsing every certificate in `kDirectGatewayCa` (`mbedtls_x509_crt_parse` in `setCACert`).
+
+Moving the gateway to another ARBOR website is a separate change on the Pi; see [Moving the gateway to another ARBOR site](../../deploy/reader/README.md#moving-the-gateway-to-another-arbor-site) (`deploy/reader/move_gateway.py`).
+
 ## Tests
 
 ```bash
 python3 tools/test_firmware.py          # sketch code under ASan/UBSan: controller link, OTA, Wi-Fi, recovery, LEDs, PN532
+python3 tools/test_gateway_trust.py     # gateway certificate and direct_trust.h tool (needs openssl)
 python3 tools/test_provision.py         # provisioning helper serial dialogue
 node tools/test_admin_ui.cjs            # admin page logic
 python3 tools/embed_web.py --check      # web_ui.h matches web/index.html
