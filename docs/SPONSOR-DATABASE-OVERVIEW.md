@@ -8,7 +8,7 @@
 
 ARBOR keeps its records in one database: member accounts, memberships and day passes, payments, reservations, training, signed waivers and card taps. Because these records are linked, staff see a member's whole history in one place.
 
-Before ARBOR approves a booking or a card tap, its server checks the member's membership or pass, waiver, training and account status, and the booking rules, in the database.
+Before ARBOR approves a booking or a card tap, its server checks the rules for that booking or reader in the database: the member's account status, their membership or pass, and, where the machine or reader needs them, signed waivers and training. Machines check waivers only if they're marked as needing one, and studio rentals need an active monthly membership but don't check waivers.
 
 The database also:
 
