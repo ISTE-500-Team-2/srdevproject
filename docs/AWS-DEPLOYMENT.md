@@ -208,7 +208,17 @@ sudo arbor psql -c "INSERT INTO room (name, location, capacity) VALUES ('Trainin
 sudo arbor psql -c "SELECT roomid, name, location, capacity, status FROM room ORDER BY name;"
 ```
 
-Replace the two examples with the studio's rooms; each name must be different. To take a room out of use later: `sudo arbor psql -c "UPDATE room SET status = 'unavailable' WHERE name = 'Project Room A';"` (`'available'` puts it back). Machines, by contrast, are added in the staff workspace under **Equipment**. Rooms come across with the moved RIT records.
+Replace the two examples with the studio's rooms; each name must be different. To take a room out of use later: `sudo arbor psql -c "UPDATE room SET status = 'unavailable' WHERE name = 'Project Room A';"` (`'available'` puts it back). Machines, by contrast, are added in the staff workspace under **Equipment**.
+
+Studios are a fixed list of eight (Harkonnen, Atreides, Corrine, Coruscant, Alderaan, Corellia, Paris, Big Apple). Staff set each one's rate and cancellation policy under **Studios**; one left unset isn't offered. To add, rename or retire one, ask the studio, then (sizes are `small`, `medium` or `large`):
+
+```sh
+sudo arbor psql -c "INSERT INTO app_studio (name, size) VALUES ('Studio 9', 'small');"
+sudo arbor psql -c "UPDATE app_studio SET name = 'Paris Loft', revision = revision + 1 WHERE name = 'Paris';"
+sudo arbor psql -c "UPDATE app_studio SET active = false, revision = revision + 1 WHERE name = 'Studio 9';"
+```
+
+A new studio then needs its rate and policy set under **Studios** like the others. Rooms come across with the moved RIT records.
 
 ### Moving the existing records from the RIT server
 
