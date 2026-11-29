@@ -31,6 +31,7 @@ GUIDES = {
     'HARDWARE-GUIDE.md': ('ARBOR-Hardware-Guide', 'ARBOR Hardware Guide'),
     'SOURCE-HANDOFF.md': ('ARBOR-Source-Handoff', 'ARBOR Source Handoff'),
     'AWS-DEPLOYMENT.md': ('ARBOR-AWS-Deployment', 'ARBOR on AWS'),
+    'SPONSOR-DATABASE-OVERVIEW.md': ('ARBOR-Database-Overview', 'ARBOR Database Overview'),
 }
 # The studio's folder, in reading order: (source under docs/, file name, title).
 STUDIO = [
