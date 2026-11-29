@@ -1,6 +1,6 @@
 # 3D-printed cases
 
-Printable files for the reader and gateway cases, copied from the team's modeling folder on November 28, 2026. `.stl` files are single parts; `.3mf` files are ready-made print projects, set up for PETG (the gateway files mention a Creality K1C). Check the files with `sha256sum -c SHA256SUMS` from this folder.
+Printable files for the reader and gateway cases, copied from the team's modeling folder on November 28, 2026. `.stl` files are single parts; `.3mf` files are ready-made print projects, set up for PETG (the gateway files mention a Creality K1C). Check the files with `sha256sum -c SHA256SUMS` from this folder (on a Mac, `shasum -a 256 -c SHA256SUMS`).
 
 These are the latest versions we made, and most are still named fit prototypes, so measure your own boards before printing a batch.
 
