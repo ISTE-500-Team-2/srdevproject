@@ -544,6 +544,8 @@ function printNextSteps(stack, p, integrations) {
   const steps = [];
   if (p.DomainName && !p.HostedZoneId) steps.push(`DNS: add a CNAME from ${p.DomainName} to ${stack.outputs.CloudFrontDomain} at the domain's DNS provider (a person, unless the agent has access there).`);
   const email = emailService(p);
+  if (p.EmailEnabled !== 'true' && p.DatabaseSetup === 'restore')
+    steps.push('Before email goes on: the moved RIT records include emails that were waiting to go out. A person reviews them and cancels unwanted ones (AWS-DEPLOYMENT.md §7, "Moving the existing records"); ask them to confirm before setting EmailEnabled "true".');
   if (p.EmailEnabled !== 'true') steps.push(`Email (sign-up needs it): a person opens a ${email.name} account and verifies the sender (AWS-DEPLOYMENT.md §9, ${email.name}); save the key with \`npm run aws -- secret ${email.key} < file\`, set EmailEnabled "true" in settings and deploy again.`);
   else if (!integrations[email.webhookKey]) steps.push(email.name === 'Brevo'
     ? `Email delivery tracking: make a random token (openssl rand -hex 32 > brevo-webhook-token.txt), save it with npm run aws -- secret BREVO_WEBHOOK_TOKEN < brevo-webhook-token.txt, then a person adds the transactional webhook ${stack.outputs.SiteUrl}/api/webhooks/brevo in Brevo with that token as Bearer authentication (AWS-DEPLOYMENT.md §9, Brevo)`
