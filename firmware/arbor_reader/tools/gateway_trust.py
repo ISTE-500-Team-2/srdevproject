@@ -214,7 +214,7 @@ def new_cert(name: str, ips: list[str], out_dir: Path, days: int) -> tuple[Path,
 def command_new_cert(args: argparse.Namespace) -> None:
     key_path, cert_path, info = new_cert(args.name, args.ip, Path(args.out_dir), args.days)
     now = datetime.now(timezone.utc)
-    print(f"Private key: {key_path} (owner-only; keep it on this Pi, never copy it)")
+    print(f"Private key: {key_path} (owner-only; keep it on this Pi, and otherwise only in the gateway's private backup)")
     print(f"Certificate: {cert_path} (public)")
     print(summary(info, now))
     print(f"  Lifetime: {args.days} days")

@@ -202,7 +202,7 @@ python3 tools/gateway_trust.py show
    python3 tools/gateway_trust.py show
    ```
 
-   It refuses a URL whose host isn't in the certificate, an expired certificate, a file containing a private key, and a certificate that isn't self-signed. The released header is kept as `direct_trust.h.released`; copy it back over `direct_trust.h` to undo. Keep the new `direct_trust.h` and `server.crt` (public) with the studio's files, and the Pi's `server.key` on the Pi: every future mini at the studio needs this same build (commit the header too if you work in a git clone).
+   It refuses a URL whose host isn't in the certificate, an expired certificate, a file containing a private key, and a certificate that isn't self-signed. The released header is kept as `direct_trust.h.released`; copy it back over `direct_trust.h` to undo. Keep the new `direct_trust.h` and `server.crt` (public) with the studio's files, and the Pi's `server.key` on the Pi and in the gateway's private backup (nowhere else; it's needed to rebuild the gateway without reflashing every mini): every future mini at the studio needs this same build (commit the header too if you work in a git clone).
 
 4. **Build the mini image** into its own folder, so the released images in `dist/` stay untouched:
 
