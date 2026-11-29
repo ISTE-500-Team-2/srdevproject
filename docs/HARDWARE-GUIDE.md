@@ -339,11 +339,11 @@ From [reader-guided-setup.md](reader-guided-setup.md#one-time-operator-installat
 | Field | Value |
 |---|---|
 | `reader_url` | At RIT, `http://nfc-reader.device.rit.edu` (the RIT DNS name, not an IP, because campus DHCP moves the reader). At the studio, the reader's reserved IP address, for example `http://192.168.1.31` |
-| `reader_link_key_file` | File holding the 32-byte link key as hex (same key as the reader's `ctlkey`) |
+| `reader_link_key_file` | Full path of the file holding the 32-byte link key as hex (same key as the reader's `ctlkey`) |
 | `backend_url` | The website's address: `https://collaboratory.webdev.gccis.rit.edu` at RIT, the AWS **SiteUrl** at the studio |
 | `backend_reader_id` | The reader's ID in the website (`arbor-pi-01-prod`) |
-| `backend_reader_secret_file` | File holding that reader's backend secret |
-| `status_file` | Where it writes its status JSON |
+| `backend_reader_secret_file` | Full path of the file holding that reader's backend secret (`move_gateway.py` refuses a relative one) |
+| `status_file` | Full path of the status JSON it writes |
 | `require_protocol_2` | Set `true` once every reader runs 1.9 or later |
 
 Update the controller **before** flashing a reader to a new protocol version (see the firmware README's deployment order).
@@ -354,7 +354,7 @@ Update the controller **before** flashing a reader to a new protocol version (se
 
 **Reader access → Readers → Add reader** (admins only) pairs a mini reader (ESP32-C3) plugged into the Pi by USB: it backs up the chip, sets Wi-Fi, creates the reader's keys, and verifies a heartbeat. Steps are in [reader-guided-setup.md](reader-guided-setup.md).
 
-It accepts minis running firmware `1.7.1-c3-*` or `1.9.1` (`deploy/reader/setup_usb.py`). At the studio, flash the mini with the studio build first (see [Moving the readers and gateway to the studio](#moving-the-readers-and-gateway-to-the-studio), step 5); the released image only finds the Pi at RIT. Other versions, and all big readers, are refused with `unsupported_firmware`. **The 1.9.1 path is tested against the firmware's own serial and gateway messages in unit tests (`deploy/reader/test_setup_arbor.py`), but has not yet been run on a real reader.** Check the first guided setup on a real reader with the checks in [§8](#8-verification).
+It accepts minis running firmware `1.7.1-c3-*` or `1.9.1` (`deploy/reader/setup_usb.py`). At the studio, flash it with the studio build you saved in step 5 of [the move](#moving-the-readers-and-gateway-to-the-studio) (don't make a new certificate: that would cut off the minis already working). A board that has never run ARBOR also needs `mini-bootloader.bin` at `0x0` and `mini-partitions.bin` at `0x8000`, written together with the mini image at `0x10000` ([§5](#flash-over-usb)); the released image only finds the Pi at RIT. Other versions, and all big readers, are refused with `unsupported_firmware`. **The 1.9.1 path is tested against the firmware's own serial and gateway messages in unit tests (`deploy/reader/test_setup_arbor.py`), but has not yet been run on a real reader.** Check the first guided setup on a real reader with the checks in [§8](#8-verification).
 
 Add big readers by hand (below), or a mini if guided setup fails.
 
@@ -463,7 +463,7 @@ To undo the whole move: if a team member stopped the RIT app for the final expor
 | Reader identifies (big reader) | On the Pi, in the folder that holds `wifi_controller.py` (copy `firmware/arbor_reader/controller/reader_admin.py` there first): `python3 reader_admin.py --config <controller config> identify` | LEDs chase for 10 s |
 | Pi services | `systemctl --user status arbor-reader-network arbor-reader-setup arbor-classic-demo-wifi` | `active (running)` |
 | Pi sees the reader | Controller status file / `profiles/usb-*.status` | `"esp32": {"state": "ready"}`, `"backendReachable": true` |
-| Backend sees the reader | Website → **Reader access → Readers**, and each reader's health | *Working* (mini) or *Online* (big), heard from within 45 s. Firmware 1.9.1 minis and `wifi_controller.py` don't report a version here, so the firmware shows as —. For the big reader, *Online* only means the Pi is talking to the website; check the controller status file above to confirm the Pi reaches the reader |
+| Backend sees the reader | Website → **Reader access → Readers**, and each reader's health | *Working* (mini) or *Online* (big), heard from within 45 s. The mini shows *Online* too if the Pi still runs its October 30 setup code (the team didn't update it before packing). Firmware 1.9.1 minis and `wifi_controller.py` don't report a version here, so the firmware shows as —. For the big reader, *Online* only means the Pi is talking to the website; check the controller status file above to confirm the Pi reaches the reader |
 | Idle state | Look at the reader | Red steady |
 | Allowed card | Tap a card belonging to an active member allowed on that machine | Red blink, then green for up to 2 s; the tap appears under Recent taps |
 | Denied card | Tap an unenrolled card, or one whose membership has expired | Red flashes, no green, no check-in |
