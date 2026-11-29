@@ -201,7 +201,7 @@ The build makes the server image (pushed to ECR) and uploads the website to the 
 
 For a fresh database, set **DatabaseSetup** to `new` in the second pass. The empty database gets the ARBOR schema and starting catalog (plans, studios, equipment, a terms-of-service waiver, certifications, class templates, roles, and one building, `Collaboratory`). No sample accounts are created.
 
-It has **no rooms**, and the website has no screen for adding them, so room booking and scheduling classes (which need a room) don't work until you add them. Get the list of rooms from the studio (name, where it is, how many people it holds), then in a Session Manager shell on the app server:
+It has **no rooms**, and the website has no screen for adding them, so room booking and scheduling classes (which need a room) don't work until you add them. Get the list of rooms from the studio (name, where it is, how many people it holds), then, once the second pass (§8) has created the app server, in a Session Manager shell on it:
 
 ```sh
 sudo arbor psql -c "INSERT INTO room (name, location, capacity) VALUES ('Training Room', 'Main floor', 18), ('Project Room A', 'North hallway', 6);"
@@ -445,7 +445,7 @@ Deleting a stack is permanent and only a person with administrator access can do
 2. **Turn off deletion protection:** **CloudFormation → arbor → Update stack → Make a direct update → Use existing template**, set **DeletionProtection** `false`, submit, wait for `UPDATE_COMPLETE`.
 3. **Empty both buckets:** in **S3**, select `arbor-sitebucket-…` → **Empty**, confirm; then the same for `arbor-sourcebucket-…` (it keeps old versions of each file, and **Empty** removes those too). CloudFormation can't delete a bucket that still holds anything.
 4. **Delete the stack:** **CloudFormation → arbor → Delete**. About 15 minutes. If it ends in `DELETE_FAILED`, the **Events** tab names what's left; fix that (usually step 3) and delete again.
-5. **Delete the snapshots** you no longer need under **RDS → Snapshots**: the final one (`arbor-snapshot-…`), manual ones (`arbor-manual-…`) and pre-update ones (`arbor-pre-migrate-…`). Each is billed monthly while it's kept.
+5. **Delete the snapshots** you no longer need under **RDS → Snapshots**: the final one (`arbor-snapshot-database-…`), manual ones (`arbor-manual-…`) and pre-update ones (`arbor-pre-migrate-…`). Each is billed monthly while it's kept.
 6. **Remove the agent's access** (if you made it, and you're not setting up the real site next with the same access): **IAM → Users → arbor-agent → Security credentials** → delete its access keys; **Permissions** → remove the `arbor-agent` policy; delete the user. Then **CloudFormation → arbor-agent-access → Delete** (it must come after the `arbor` stack, which uses its role).
 7. **Clean up outside AWS:** remove the CNAME records you added at your DNS provider, the Brevo or SendGrid webhook and the Stripe endpoint. If you copied snapshots to another region or account, delete those too.
 8. **Check** the next day under **Billing → Bills** that no ARBOR charges continue. A certificate you made by hand in ACM can stay (it's free) or be deleted.
