@@ -213,6 +213,7 @@ python3 tools/gateway_trust.py show
 5. **Back up and flash the mini over USB**, as in [Flash](#flash), with `--chip esp32c3` and the new image. Wi-Fi, the link key and the hostname stay in NVS, and the Pi's reader profile stays valid.
 
    ```bash
+   mkdir -p -m 700 ~/arbor-reader-backups
    (umask 077; esptool --chip esp32c3 --port PORT read-flash 0 0x400000 ~/arbor-reader-backups/mini-before-studio-build.bin)
    esptool --chip esp32c3 --port PORT erase-region 0xe000 0x2000
    esptool --chip esp32c3 --port PORT write-flash 0x8000 ~/arbor-mini-studio/mini-partitions.bin 0x10000 ~/arbor-mini-studio/arbor-reader-1.9.1-mini.bin
