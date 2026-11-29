@@ -205,6 +205,14 @@ test('secrets go through a file, keep the other keys, are never printed, and res
   const live = await run(['secret', 'STRIPE_TEST_SECRET_KEY'], 'sk_live_123');
   assert.equal(live.code, 1);
   assert.match(live.out, /live Stripe key/);
+  // A value with a line break would split the server's one-value-per-line settings file.
+  const broken = await run(['secret', 'BREVO_API_KEY'], 'xkeysib-part1\npart2\n');
+  assert.equal(broken.code, 1);
+  assert.match(broken.out, /one line/);
+  const pem = generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).publicKey;
+  assert.equal((await run(['secret', 'SENDGRID_WEBHOOK_PUBLIC_KEY'], pem.export({ type: 'spki', format: 'pem' }))).code, 0);
+  assert.equal(JSON.parse(state().secrets['arn:secret:arbor/integrations'].value).SENDGRID_WEBHOOK_PUBLIC_KEY,
+    pem.export({ type: 'spki', format: 'der' }).toString('base64'));
 });
 
 test('email can only be turned on once a SendGrid key is saved', async () => {
@@ -488,7 +496,9 @@ test('a gateway list or SendGrid key the app would refuse to start with is refus
   const ec = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
   const der = ec.publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
   assert.doesNotThrow(() => checkSendGridKey(der));
-  assert.doesNotThrow(() => checkSendGridKey(ec.publicKey.export({ type: 'spki', format: 'pem' })));
+  // A PEM key (several lines) is saved as the same one-line base64 SendGrid shows.
+  assert.equal(checkSendGridKey(ec.publicKey.export({ type: 'spki', format: 'pem' })), der);
+  assert.equal(checkSendGridKey(der), der);
   assert.throws(() => checkSendGridKey(ec.privateKey.export({ type: 'pkcs8', format: 'pem' })), /SENDGRID_WEBHOOK_PUBLIC_KEY/);
   assert.throws(() => checkSendGridKey('SG.not-a-key'), /SENDGRID_WEBHOOK_PUBLIC_KEY/);
   const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 }).publicKey.export({ type: 'spki', format: 'pem' });

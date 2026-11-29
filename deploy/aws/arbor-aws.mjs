@@ -653,6 +653,8 @@ export function checkSendGridKey(value) {
   } catch { /* reported below */ }
   if (!key || key.asymmetricKeyType !== 'ec' || key.asymmetricKeyDetails?.namedCurve !== 'prime256v1')
     throw new Failed("SENDGRID_WEBHOOK_PUBLIC_KEY must be the verification key from SendGrid's signed Event Webhook settings (Settings → Mail Settings → Event Webhook, with Signed Event Webhook on).");
+  // The server's settings file holds one value per line, so a PEM key is saved as one line of base64.
+  return key.export({ type: 'spki', format: 'der' }).toString('base64');
 }
 
 async function cmdSecret(name) {
@@ -662,12 +664,13 @@ async function cmdSecret(name) {
   identity(aws);
   const stack = describeStack(aws, settings.stack);
   if (!stack) throw new Failed('No stack yet. Run deploy first.');
-  const value = await readSecretInput(name);
+  let value = await readSecretInput(name);
   if (/^sk_live_|^rk_live_/.test(value)) throw new Failed('That is a live Stripe key. This release takes test keys only.');
   if (name === 'BREVO_WEBHOOK_TOKEN' && value && value.length < 32) throw new Failed('BREVO_WEBHOOK_TOKEN must be at least 32 characters (openssl rand -hex 32).');
   // The app refuses to start on a malformed value, so check it the same way before saving.
   if (name === 'ACCESS_SETUP_GATEWAYS_JSON' && value) checkGatewayList(value);
-  if (name === 'SENDGRID_WEBHOOK_PUBLIC_KEY' && value) checkSendGridKey(value);
+  if (name === 'SENDGRID_WEBHOOK_PUBLIC_KEY' && value) value = checkSendGridKey(value);
+  if (/[\r\n]/.test(value)) throw new Failed(`${name} must be on one line: the server's settings file holds one value per line, and a line break would stop the app from starting.`);
   const current = JSON.parse(aws(['secretsmanager', 'get-secret-value', '--secret-id', stack.outputs.IntegrationsSecret]).SecretString || '{}');
   if (name === 'STRIPE_TEST_SECRET_KEY' && value && !/^(sk|rk)_test_/.test(value)) throw new Failed('STRIPE_TEST_SECRET_KEY is Stripe\'s test secret key, starting with sk_test_ or rk_test_ (Developers → API keys, in test mode), not the publishable pk_test_ key.');
   if (name === 'STRIPE_STUDIO_WEBHOOK_SECRET' && value && !value.startsWith('whsec_')) throw new Failed('STRIPE_STUDIO_WEBHOOK_SECRET is the endpoint\'s signing secret and starts with whsec_.');
