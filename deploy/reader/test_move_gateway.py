@@ -270,6 +270,26 @@ class MoveGatewayTests(unittest.TestCase):
         self.assertEqual(self.snapshot(), before)
         self.assertEqual(len(self.pi.systemd.changed()), calls)
 
+    def test_check_retries_when_it_collides_with_the_setup_service_poll(self):
+        calls = []
+        def poll(self, devices, updates):
+            calls.append(1)
+            if len(calls) == 1:
+                raise urllib.error.HTTPError(NEW, 409, 'Conflict', {}, None)
+            return []
+        with patch.object(FakeGateway, 'poll', poll), patch.object(move_gateway.time, 'sleep'):
+            code, out, _ = self.run_tool('check', '--to', NEW)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(len(calls), 2)
+        self.assertIn('ok      gateway orange-pi-01', out)
+
+    def test_check_reports_a_lasting_409_as_a_clock_problem(self):
+        FakeGateway.error = urllib.error.HTTPError(NEW, 409, 'Conflict', {}, None)
+        with patch.object(move_gateway.time, 'sleep'):
+            code, out, _ = self.run_tool('check', '--to', NEW)
+        self.assertNotEqual(code, 0)
+        self.assertIn('timedatectl', out)
+
     def test_apply_refuses_before_changing_anything_when_new_site_rejects(self):
         before = self.snapshot()
         FakeGateway.error = urllib.error.HTTPError(NEW, 401, 'Unauthorized', {}, None)

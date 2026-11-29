@@ -32,6 +32,7 @@ import ssl
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
@@ -459,6 +460,9 @@ def failure_reason(kind, error):
                     'than adding it again')
         if 300 <= error.code < 400:
             return f'the website redirected (HTTP {error.code}): use the final https address with --to'
+        if error.code == 409 and kind == 'gateway':
+            return ("the website kept refusing the check as a repeat of the Pi's own poll (HTTP 409). "
+                    "Usually the Pi's clock is wrong: check it with timedatectl")
         if error.code == 404:
             return 'the website answered 404: wrong address, or the site runs an ARBOR version without this endpoint'
         return f'the website answered HTTP {error.code}'
@@ -521,6 +525,18 @@ def check_targets(found, to=None):
     return targets
 
 
+def gateway_poll(client, tries=3, wait=1.5):
+    """The running setup service polls with the same gateway ID every 2 seconds. The site
+    refuses a poll that isn't newer than the last one it took (409), so a collision is retried."""
+    for attempt in range(tries):
+        try:
+            return client.poll([], [])
+        except urllib.error.HTTPError as error:
+            if error.code != 409 or attempt == tries - 1:
+                raise
+            time.sleep(wait)
+
+
 def run_check(found, to=None, targets=None):
     targets = check_targets(found, to) if targets is None else targets
     if not targets:
@@ -551,7 +567,7 @@ def run_check(found, to=None, targets=None):
             except ValueError:
                 raise Stop(FAILED, 'its id or secret is malformed (secret shorter than 32 characters?)') from None
             if kind == 'gateway':
-                client.poll([], [])
+                gateway_poll(client)
                 detail = ''
             else:
                 mode = client.status().get('mode')
