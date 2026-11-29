@@ -2,7 +2,7 @@
 
 ## Administrator flow
 
-1. Plug a supported ESP32-C3 mini reader (firmware 1.7.1-c3-* or 1.9.1; see [Supported hardware](#supported-hardware-and-recovery)) into the Orange Pi using a USB data cable. The Reader access page shows a new-reader notice; **Add reader** lists devices reported by the Pi.
+1. Plug a supported ESP32-C3 mini reader (firmware 1.7.1-c3-* or 1.9.1; see [Supported hardware](#supported-hardware-and-recovery)) into the Orange Pi using a USB data cable. The Reader access page shows a new-reader notice; on its **Readers** tab, **Add reader** lists devices reported by the Pi.
 2. Select a device, enter its name, choose the building/room/machine, and provide Wi-Fi details. Select **Use saved Wi-Fi** only when its saved connection already works. Network advertisements appear as hints but require USB to complete first-time pairing.
 3. **Connect reader** starts a server-tracked job: private recovery backup → Wi-Fi → unique device pairing → NFC/server verification. Close and reopen to resume viewing progress. No manual reader ID, credential copying, terminal or firmware source editing is part of this flow.
 4. The reader becomes enabled only after the newly generated backend credential has authenticated a fresh heartbeat and the bound gateway has verified a fresh, HMAC-authenticated poll with the PN532 ready. Then test a physical card; all existing membership, reservation, training and waiver rules still apply.
