@@ -207,6 +207,20 @@ test('email can only be turned on once a SendGrid key is saved', async () => {
   const r = await run(['deploy', path.join(dir, 'arbor-source-handoff-01-ddd01988.zip')]);
   assert.equal(r.code, 3, r.out);
   assert.match(r.out, /SendGrid/);
+
+  freshAccount(); writeSettings({ EmailEnabled: 'true', EmailProvider: 'brevo' });
+  const brevo = await run(['deploy', path.join(dir, 'arbor-source-handoff-01-ddd01988.zip')]);
+  assert.equal(brevo.code, 3, brevo.out);
+  assert.match(brevo.out, /no Brevo key is saved/);
+  assert.match(brevo.out, /secret BREVO_API_KEY/);
+  const secrets = state().secrets;
+  secrets['arn:secret:arbor/integrations'].value = JSON.stringify({ BREVO_API_KEY: 'xkeysib-test' });
+  patch({ secrets });
+  const sent = await run(['deploy', path.join(dir, 'arbor-source-handoff-01-ddd01988.zip')]);
+  assert.equal(sent.code, 0, sent.out);
+  assert.equal(state().stack.params.EmailProvider, 'brevo');
+  assert.match(sent.out, /BREVO_WEBHOOK_TOKEN/);
+  assert.ok(validateSettings({ ...defaultSettings, parameters: { ...defaultSettings.parameters, EmailProvider: 'mailchimp' } }).some((p) => p.includes('EmailProvider')));
 });
 
 test('server commands are limited to the arbor tool and quote their arguments', async () => {

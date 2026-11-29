@@ -65,7 +65,7 @@ render_env() {
     echo JWT_SECRET_FILE=/run/arbor/jwt.key
     echo "ACCESS_CARD_HASH_KEY=$card"
     echo "EMAIL_ENABLED=$EMAIL_ENABLED"
-    echo EMAIL_PROVIDER=sendgrid
+    echo "EMAIL_PROVIDER=${EMAIL_PROVIDER:-sendgrid}"
     echo "EMAIL_FROM=$EMAIL_FROM"
     echo "EMAIL_REPLY_TO=$EMAIL_REPLY_TO"
     echo "EMAIL_FROM_NAME=$EMAIL_FROM_NAME"
@@ -74,7 +74,7 @@ render_env() {
     [[ -z ${STUDIO_CONTACT_PHONE:-} ]] || echo "STUDIO_CONTACT_PHONE=$STUDIO_CONTACT_PHONE"
     # Optional integrations: blank values are left out so the app treats them as off.
     jq -r 'to_entries[] | select((.value|tostring) != "") |
-      select(.key | test("^(SENDGRID_API_KEY|SENDGRID_WEBHOOK_PUBLIC_KEY|STRIPE_TEST_SECRET_KEY|STRIPE_STUDIO_WEBHOOK_SECRET|ACCESS_SETUP_GATEWAYS_JSON|ACCESS_READERS_JSON)$")) |
+      select(.key | test("^(SENDGRID_API_KEY|SENDGRID_WEBHOOK_PUBLIC_KEY|BREVO_API_KEY|BREVO_WEBHOOK_TOKEN|STRIPE_TEST_SECRET_KEY|STRIPE_STUDIO_WEBHOOK_SECRET|ACCESS_SETUP_GATEWAYS_JSON|ACCESS_READERS_JSON)$")) |
       "\(.key)=\(.value|if type=="string" then . else tojson end)"' <<<"$integrations"
   } > "$tmp"
   mv "$tmp" "$APP_ENV"

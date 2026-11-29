@@ -13,7 +13,7 @@ Metadata:
       - Label: {default: Web address}
         Parameters: [DomainName, HostedZoneId, CertificateArn]
       - Label: {default: Studio settings}
-        Parameters: [AppTimeZone, StudioContactEmail, StudioContactPhone, EmailEnabled, EmailFrom, EmailReplyTo, EmailFromName, EmailPostalAddress]
+        Parameters: [AppTimeZone, StudioContactEmail, StudioContactPhone, EmailEnabled, EmailProvider, EmailFrom, EmailReplyTo, EmailFromName, EmailPostalAddress]
       - Label: {default: Sizing and safety}
         Parameters: [InstanceType, AmiId, DatabaseInstanceClass, DatabaseStorageGiB, DatabaseMultiAz, BackupRetentionDays, DeletionProtection, AlertEmail, RolePermissionsBoundary]
 
@@ -63,11 +63,16 @@ Parameters:
     Type: String
     AllowedValues: ['true', 'false']
     Default: 'false'
-    Description: Turn on after SENDGRID_API_KEY is set in the integrations secret. Sign-up needs email.
+    Description: Turn on after the email provider's key (SENDGRID_API_KEY or BREVO_API_KEY) is set in the integrations secret. Sign-up needs email.
+  EmailProvider:
+    Type: String
+    AllowedValues: [sendgrid, brevo]
+    Default: sendgrid
+    Description: Which email service sends ARBOR's email. Brevo has a free plan (300 emails a day); SendGrid is paid after a trial.
   EmailFrom:
     Type: String
     Default: arborcollaboratory@yahoo.com
-    Description: Sender address; must be verified in SendGrid (domain or single sender).
+    Description: Sender address; must be verified with the email provider (domain or single sender).
   EmailReplyTo:
     Type: String
     Default: arborcollaboratory@yahoo.com
@@ -248,6 +253,8 @@ Resources:
   IntegrationsSecret:
     Type: AWS::SecretsManager::Secret
     Properties:
+      # Never change SecretString here: on a stack update CloudFormation would overwrite the keys
+      # the studio saved. New keys are added with npm run aws -- secret, which keeps the others.
       Name: !Sub '${AWS::StackName}/integrations'
       Description: Fill in the keys you use; leave others blank. Restart the app (sudo arbor restart) after editing.
       SecretString: '{"SENDGRID_API_KEY":"","SENDGRID_WEBHOOK_PUBLIC_KEY":"","STRIPE_TEST_SECRET_KEY":"","STRIPE_STUDIO_WEBHOOK_SECRET":"","ACCESS_SETUP_GATEWAYS_JSON":""}'
@@ -739,6 +746,7 @@ Resources:
               APP_ORIGIN='${Origin}'
               APP_TIME_ZONE='${AppTimeZone}'
               EMAIL_ENABLED='${EmailEnabled}'
+              EMAIL_PROVIDER='${EmailProvider}'
               EMAIL_FROM='${EmailFrom}'
               EMAIL_REPLY_TO='${EmailReplyTo}'
               EMAIL_FROM_NAME='${EmailFromName}'
@@ -799,7 +807,7 @@ Outputs:
   DatabaseEndpoint:
     Value: !GetAtt Database.Endpoint.Address
   IntegrationsSecret:
-    Description: Put SendGrid, Stripe and reader-gateway keys here
+    Description: Put email (SendGrid or Brevo), Stripe and reader-gateway keys here
     Value: !Ref IntegrationsSecret
   CardKeySecret:
     Value: !Ref CardKeySecret

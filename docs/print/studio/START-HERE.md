@@ -35,7 +35,7 @@ Either way, the studio owns every account. Nobody, human or AI, needs the owner'
 | First | Decide whether to **start fresh** or **keep the records** from RIT's server (members, memberships, payments, waivers, check-ins). Those records include the team's test and demonstration accounts, so agree with the team which are real. Keeping them must happen before the course ends | A conversation |
 | First | Choose the web address: a new address under the studio's website, or Amazon's own address to start with | A decision |
 | During setup | Give the person or agent setting it up limited access to AWS (document 2 explains how) | 10 minutes |
-| During setup | Open a **SendGrid** account for email. New members confirm their email address before they can sign in, so sign-up doesn't work until email does | 30 minutes |
+| During setup | Open an email account with **Brevo** (free for up to 300 emails a day) or SendGrid (paid after a trial). New members confirm their email address before they can sign in, so sign-up doesn't work until email does | 30 minutes |
 | During setup | Optional: open a **Stripe** account for card payments (see limitations below) | 20 minutes |
 | After setup | The owner signs up on the new site; the person setting it up makes that account the administrator. The owner then gives staff their roles | 10 minutes |
 | Before inviting members | Review the starting prices, plans, policies and waiver wording. They are starting values from the project, such as a Monthly membership at $95 and a Day pass at $25, and only the studio can approve them | An afternoon |

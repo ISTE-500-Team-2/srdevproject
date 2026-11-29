@@ -678,7 +678,7 @@ The studio's hosting is AWS, following the team's original plan. Steps are in [A
 | Database | RDS PostgreSQL 16, private subnets, encrypted, verified TLS from the app | PostgreSQL containers on the same VM |
 | HTTPS | CloudFront with an ACM certificate | RIT front proxy |
 | Secrets | Secrets Manager, rendered into tmpfs on each start | `/srv/arbor-full/*.env`, `*.jwt.key`, `*.private.json` |
-| Email | SendGrid (`EMAIL_PROVIDER=sendgrid`) | Brevo |
+| Email | Brevo or SendGrid (the stack's `EmailProvider`) | Brevo |
 | Build | CodeBuild from the source package, image in ECR | Built on the VM from `main` |
 | Deploy | `npm run aws -- deploy <package>`: build, migrations, then a stack update with the new `ImageTag`; the new server must pass setup and health checks before it replaces the old one | Automatic after CI, blue/green |
 | Migrations | `sudo arbor migrate TAG` (snapshot first); a release with unapplied migrations refuses to start | Guarded scripts with a rehearsal |

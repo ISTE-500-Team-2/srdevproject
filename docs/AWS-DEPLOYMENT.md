@@ -34,14 +34,14 @@ flowchart TB
     User[Browser] -->|HTTPS| CF[CloudFront]
     Reader[Orange Pi reader gateway] -->|HTTPS| CF
     Stripe -->|webhook| CF
-    SendGrid -->|webhook| CF
+    Email[Brevo or SendGrid] -->|webhook| CF
     CF -->|website files| S3[(S3 site bucket)]
     CF -->|/api/*| ALB[Application Load Balancer<br/>internal, private subnets]
     ALB --> EC2[EC2 app server<br/>Node/Express in Docker]
     EC2 --> RDS[(RDS PostgreSQL 16<br/>private subnets, encrypted)]
     EC2 --> SM[Secrets Manager]
     EC2 --> CW[CloudWatch Logs]
-    EC2 -->|email| SendGrid
+    EC2 -->|email| Email
     EC2 -->|payments| Stripe
 ```
 
@@ -52,7 +52,7 @@ flowchart TB
 | PostgreSQL on RDS in a private subnet | RDS PostgreSQL 16, encrypted, in two private subnets with no internet route, reachable only from the app server, daily backups kept 14 days |
 | VPC, security groups, HTTPS, encrypted storage | Own VPC; security groups allow only CloudFront → load balancer → app → database; HTTPS at CloudFront (TLS 1.2+); encrypted RDS, EBS, S3 and secrets; verified TLS from the app to the database |
 | bcrypt + JWT | Unchanged in the app. The JWT signing key is generated into Secrets Manager |
-| Stripe, SendGrid, ESP32/NFC → Orange Pi gateway | Keys in Secrets Manager; webhooks and the gateway reach the API through CloudFront |
+| Stripe, email (Brevo or SendGrid), ESP32/NFC → Orange Pi gateway | Keys in Secrets Manager; webhooks and the gateway reach the API through CloudFront |
 
 Also created: an ECR image repository, a CodeBuild project that builds each release from the source package, CloudWatch log groups, and (optional) email alarms.
 
@@ -68,10 +68,10 @@ The easiest and least error-prone way to set this up is to let an AI coding agen
 |---|---|---|
 | Before | Open the studio's AWS account, turn on MFA for the root user, and set a budget alert ([§4](#4-before-you-start)) | 20 min |
 | Before | Give the agent limited access (below) | 10 min |
-| Before | Answer the agent's setup questions: contact and sender addresses, the web address, and whether to move the RIT records | 5 min |
+| Before | Answer the agent's setup questions: contact and sender addresses, the email service (Brevo or SendGrid), the web address, and whether to move the RIT records | 5 min |
 | If moving the RIT records | A team member exports the database and the card key from the RIT server ([§7](#7-choose-the-database-new-or-moved-from-the-rit-server)) and hands both files over privately | 15 min |
 | With your own domain | Add the DNS records the agent gives you at your domain provider (not needed when the domain's DNS is in Route 53) | 10 min |
-| After the site is up | Open a SendGrid account and verify the sender domain; open a Stripe account if you take payments ([§9](#9-email-payments-and-readers)). Save each key in a file for the agent; never paste keys into the chat | 30 min |
+| After the site is up | Open an email account (Brevo's free plan is enough) and verify the sender; open a Stripe account if you take payments ([§9](#9-email-payments-and-readers)). Save each key in a file for the agent; never paste keys into the chat | 30 min |
 | After the site is up | Sign up on the site as the owner; the agent then makes that account the administrator | 5 min |
 | Any time | Approve anything that deletes data, restores a backup, raises the monthly cost or replaces the card key | — |
 
@@ -120,7 +120,7 @@ This section is for AI agents setting up or running ARBOR on AWS. The rules in [
 
 ### Keys and member data
 
-- Keys arrive in files the person makes: `npm run aws -- secret SENDGRID_API_KEY < file`. Never put a key on a command line, in the settings file, in the chat or in a commit. Offer to delete the key file afterwards.
+- Keys arrive in files the person makes: `npm run aws -- secret BREVO_API_KEY < file`. Never put a key on a command line, in the settings file, in the chat or in a commit. Offer to delete the key file afterwards.
 - Moving the RIT records is decided before the first deploy, because a restore only loads into an empty database. Set `DatabaseSetup` to `restore` and `RestoreDumpKey` to `transfer/arbor-to-aws.dump` in the settings, then run `deploy`. It creates the stack, builds the release and stops twice, each with **NEEDS A PERSON**:
   1. For the dump ([§7](#7-choose-the-database-new-or-moved-from-the-rit-server)): once the person hands it over, `npm run aws -- upload-dump arbor-to-aws.dump`, then `deploy` again. Delete local copies afterwards; the file holds member data.
   2. For the card key: `npm run aws -- card-key < file`, then `deploy` again.
@@ -160,7 +160,7 @@ Sections 4–10 are the manual route. `npm run aws -- deploy` ([§2](#2-set-up-w
 | Region **us-east-1 (N. Virginia)** | Needed for an automatic certificate on your own domain. Other regions work with the CloudFront address or a certificate made separately in us-east-1. Some accounts only allow certain regions: AWS's multi-account sign-up and many company accounts lock them, and every other region then fails with "explicit deny in a service control policy". Use the region the console shows for that account |
 | The source package | The `.zip` file from the team whose name starts with `arbor-source` (see [SOURCE-HANDOFF.md](SOURCE-HANDOFF.md)) |
 | Optional: your own web address | A subdomain of the studio's website works well. Easiest if its DNS is in Route 53; otherwise you add one CNAME record |
-| A SendGrid account | Sign-up confirmation email needs it ([section 9](#9-email-payments-and-readers)) |
+| A Brevo or SendGrid account | Sign-up confirmation email needs one ([section 9](#9-email-payments-and-readers)). Brevo's free plan is enough for the studio |
 | Optional: Stripe test keys | Payments are test mode only in this release |
 
 Set an AWS budget alert first (**Billing → Budgets**, e.g. $75/month) so surprises show up early.
@@ -223,7 +223,7 @@ Members keep their passwords. Everyone signs in again once, because the sign-in 
    - **Web address (optional):**
      - Domain with DNS in Route 53 (stack in us-east-1): **DomainName** + **HostedZoneId**. The certificate and DNS record are created for you.
      - Domain elsewhere: request a certificate for it in **ACM in us-east-1**, validate it with the CNAME ACM gives you, then set **DomainName** + **CertificateArn**. After the update, add a CNAME from your domain to the `CloudFrontDomain` output.
-     - No domain yet: leave all three blank and use the `xxxx.cloudfront.net` address. You can add a domain later; every site URL in Stripe and SendGrid must then be updated.
+     - No domain yet: leave all three blank and use the `xxxx.cloudfront.net` address. You can add a domain later; every site URL in Stripe and the email service's webhook must then be updated.
 3. Submit. 20–30 minutes: CloudFront takes the longest.
 
 When the stack reaches `UPDATE_COMPLETE`, the server has set up the database, checked that every migration is applied, started the app and passed its health check. If any of that fails, CloudFormation rolls the update back on its own. **Outputs → SiteUrl** is your site.
@@ -232,22 +232,46 @@ When the stack reaches `UPDATE_COMPLETE`, the server has set up the database, ch
 
 All keys go in the `IntegrationsSecret` (`arbor/integrations`): **Secrets Manager → Retrieve secret value → Edit**, fill only what you use, save. Then restart the app: **EC2 → Instances → arbor-app → Connect → Session Manager → Connect**, and run `sudo arbor restart`.
 
-With the tool, save each key from a file and it restarts the app for you: `npm run aws -- secret SENDGRID_API_KEY < sendgrid-key.txt`.
+With the tool, save each key from a file and it restarts the app for you: `npm run aws -- secret BREVO_API_KEY < brevo-key.txt`.
 
 | Key | Value |
 |---|---|
-| `SENDGRID_API_KEY` | SendGrid API key with only **Mail Send** permission |
+| `BREVO_API_KEY` | Brevo API key (when **EmailProvider** is `brevo`) |
+| `BREVO_WEBHOOK_TOKEN` | A random token of 32+ characters you make (`openssl rand -hex 32`); Brevo sends it with each delivery report |
+| `SENDGRID_API_KEY` | SendGrid API key with only **Mail Send** permission (when **EmailProvider** is `sendgrid`) |
 | `SENDGRID_WEBHOOK_PUBLIC_KEY` | SendGrid's signed-webhook verification key |
 | `STRIPE_TEST_SECRET_KEY` | `sk_test_...` or `rk_test_...` (live keys are refused) |
 | `STRIPE_STUDIO_WEBHOOK_SECRET` | `whsec_...` from the Stripe webhook endpoint |
 | `ACCESS_SETUP_GATEWAYS_JSON` | `[{"id":"orange-pi-01","name":"Front desk Pi","secret":"<32+ random characters>"}]` |
 
-### SendGrid (required for sign-up)
+### Choose an email service (required for sign-up)
+
+New members confirm their email address before they can sign in, so the site needs one of these. Set **EmailProvider** to match.
+
+| | Brevo | SendGrid |
+|---|---|---|
+| Cost | Free plan, 300 emails a day | Free 60-day trial (100 a day), then from about $20 a month |
+| Used by | The RIT site since September | The team's original plan |
+| Delivery reports | Webhook with a token you make | Signed webhook |
+
+Check each service's current prices before choosing. The studio's volume (sign-up confirmations, password resets, reminders) fits comfortably in Brevo's free plan.
+
+### Brevo
+
+1. Sign up at brevo.com. Under **Senders, Domains & Dedicated IPs → Senders**, add the address in **EmailFrom** and confirm the email Brevo sends to it. For the studio's real launch, also authenticate the studio's domain there (**Domains**), so mail isn't marked as spam.
+2. **SMTP & API → API Keys → Generate a new API key.** Save it in a file and run `npm run aws -- secret BREVO_API_KEY < file` (or put it in `BREVO_API_KEY` by hand).
+3. Make a token: `openssl rand -hex 32 > brevo-webhook-token.txt`, then `npm run aws -- secret BREVO_WEBHOOK_TOKEN < brevo-webhook-token.txt`.
+4. **Transactional → Settings → Webhooks → Add a new webhook:** the URL is the site address (the stack's **SiteUrl** output) followed by `/api/webhooks/brevo`. Choose the events Delivered, Hard bounce, Soft bounce, Blocked, Spam, Invalid email and Unsubscribed. Under authentication choose **Bearer token** and paste the token from step 3. Don't put the token in the URL.
+5. Set **EmailProvider** `brevo` and **EmailEnabled** `true` (the tool: in the settings, then `npm run aws -- deploy`; by hand: a stack update with all other parameters unchanged). The server is replaced with one that has email on; the site stays up.
+
+Check: sign up with a real address; the confirmation arrives; Brevo's **Transactional → Logs** shows it delivered.
+
+### SendGrid
 
 1. **Settings → Sender Authentication → Authenticate Your Domain** for the domain in **EmailFrom**, and add the DNS records it lists. (A single verified sender works for testing.)
 2. **Settings → API Keys → Create** with **Restricted Access → Mail Send** only. Put it in `SENDGRID_API_KEY`.
 3. **Settings → Mail Settings → Event Webhook:** the URL is the site address (the stack's **SiteUrl** output) followed by `/api/webhooks/sendgrid`; events Delivered, Bounced, Dropped, Spam Reports, Unsubscribes, Group Unsubscribes; turn on **Signed Event Webhook** and copy its verification key into `SENDGRID_WEBHOOK_PUBLIC_KEY`.
-4. Update the stack with **EmailEnabled** `true` (all other parameters unchanged). The server is replaced with one that has email on; the site stays up.
+4. Update the stack with **EmailProvider** `sendgrid` and **EmailEnabled** `true` (all other parameters unchanged). The server is replaced with one that has email on; the site stays up.
 
 Check: sign up with a real address; the confirmation arrives; the SendGrid activity feed shows it delivered.
 
@@ -356,7 +380,8 @@ Optional extras: Multi-AZ database (**DatabaseMultiAz**) about +$14; Route 53 ho
 | "the database is unreachable ... or this release has migrations that are not applied yet" | `npm run aws -- deploy` applies them for you. By hand: on the current server, `sudo arbor migrate` followed by the new tag, then update the stack again |
 | `deploy` stops with "a restore only loads into an empty one" | The stack already made a new, empty database. To move the RIT records, delete the stack ([§16](#removing-everything)) and deploy again with `DatabaseSetup` `restore` set from the start |
 | Site shows the old version after an update | CloudFront caches pages for a few seconds; hard-refresh. Check the ImageTag in the stack parameters |
-| Sign-up email never arrives | `EmailEnabled` true? `SENDGRID_API_KEY` set and `sudo arbor restart` run? Sender domain authenticated? `sudo arbor logs` for "provider refused" |
+| Sign-up email never arrives | `EmailEnabled` true and **EmailProvider** the service you set up? Its key (`BREVO_API_KEY` or `SENDGRID_API_KEY`) saved? Sender verified there? `npm run aws -- server logs 200` for "provider refused" |
+| Brevo webhook 401 | The Bearer token in Brevo doesn't match `BREVO_WEBHOOK_TOKEN` |
 | SendGrid webhook 401 | Verification key in `SENDGRID_WEBHOOK_PUBLIC_KEY` doesn't match the one SendGrid shows |
 | Stripe webhook 400 `INVALID_SIGNATURE` | `whsec_` from a different endpoint |
 | Readers stopped after the move | Card key not copied (section 7), or the Pi still points at the RIT server |

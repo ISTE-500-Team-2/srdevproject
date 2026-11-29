@@ -27,10 +27,10 @@ class Failed extends Error {}
 
 /** Stack parameters a settings file may set. The rest are managed by commands or kept as they are. */
 export const SETTING_KEYS = ['DatabaseSetup', 'RestoreDumpKey', 'DomainName', 'HostedZoneId', 'CertificateArn',
-  'AppTimeZone', 'StudioContactEmail', 'StudioContactPhone', 'EmailEnabled', 'EmailFrom', 'EmailReplyTo',
+  'AppTimeZone', 'StudioContactEmail', 'StudioContactPhone', 'EmailEnabled', 'EmailProvider', 'EmailFrom', 'EmailReplyTo',
   'EmailFromName', 'EmailPostalAddress', 'InstanceType', 'DatabaseInstanceClass', 'DatabaseStorageGiB',
   'DatabaseMultiAz', 'BackupRetentionDays', 'DeletionProtection', 'AlertEmail', 'RolePermissionsBoundary'];
-export const INTEGRATION_KEYS = ['SENDGRID_API_KEY', 'SENDGRID_WEBHOOK_PUBLIC_KEY', 'STRIPE_TEST_SECRET_KEY',
+export const INTEGRATION_KEYS = ['SENDGRID_API_KEY', 'SENDGRID_WEBHOOK_PUBLIC_KEY', 'BREVO_API_KEY', 'BREVO_WEBHOOK_TOKEN', 'STRIPE_TEST_SECRET_KEY',
   'STRIPE_STUDIO_WEBHOOK_SECRET', 'ACCESS_SETUP_GATEWAYS_JSON'];
 const SERVER_COMMANDS = ['status', 'logs', 'restart', 'backup', 'check-migrations', 'migrate', 'promote-owner'];
 
@@ -43,7 +43,7 @@ export const defaultSettings = {
     DomainName: '', HostedZoneId: '', CertificateArn: '',
     AppTimeZone: 'America/New_York',
     StudioContactEmail: '', StudioContactPhone: '',
-    EmailEnabled: 'false', EmailFrom: '', EmailReplyTo: '', EmailFromName: 'The Crafty Studio',
+    EmailEnabled: 'false', EmailProvider: 'sendgrid', EmailFrom: '', EmailReplyTo: '', EmailFromName: 'The Crafty Studio',
     EmailPostalAddress: '1449 Wiseburg Road, White Hall, Maryland 21161',
     DeletionProtection: 'true', AlertEmail: '', RolePermissionsBoundary: '',
   },
@@ -74,6 +74,7 @@ export function validateSettings(settings) {
   if (p.CertificateArn && !p.DomainName) problems.push('parameters.CertificateArn needs DomainName');
   if (p.DomainName && (p.HostedZoneId || p.CertificateArn) && settings.region !== 'us-east-1' && !p.CertificateArn)
     problems.push('region: a certificate made by the stack needs us-east-1 (or give CertificateArn from us-east-1)');
+  if (p.EmailProvider !== undefined && !['sendgrid', 'brevo'].includes(p.EmailProvider)) problems.push('parameters.EmailProvider: "sendgrid" or "brevo"');
   for (const key of ['EmailEnabled', 'DeletionProtection', 'DatabaseMultiAz'])
     if (p[key] !== undefined && !['true', 'false'].includes(p[key])) problems.push(`parameters.${key}: "true" or "false"`);
   return problems;
@@ -137,6 +138,13 @@ function profileRegion() {
   const result = spawnSync(awsCli, ['configure', 'get', 'region'], { encoding: 'utf8' });
   const region = result.status === 0 ? result.stdout.trim() : '';
   return /^[a-z]{2}-[a-z]+-\d$/.test(region) ? region : undefined;
+}
+
+/** The email service the settings choose, with the names of its keys. */
+function emailService(p) {
+  return p.EmailProvider === 'brevo'
+    ? { name: 'Brevo', key: 'BREVO_API_KEY', webhookKey: 'BREVO_WEBHOOK_TOKEN' }
+    : { name: 'SendGrid', key: 'SENDGRID_API_KEY', webhookKey: 'SENDGRID_WEBHOOK_PUBLIC_KEY' };
 }
 
 /** A stack's outputs when credentials and the stack exist; otherwise nothing, without failing. */
@@ -352,7 +360,8 @@ async function cmdSettings() {
   if (settings.cloudFormationRoleArn) say('Found the arbor-agent-access stack and filled in its role and boundary.');
   else say(`No arbor-agent-access stack in ${settings.region}. If the person created it in another region, set "region" to that one and run settings again after deleting the file.`);
   say(`Created ${settingsPath}. Confirm every value under "parameters" with the person, including the ones already filled in. In particular:
-  - parameters.StudioContactEmail, StudioContactPhone, EmailFrom, EmailReplyTo, EmailFromName: the studio's details (EmailFrom must be verified in SendGrid)
+  - parameters.EmailProvider: "brevo" (free plan, 300 emails a day) or "sendgrid" (paid after a trial); the person opens that account
+  - parameters.StudioContactEmail, StudioContactPhone, EmailFrom, EmailReplyTo, EmailFromName: the studio's details (EmailFrom must be verified with the email provider)
   - parameters.EmailPostalAddress: printed at the foot of every email (pre-filled with The Crafty Studio's address)
   - parameters.AppTimeZone: the studio's time zone (pre-filled America/New_York)
   - parameters.AlertEmail: who gets health alarms
@@ -453,7 +462,8 @@ async function cmdDeploy(given) {
   }
   const integrations = JSON.parse(aws(['secretsmanager', 'get-secret-value', '--secret-id', stack.outputs.IntegrationsSecret]).SecretString || '{}');
   if (p.EmailEnabled === 'true') {
-    if (!integrations.SENDGRID_API_KEY) throw new NeedsPerson('EmailEnabled is "true" but no SendGrid key is saved. Get a SendGrid API key with Mail Send access (AWS-DEPLOYMENT.md §9), then: npm run aws -- secret SENDGRID_API_KEY < key-file');
+    const email = emailService(p);
+    if (!integrations[email.key]) throw new NeedsPerson(`EmailEnabled is "true" but no ${email.name} key is saved. Get a ${email.name} API key (AWS-DEPLOYMENT.md §9, ${email.name}), then: npm run aws -- secret ${email.key} < key-file`);
   }
 
   stack = await changeStack(aws, settings, stack, { ...p, ImageTag: tag },
@@ -468,8 +478,11 @@ async function cmdDeploy(given) {
 function printNextSteps(stack, p, integrations) {
   const steps = [];
   if (p.DomainName && !p.HostedZoneId) steps.push(`DNS: add a CNAME from ${p.DomainName} to ${stack.outputs.CloudFrontDomain} at the domain's DNS provider (a person, unless the agent has access there).`);
-  if (p.EmailEnabled !== 'true') steps.push('Email (sign-up needs it): a person opens SendGrid and verifies the sender domain (AWS-DEPLOYMENT.md §9); save the key with `npm run aws -- secret SENDGRID_API_KEY < file`, set EmailEnabled "true" in settings and deploy again.');
-  else if (!integrations.SENDGRID_WEBHOOK_PUBLIC_KEY) steps.push(`Email delivery tracking: in SendGrid, add the event webhook ${stack.outputs.SiteUrl}/api/webhooks/sendgrid with signing on (AWS-DEPLOYMENT.md §9 step 3), then save its verification key: npm run aws -- secret SENDGRID_WEBHOOK_PUBLIC_KEY < file`);
+  const email = emailService(p);
+  if (p.EmailEnabled !== 'true') steps.push(`Email (sign-up needs it): a person opens a ${email.name} account and verifies the sender (AWS-DEPLOYMENT.md §9, ${email.name}); save the key with \`npm run aws -- secret ${email.key} < file\`, set EmailEnabled "true" in settings and deploy again.`);
+  else if (!integrations[email.webhookKey]) steps.push(email.name === 'Brevo'
+    ? `Email delivery tracking: make a random token (openssl rand -hex 32 > brevo-webhook-token.txt), save it with npm run aws -- secret BREVO_WEBHOOK_TOKEN < brevo-webhook-token.txt, then a person adds the transactional webhook ${stack.outputs.SiteUrl}/api/webhooks/brevo in Brevo with that token as Bearer authentication (AWS-DEPLOYMENT.md §9, Brevo)`
+    : `Email delivery tracking: in SendGrid, add the event webhook ${stack.outputs.SiteUrl}/api/webhooks/sendgrid with signing on (AWS-DEPLOYMENT.md §9, SendGrid), then save its verification key: npm run aws -- secret SENDGRID_WEBHOOK_PUBLIC_KEY < file`);
   if (p.EmailEnabled === 'true') steps.push('Check email: sign up with a real address and confirm the email arrives. Until then, don\'t treat email as working.');
   if (p.DatabaseSetup === 'new') steps.push(`First administrator${p.EmailEnabled === 'true' ? '' : ', once email works'}: the owner signs up and confirms their email, then: npm run aws -- server promote-owner <their email>. They sign out and back in to get staff tools.`);
   if (steps.length) say(`\nStill to do:\n${steps.map((s) => `  - ${s}`).join('\n')}`);
@@ -555,6 +568,7 @@ async function cmdSecret(name) {
   if (!stack) throw new Failed('No stack yet. Run deploy first.');
   const value = await readSecretInput(name);
   if (/^sk_live_|^rk_live_/.test(value)) throw new Failed('That is a live Stripe key. This release takes test keys only.');
+  if (name === 'BREVO_WEBHOOK_TOKEN' && value && value.length < 32) throw new Failed('BREVO_WEBHOOK_TOKEN must be at least 32 characters (openssl rand -hex 32).');
   if (name === 'ACCESS_SETUP_GATEWAYS_JSON' && value) { try { JSON.parse(value); } catch { throw new Failed('ACCESS_SETUP_GATEWAYS_JSON must be JSON, e.g. [{"id":"orange-pi-01","name":"Front desk Pi","secret":"..."}]'); } }
   const current = JSON.parse(aws(['secretsmanager', 'get-secret-value', '--secret-id', stack.outputs.IntegrationsSecret]).SecretString || '{}');
   current[name] = value;
