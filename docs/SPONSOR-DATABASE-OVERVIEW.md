@@ -2,8 +2,7 @@
 
 **Prepared for:** The Collaboratory  
 **Prepared by:** Team ARBOR · RIT Senior Development Project  
-**Date:** November 24, 2026 (describes repository commit `b7665659`)  
-**Status:** Sponsor review draft
+**Date:** November 28, 2026
 
 ## 1. Purpose and business value
 
@@ -49,11 +48,11 @@ The original schema defines the core business records. Versioned migrations exte
 
 ### Main relationships
 
-One member can have multiple memberships, payments, reservations, signatures, and check-ins. A reservation links a member to an equipment item or room. A signed-waiver record links the member to a particular policy version. A certification assignment links the member to a training requirement; classes and enrollment records support the training workflow.
+![One account links to many memberships, payments, reservations, and waiver signatures.](assets/database-account-map.svg)
 
-Shared definitions, such as membership plans and certification types, are stored separately from individual member assignments. This reduces repeated data and supports consistent updates. Issued plans also retain snapshots so later pricing changes do not silently rewrite the terms recorded for an earlier issuance. Selected snapshots and document payloads use PostgreSQL's JSONB format alongside the relational tables. [3, 4]
+This simplified map shows one account with zero or more related records. Payments can also reference a membership, reservations connect to equipment or rooms, and waiver signatures identify a policy version. Members also have check-in history and certification assignments; classes and enrollments support their training workflow.
 
-Staff reports use these linked records to review memberships, payments, usage, and missing or expiring waivers and certifications. Reports reflect the data and filters available in the application; they depend on staff keeping source records accurate.
+Shared definitions, such as membership plans and certification types, are separate from individual assignments to reduce repeated data and support consistent updates. Issued plans retain snapshots so later pricing changes do not rewrite earlier terms. Selected snapshots and document payloads use PostgreSQL's JSONB format alongside the relational tables. [3, 4]
 
 <!-- pagebreak -->
 
@@ -89,6 +88,8 @@ Waiver versions and member signatures are retained separately. A dedicated signe
 
 Schema changes are delivered through versioned SQL migration files; the repository has 79. The migration runner applies every unapplied file in alphabetical order of the full filename (some numbers are shared, such as four `010_` files and three `044_` files), together in one transaction under a database lock. It records a SHA-256 checksum for each file and rejects changes to an already applied migration. A follow-up step then builds some indexes, checks some new constraints against existing rows, and runs two batched data updates outside that transaction, so the site is not blocked. This provides a repeatable record of an installation's schema history. [5]
 
+If that follow-up step fails, the applied SQL changes and their history stay in place. Running the migration again checks the stored checksums and retries the follow-up work, even when no SQL files are pending. So after an update, check the command's result and the site's health: history entries alone don't prove the follow-up step finished. [5]
+
 On AWS, `arbor migrate` takes an RDS snapshot and waits for it before applying a release's migrations, and a new app server refuses to start if its release has migrations that are not yet applied. [11]
 
 The legacy creation scripts include destructive statements, and the insert script loads synthetic data. Existing installations must follow the documented migration or recovery path. A new installation has no sample member accounts. Migrations load starting catalog and policy data (plans and prices, studios, equipment, terms waiver, certifications, classes, roles and permissions), which the sponsor must review before launch. [1, 2, 3, 4]
@@ -123,7 +124,16 @@ Recorded September 8 verification covers transactional issuance, duplicate-reque
 
 The November 11 load-testing report records a controlled software run using 500 synthetic members and 45,414 requests, with zero recorded errors, incorrect access grants, verification timeouts, or deadline violations. It also records 390 backend integration tests passing. The test ran on an earlier development version of ARBOR, using PostgreSQL 16.14 on a computer with 16 processor cores. Its results hold for that version, mainly card-reader access decisions; they do not establish equivalent performance on the sponsor's server or physical readers. [10]
 
-This document was prepared from repository code and recorded evidence. Database tests were not rerun, and a live sponsor database was not inspected during its preparation. The AWS stack has not yet been deployed into a real AWS account. [11] Current deployment state and acceptance must be verified against the release selected for handoff.
+This document was prepared from repository code and recorded evidence. Database tests were not rerun, and a live sponsor database was not inspected during its preparation. On November 28, 2026 the AWS setup was run in a real AWS account: a new database was created and its migrations applied, a manual snapshot was taken and restored (records made after the snapshot were gone, earlier ones intact), and everything was deleted again. [11] Current deployment state and acceptance must be verified against the release selected for handoff.
+
+### Where the procedures are
+
+| Task | Procedure in the AWS guide [11] |
+| --- | --- |
+| Start with an empty database | Section 7, "New studio database". No sample member accounts are loaded |
+| Move the existing records from the team's server | Section 7, "Moving the existing records". Compare member counts, memberships, policies, certifications and recent payments with the source before going live |
+| Apply an update | Section 11. A snapshot is taken first; check the result and the site's health afterwards |
+| Restore a backup | Section 12. Then check linked member records, payments, waivers and signed copies, permissions and migration history, and record what was restored, by whom and when |
 
 ### Decisions and checks before operational acceptance
 
@@ -133,6 +143,11 @@ This document was prepared from repository code and recorded evidence. Database 
 | Policies and access | Approve membership terms, prices, permissions, waiver wording, and training requirements. The current annual-compliance migration sets and enforces 365-day waiver and certification validity and shortened existing expiry dates to match. A different period needs a new migration. |
 | Recovery | Assign backup ownership, retention, off-site copies, and recovery targets; demonstrate a restore on the intended hosting setup (on AWS, through RestoreFromSnapshot). |
 | Payments | Recognize that staff-recorded payments document external transactions. Stripe is restricted to test mode in this release; database billing records do not establish live card processing. |
+| Reports | Staff reports use linked records to review memberships, payments, usage, and missing or expiring waivers and certifications. Check representative reports: results depend on accurate source records and the filters the application offers. |
+| Rollout and rollback | Record who runs the launch, the release and launch window, who decides to roll back, and what triggers it. |
+| Restore rehearsal | Record who rehearsed a restore, when, from which snapshot and release, and what was checked. |
+| Staff training | Record who trained staff and who has completed membership issuance, recording external payments, and waiver and training checks. |
+| Support and maintenance | Name who handles database updates, backups, recovery and staff questions, how to reach them, and confirm the next maintainer can get the source code. |
 | Final acceptance | Verify migrated records, staff/member permissions, reports, and representative workflows. Accept physical reader behavior separately on site. |
 
 ### Repository references
@@ -143,7 +158,7 @@ Paths below identify the implementation and evidence supporting this overview. D
 2. `docs/SPONSOR-HANDOFF.md`; `docs/hosting/compose.yml`; `docs/hosting/arbor.sh` — single-server alternative: installation, private networking, backups, and recovery.
 3. `ddl/collaboratory-db-create.sql` — base business tables and relationships.
 4. `database/migrations/` — application extensions, integrity constraints, auditing, annual validity, and signed copies.
-5. `backend/src/db.ts`; `backend/src/scripts/migrate.ts` — transactions and migration control.
+5. `backend/src/db.ts`; `backend/src/scripts/migrate.ts`; `backend/src/scripts/online-migrations.ts` — transactions, migration control and the follow-up step.
 6. `docs/rbac.md`; `backend/src/passwords.ts` — permissions and password hashing.
 7. `docs/UNIFIED-ENVIRONMENT.md` — environment inventory and proposed cutover safeguards.
 8. `docs/PRIMARY-VERIFICATION.md` — September 8, 2026 verification.
