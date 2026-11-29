@@ -14,6 +14,11 @@ registered name. The reader restarts to apply it. ``--domain`` changes that
 suffix (for example ``lan`` off RIT's network); the admin page always answers to
 the reader's IP address too.
 
+The reader joins a 2.4 GHz Wi-Fi network secured with a password (WPA/WPA2-Personal,
+or an open network). It can't use 5 GHz, a sign-in page (as on many guest networks)
+or an enterprise login. The person types the password at the prompt, or, when an
+agent runs this, saves it in an owner-only file passed with ``--password-file``.
+
 ``--link-key FILE`` loads the 32-byte key the Pi's controller shares with the
 reader (64 hex characters in an owner-only file), replacing any saved key. The
 key is never printed.
@@ -91,6 +96,15 @@ def read_link_key(path: str) -> str:
     return key.lower()
 
 
+def read_password_file(path: str) -> bytes:
+    info = os.stat(path)
+    if info.st_mode & (stat.S_IRWXG | stat.S_IRWXO):
+        raise ValueError(f"{path} must be readable only by you (chmod 600)")
+    with open(path, "rb") as handle:
+        data = handle.read()
+    return data[:-1] if data.endswith(b"\n") else data
+
+
 def set_link_key(connection, key: str) -> None:
     connection.write(json.dumps({"type": "provision_controller_key", "key": key}).encode() + b"\n")
     connection.flush()
@@ -142,7 +156,8 @@ def provision(connection, ssid: str, password: bytearray) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--port", default="/dev/cu.usbserial-0001")
-    parser.add_argument("--ssid", default="IoT")
+    parser.add_argument("--ssid", help="the Wi-Fi network's exact name (2.4 GHz, WPA/WPA2-Personal); required unless --skip-wifi")
+    parser.add_argument("--password-file", metavar="FILE", help="owner-only file holding the Wi-Fi password on one line (otherwise you're asked for it)")
     parser.add_argument("--hostname", help="hostname, e.g. minireaderarbor (the RIT-registered name); the reader restarts")
     parser.add_argument("--domain", help="DNS suffix the admin page answers to with the hostname (default device.rit.edu); needs --hostname")
     parser.add_argument("--link-key", metavar="FILE", help="owner-only file with the 64-hex link key shared with the Pi's controller")
@@ -158,6 +173,8 @@ def main() -> int:
     if args.skip_wifi and not (args.hostname or key):
         parser.error("--skip-wifi needs --hostname or --link-key")
     if not args.skip_wifi:
+        if args.ssid is None:
+            parser.error("--ssid is required: the exact name of the Wi-Fi network the reader should join (2.4 GHz, WPA/WPA2-Personal)")
         validate_ssid(args.ssid)
 
     import serial  # pyserial; imported here so --help works without it.
@@ -179,7 +196,8 @@ def main() -> int:
             finish(connection)
             return 0
 
-    password = bytearray(getpass.getpass("Wi-Fi password: ").encode("utf-8"))
+    password = bytearray(read_password_file(args.password_file) if args.password_file
+                         else getpass.getpass(f"Password for Wi-Fi network {args.ssid!r}: ").encode("utf-8"))
     try:
         if len(password) > 64 or b"\n" in password or b"\r" in password:
             raise ValueError("The password must be at most 64 bytes on one line")

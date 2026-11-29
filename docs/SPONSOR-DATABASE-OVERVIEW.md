@@ -16,7 +16,7 @@ The database also:
 - keeps a log of every staff change and every card tap, so you can look back at who did what;
 - is backed up every day on AWS. You still need to test a restore (section 4).
 
-ARBOR uses **PostgreSQL 16**. On AWS it runs as an Amazon RDS database with encrypted storage, on a private network with no route to the internet. Only ARBOR's own server can connect to it, and that connection is encrypted and checked. ARBOR can also run on a single server, but that setup isn't covered here.
+ARBOR uses **PostgreSQL 16**. On AWS it runs as an Amazon RDS database with encrypted storage, on a private network with no route to the internet. Only ARBOR's own server can connect to it, and that connection is encrypted, and ARBOR confirms it has reached the real database. ARBOR can also run on a single server, but that setup isn't covered here.
 
 The card readers talk to the same ARBOR server as the website, so a tap is checked against the same records a staff member sees. How the physical readers behave at the studio still needs its own sign-off (see the hardware guide in the source code).
 
@@ -73,7 +73,7 @@ Waiver signatures are kept with a copy of the document as it was signed. Signatu
 
 ### Database updates
 
-Each ARBOR release can include changes to the database's structure. ARBOR applies them in order as a single step, so either all of them apply or none do, and keeps a record of each one with a fingerprint, so an update that was changed after being applied is refused. A few slow changes (building indexes, checking existing rows, and two large data updates) run right after, without blocking the site. On AWS, ARBOR takes a database snapshot before applying any update, and a new release won't start until its database changes are in place.
+Each ARBOR release can include changes to the database's structure. ARBOR applies the main set of changes together, so if one fails none of that set is saved, and keeps a record of each one with a fingerprint, so an update that was changed after being applied is refused. A few slow changes (building indexes, checking existing rows, and two large data updates) run right after, without blocking the site. On AWS, ARBOR takes a database snapshot before applying any update, and a new release won't start until its database changes are in place.
 
 If those follow-up changes fail, the main ones stay applied, and running the update again finishes the rest. So after every update, check that the command reported success and that the site works.
 
@@ -81,7 +81,7 @@ A brand-new database starts with no member accounts, but it does come with start
 
 ### Backups and restores
 
-On AWS, the database is backed up automatically every day, and you can restore it to any minute in the last 14 days (the stack's **BackupRetentionDays** setting). ARBOR also takes a snapshot before every update, whenever you run `arbor backup`, and when the database is replaced or removed. Those snapshots stay until you delete them. All of them stay in the same AWS account and region unless you copy them elsewhere.
+On AWS, the database is backed up automatically every day, and you can restore it to any minute in the last 14 days (the stack's **BackupRetentionDays** setting). ARBOR also takes a snapshot before applying database changes, whenever you run `arbor backup`, and when the database is replaced or removed. Those snapshots stay until you delete them. All of them stay in the same AWS account and region unless you copy them elsewhere.
 
 A restore builds a new database from a snapshot, and anything written after that snapshot is lost. Afterwards, check that members, memberships, payments, signatures (including opening a signed copy), permissions and the list of applied database updates all look right.
 

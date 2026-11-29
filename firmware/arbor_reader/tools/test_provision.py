@@ -112,6 +112,25 @@ class ProvisionTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "refused the link key"):
             provision.set_link_key(refused, "ab" * 32)
 
+    def test_wifi_password_file_is_owner_only_and_keeps_the_password_exact(self):
+        import os, tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "wifi.txt")
+            with open(path, "w") as handle:
+                handle.write(" pass word \n")
+            os.chmod(path, 0o644)
+            with self.assertRaisesRegex(ValueError, "chmod 600"):
+                provision.read_password_file(path)
+            os.chmod(path, 0o600)
+            self.assertEqual(provision.read_password_file(path), b" pass word ")
+
+    def test_network_name_is_required(self):
+        import subprocess, sys
+        script = Path(__file__).resolve().parents[1] / "provision.py"
+        result = subprocess.run([sys.executable, str(script), "--port", "/dev/null"], capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--ssid is required", result.stderr)
+
     def test_hostname_rules_match_the_firmware(self):
         for name in ["nfc-reader", "a", "nfc-reader-mini2", "x" * 32]:
             provision.validate_hostname(name)

@@ -32,11 +32,12 @@ Either way, you own every account, and nobody needs your own passwords. Document
 | First | Open an AWS account for the studio, turn on two-step sign-in (MFA), and set a monthly budget alert | 20 minutes |
 | First | Decide whether to **start fresh** or **keep the records** from RIT's server (members, memberships, payments, waivers, check-ins). Those records include our test and demonstration accounts, so we'll go through which ones are real with you. If you want to keep them, tell us before the course ends; after that we can't reach the server | A conversation |
 | First | Choose the address emails come from, ideally one at your own web domain. Someone at the studio needs to be able to read that mailbox | A decision |
-| First | Choose the web address: a new address on your own domain (such as arbor.yourstudio.com), or the address AWS provides, to start with | A decision |
+| First | Choose the web address: a new address on your own domain (such as arbor.yourstudio.com) or, to start with, the address AWS provides | A decision |
 | During setup | Give an AI agent limited access to AWS (document 2, section 2). A technician working by hand needs an administrator sign-in of their own, not yours | 10 minutes |
 | During setup | Open an email account with **Brevo** (free for up to 300 emails a day) or SendGrid (paid after a trial). New members confirm their email address before they can sign in, so sign-up doesn't work until email does | 30 minutes |
 | During setup | Optional: open a **Stripe** account for card payments (see the limits below) | 20 minutes |
 | After setup | You sign up on the new site, and whoever set it up makes your account the administrator. If you keep the records from RIT's server, we give your account the administrator role before the move instead, and you switch off our accounts afterwards. Then you give your staff their roles | 10 minutes |
+| Before the readers move | Have a Wi-Fi network the readers can join: 2.4 GHz with a password. A 5 GHz-only network, a guest network with a sign-in page, or one that asks for a username won't work. Most home and small-business routers already offer 2.4 GHz. You'll type the password into the setup yourself; nobody needs it in a message | A check |
 | Before inviting members | Review the starting prices, plans, policies and waiver wording. They're values we used during the project, such as a Monthly membership at $95 and a Day pass at $25, and only you can approve them | An afternoon |
 
 Passwords and keys never go by email or chat. If you keep the records from RIT's server, we'll hand over the records file and the card key privately.
