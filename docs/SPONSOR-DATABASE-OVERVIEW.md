@@ -85,7 +85,7 @@ On AWS, the database is backed up automatically every day, and you can restore i
 
 A restore builds a new database from a snapshot, and anything written after that snapshot is lost. Afterwards, check that members, memberships, payments, signatures (including opening a signed copy), permissions and the list of applied database updates all look right.
 
-Decide with whoever runs the website how much recent data you could afford to lose and how quickly the site has to be back after a failure. We haven't set those targets for you. As set up, you can restore to any minute in the last 14 days, which takes about 20 minutes. Decide too whether you want copies of backups outside AWS.
+Decide with whoever runs the website how much recent data you could afford to lose and how quickly the site has to be back after a failure. We haven't set those targets for you. As set up, you can go back to any minute in the last 14 days. Restoring a saved backup took about 20 minutes in our test; going back to a chosen minute has extra steps, wasn't tested, and is best planned as an hour or more. Whoever runs the website does it in the AWS console. Decide too whether you want copies of backups outside AWS.
 
 ### Moving the records from RIT
 

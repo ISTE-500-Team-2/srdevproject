@@ -453,9 +453,10 @@ def failure_reason(kind, error):
                 return ("the website doesn't know this gateway key: add the gateway entry to the site's "
                         'ACCESS_SETUP_GATEWAYS_JSON (gateway-key makes one). A Pi clock more than 15 seconds off '
                         'gets the same answer')
-            return ("the website's database doesn't have this reader. That happens when the new site started "
-                    'from a fresh database instead of the moved records: add the reader again in the website '
-                    '(Reader access, Readers)')
+            return ("the website refused this reader's ID or secret. On a fresh database it doesn't have the "
+                    'reader yet: add it again in the website (Reader access, Readers) and run reader with the new '
+                    "secret. On moved records, check the reader exists there and the card key was copied, rather "
+                    'than adding it again')
         if 300 <= error.code < 400:
             return f'the website redirected (HTTP {error.code}): use the final https address with --to'
         if error.code == 404:

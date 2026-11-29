@@ -71,7 +71,7 @@ Use an AI coding agent such as Claude Code, Codex or Cursor. The whole setup is 
 | Before | Answer the agent's setup questions: contact and sender addresses, the email service (Brevo or SendGrid), the web address, and whether to move the RIT records | 5 min |
 | If moving the RIT records | A team member exports the database and the card key from the RIT server ([§7](#7-choose-the-database-new-or-moved-from-the-rit-server)) and hands both files over privately | 15 min |
 | With your own domain | Add the DNS records the agent gives you at your domain provider (not needed when the domain's DNS is in Route 53) | 10 min |
-| After the site is up | Open an email account (Brevo's free plan is enough) and verify the sender; open a Stripe account if you take payments ([§9](#9-email-payments-and-readers)). To hand a key over, run `npm run aws -- secret BREVO_API_KEY` yourself in a terminal and paste it when asked (it isn't shown), or save it in a plain-text file with nothing else in it. Never paste keys into the chat | 30 min |
+| After the site is up | Open an email account (Brevo's free plan is enough) and verify the sender; open a Stripe account if you want to try test payments ([§9](#9-email-payments-and-readers)). To hand a key over, run `npm run aws -- secret BREVO_API_KEY` yourself in a terminal and paste it when asked (it isn't shown), or save it in a plain-text file with nothing else in it. Never paste keys into the chat | 30 min |
 | After the site is up | Sign up on the site as the owner; the agent then makes that account the administrator. If you're moving the RIT records, the team makes your existing account an administrator on the RIT site before the export instead ([§10](#10-first-administrator)) | 5 min |
 | After the first deploy | If you gave an alert address, click **Confirm subscription** in the email from AWS Notifications; no alarms arrive until you do | 1 min |
 | Any time | Approve anything that deletes data, restores a backup, raises the monthly cost or replaces the card key | — |
@@ -287,7 +287,7 @@ To check, sign up with a real address. The confirmation should arrive, and SendG
 
 The Orange Pi gateway and the readers move with a tool: [HARDWARE-GUIDE.md, Moving the readers and gateway to the studio](HARDWARE-GUIDE.md#moving-the-readers-and-gateway-to-the-studio). In short, on the Pi `move_gateway.py gateway-key` makes the gateway's entry, you save it here with `npm run aws -- secret ACCESS_SETUP_GATEWAYS_JSON < gateway-entry.json`, and `move_gateway.py apply`, with `--to` set to the stack's **SiteUrl**, points the gateway and every reader at this site. The mini reader also needs a new gateway name and certificate for the studio's network, which means a firmware rebuild and a USB flash (the guide covers it).
 
-If records were moved from the RIT server with the old card key, existing readers and cards keep working once the Pi points here. With a fresh database, add the readers again in the website, enroll members' cards again, and give the Pi their new IDs and secrets with `move_gateway.py reader` (the hardware guide's step 4).
+If records were moved from the RIT server with the old card key, existing readers and cards keep working once the Pi points here. With a fresh database, first create the buildings, rooms or machines the readers belong to; then add each reader in the website (with its old ID and a reason), give the Pi its new secret with `move_gateway.py reader` (the hardware guide's step 4), finish the move, and only then enroll members' cards.
 
 ## 10. First administrator
 
@@ -402,8 +402,9 @@ More app-level troubleshooting: [BACKEND-GUIDE.md §15](BACKEND-GUIDE.md#15-trou
 On November 28, 2026 we ran the whole setup in a real AWS account, using an agent with the limited access in §2, in US East (Ohio): first setup, a release update, a backup restore, a rollback, signed reader and gateway messages from the Orange Pi, and removing everything. The problems that run turned up are fixed in this version. Not tried there: email delivery (no email account was connected; sign-up was confirmed through the database), Stripe, a custom domain, and alarm emails. Before the studio's real launch:
 
 1. Do one complete test setup, with an agent or by hand, using the CloudFront address or a test domain.
-2. Sign up with a real email address and confirm the email arrives. If you take payments, make one Stripe test payment.
-3. Delete the test stack (below), then set up the real one.
+2. Sign up with a real email address and confirm the email arrives. If you want to try payments, make one Stripe test payment.
+3. Take a backup and practice restoring it ([§12](#12-backups-and-recovery)); note who did it, when, and what was checked.
+4. Delete the test stack (below), then set up the real one.
 
 ### Removing everything
 

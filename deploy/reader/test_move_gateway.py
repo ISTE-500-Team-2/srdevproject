@@ -287,7 +287,7 @@ class MoveGatewayTests(unittest.TestCase):
         self.assertEqual(code, 1)
         lines = out.splitlines()
         self.assertTrue(any(l.startswith('ok      gateway orange-pi-01') for l in lines), out)
-        self.assertTrue(any(l.startswith('FAILED  reader arbor-pi-01-prod') and "database doesn't have this reader" in l for l in lines), out)
+        self.assertTrue(any(l.startswith('FAILED  reader arbor-pi-01-prod') and "website refused this reader's ID or secret" in l for l in lines), out)
         self.assertTrue(any(l.startswith('FAILED  reader c3-direct') and "can't reach the site (Name or service not known)" in l for l in lines), out)
         self.assertIn('2 of 3 checks failed (1 skipped).', out)
         FakeReader.errors = {}
@@ -320,7 +320,7 @@ class MoveGatewayTests(unittest.TestCase):
             code, out, _ = self.run_tool('check', '--to', NEW)
         self.assertEqual(code, 1)
         self.assertIn('ok      gateway orange-pi-01', out)
-        self.assertIn("database doesn't have this reader", out)
+        self.assertIn("website refused this reader's ID or secret", out)
 
     def test_gateway_key_writes_owner_only_entry_and_secret(self):
         out_file = self.home / 'gateway-entry.json'
@@ -409,7 +409,7 @@ class MoveGatewayTests(unittest.TestCase):
         code, out, err = self.run_tool('reader', '--config', str(self.pi.controller), '--id', 'studio-big-1',
                                        '--secret-file', str(secret), '--to', NEW)
         self.assertEqual(code, 3)
-        self.assertIn("database doesn't have this reader", out)
+        self.assertIn("website refused this reader's ID or secret", out)
         self.assertIn('Nothing changed', err)
         self.assertEqual(self.snapshot(), before)
         self.assertEqual(self.pi.systemd.changed(), [])
