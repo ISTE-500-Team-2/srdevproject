@@ -736,7 +736,7 @@ const HELP = `ARBOR on AWS. Usage: npm run aws -- <command>
   server <command> [arg]   run on the app server: status, logs [N], restart, backup,
                            check-migrations [tag], migrate <tag>, promote-owner <email>
   secret <NAME> < file     save an integration key (${INTEGRATION_KEYS.join(', ')})
-  card-key < file          save ACCESS_CARD_HASH_KEY copied from the RIT site (before the first deploy)
+  card-key < file          save ACCESS_CARD_HASH_KEY copied from the RIT site (when deploy stops and asks for it)
   upload-dump <file>       upload a pg_dump -Fc file of the RIT database for DatabaseSetup "restore"
 
 Exit codes: 0 done, 1 failed, 3 a person needs to act (the message says what).
