@@ -44,3 +44,32 @@ Raw NFC IDs are not stored. Events and assignments keep a keyed fingerprint plus
 Building readers approve facility entry independently of room or equipment reservations. Active account access, a current membership/day pass, current facility policy signatures, building availability, and applicable minor supervision are still required. A physical approved tap records a building-only check-in with no room, equipment, or reservation grant. Room and equipment readers require their own current confirmed reservation, including its exact start/end boundaries, plus applicable training and equipment waivers. The website reports building eligibility; members still tap at the door or ask staff to record arrival.
 
 The member overview and staff check-in use the selected building, preserving the member's current same-day visit by default. When no visit exists and more than one building is configured, a building must be chosen. Staff check-in sends that building explicitly; only an explicit building change transfers an existing visit and ends supervised minors' visits in the previous building. Previewing another building never records an arrival.
+
+## Moving the gateway to another ARBOR site
+
+`move_gateway.py` points the Orange Pi's gateway and readers at a different ARBOR website (for example from the RIT server to the studio's AWS site). It finds the configs from the `arbor-*` user services (their `--config` argument), so the dated folder names don't matter. It moves the host config, every reader profile in its `profiles` folder (the gateway ignores a profile whose `backendUrl` differs from the host's `backend_url`), the host's `legacy_config`, and each big-reader controller config. Add a config it missed with `--config PATH`.
+
+Run it on the Pi as `orangepi`, not root, from the folder that holds `setup_agent.py` (the `WorkingDirectory` of `arbor-reader-setup`), with that installation's virtualenv Python. `check` and `apply` need its modules.
+
+```sh
+cd ~/arbor-reader-setup-YYYYMMDD/code        # copy move_gateway.py here first
+PY=../venv/bin/python
+
+$PY move_gateway.py plan --to https://NEW-SITE          # what would change; writes nothing (--json too)
+$PY move_gateway.py gateway-key --out ~/gateway-entry.json
+#   on the computer that runs the AWS tool:
+#   npm run aws -- secret ACCESS_SETUP_GATEWAYS_JSON < gateway-entry.json
+#   then delete gateway-entry.json on both computers
+$PY move_gateway.py check --to https://NEW-SITE         # optional: does the new site accept the gateway and readers?
+$PY move_gateway.py apply --to https://NEW-SITE
+$PY move_gateway.py check                               # any time later
+```
+
+- `apply` checks the new site first and changes nothing if it rejects the gateway key or a reader (`--skip-precheck` moves anyway). It then stops the running services that use a changed file, backs up each file to `<file>.before-move-<UTC time>`, rewrites it owner-only, starts the services again and runs `check`. Running it again when everything already points at the new site changes nothing.
+- `--reader-url CONFIG_PATH=http://ADDRESS` also changes that controller's `reader_url`, for when the big reader has a new address on the new network.
+- `plan` also lists other files under the home folder, `/etc/arbor-gateway` and `/opt/arbor-*` that still mention the old site. The tool doesn't change those; look at each one.
+- `check` failures: *doesn't know this gateway key* means the site's `ACCESS_SETUP_GATEWAYS_JSON` lacks this gateway (or the Pi's clock is off by more than 15 seconds); *database doesn't have this reader* means the site started from a fresh database instead of the moved records, so add the reader again in the website; *can't reach the site* is a network or DNS problem on the Pi's side.
+- `gateway-key` replaces the Pi's `gateway_secret_file` (backed up the same way). The running services keep the old key until `apply` restarts them. The AWS tool sets `ACCESS_SETUP_GATEWAYS_JSON` as a whole, so the file holds only this gateway.
+- The backups contain reader secrets. Delete them once the move works. To undo the move, copy each backup over its file and restart the services that use it.
+- Only the website address changes. The mini reader still polls the Pi at the address and TLS certificate compiled into its firmware.
+- Exit codes: 0 done, 1 failed, 3 a person must act (the message says what).
