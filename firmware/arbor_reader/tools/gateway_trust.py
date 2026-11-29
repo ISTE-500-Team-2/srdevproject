@@ -222,6 +222,8 @@ def command_new_cert(args: argparse.Namespace) -> None:
     print(f"  1. Copy {cert_path.name} (only the certificate) to the build computer and run:")
     print(f"     python3 tools/gateway_trust.py write-header --cert {cert_path.name} "
           f"--url https://{info.dns[0]}:18443{POLL_PATH}")
+    if info.ips:
+        print(f"     (if that name doesn't lead to the Pi on your network, use --url https://{info.ips[0]}:18443{POLL_PATH} instead)")
     print("  2. Build and flash the mini.")
     print(f'  3. Then set "tls_cert": "{cert_path.resolve()}" and "tls_key": "{key_path.resolve()}"'
           " in the gateway's host config and restart arbor-reader-network.")

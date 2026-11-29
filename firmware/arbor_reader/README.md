@@ -184,7 +184,7 @@ python3 tools/gateway_trust.py show
 
 `tools/gateway_trust.py` needs only `python3` and `openssl`. The private key is made on the Pi and stays there. Only the certificate, which is public, goes into the firmware.
 
-1. **Choose the name or address.** It must lead to the Pi on the network the mini uses. Either a DHCP reservation for the Pi plus a DNS name for it on the studio router (check with `ping` and the name from another device on the studio Wi-Fi before you flash), or, if the router can't add names, the Pi's reserved IPv4 address: give it to `new-cert` with `--ip` and use it in `write-header`'s URL, for example `--url https://192.168.1.20:18443/v1/poll`. The reader checks IP addresses in certificates too, but an address in the URL hasn't been tried on a reader yet.
+1. **Choose the name or address.** It must lead to the Pi on the network the mini uses. Either a DHCP reservation for the Pi plus a DNS name for it on the studio router (check with `ping` and the name from another device on the studio Wi-Fi before you flash), or, if the router can't add names, the Pi's reserved IPv4 address: give it to `new-cert` with `--ip` and use it in `write-header`'s URL, for example `--url https://192.168.1.20:18443/v1/poll`. The reader checks IP addresses in certificates too, but an address in the URL hasn't been tried on a reader yet. `--name` is still required either way: with no DNS entry, give any name (such as `arbor-gateway.studio.lan`), and use the IP URL rather than the name URL `new-cert` prints.
 
 2. **On the Pi, make the key and certificate.** Run this as `orangepi` (not root), into a new folder. It refuses to overwrite existing files, so the running gateway's files are safe.
 

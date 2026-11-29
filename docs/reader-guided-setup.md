@@ -2,7 +2,7 @@
 
 ## Administrator flow
 
-1. Plug a supported ESP32-C3 mini reader (firmware 1.7.1-c3-* or 1.9.1; see [Supported hardware](#supported-hardware-and-recovery)) into the Orange Pi using a USB data cable. The Reader access page shows a new-reader notice; on its **Readers** tab, **Add reader** lists devices reported by the Pi.
+1. Plug a supported ESP32-C3 mini reader (firmware 1.7.1-c3-* or 1.9.1; see [Supported hardware](#supported-hardware-and-recovery)) into the Orange Pi using a USB data cable. At the studio, flash the mini with the studio build first ([HARDWARE-GUIDE.md](HARDWARE-GUIDE.md#moving-the-readers-and-gateway-to-the-studio), step 5); the released image only finds the Pi at RIT. The Reader access page shows a new-reader notice; on its **Readers** tab, **Add reader** lists devices reported by the Pi.
 2. Select a device, enter its name, choose the building/room/machine, and provide Wi-Fi details. Select **Use saved Wi-Fi** only when its saved connection already works. Network advertisements appear as hints but require USB to complete first-time pairing.
 3. **Connect reader** starts a server-tracked job: private recovery backup → Wi-Fi → unique device pairing → NFC/server verification. Close and reopen to resume viewing progress. No manual reader ID, credential copying, terminal or firmware source editing is part of this flow.
 4. The reader becomes enabled only after the newly generated backend credential has authenticated a fresh heartbeat and the bound gateway has verified a fresh, HMAC-authenticated poll with the PN532 ready. Then test a physical card; all existing membership, reservation, training and waiver rules still apply.
@@ -31,7 +31,7 @@ Guided USB setup accepts two kinds of ESP32-C3 mini reader. The Pi identifies th
 | Network names it can't take | — | One equal to `ARBOR WIFI` or starting with `{` (the reader would read it as a command) |
 | PN532 check before pairing | `PN532_READY` on USB | Not required on USB (that line can print before the Pi reopens the port); the reader-ready check during verification covers it |
 | Link key | `{"type":"provision_controller_key","key":…}` over USB; must answer `controller_key_configured` with `configured: true` | Same message and reply |
-| How it then reaches the Pi | Polls the Pi's TLS gateway on port 18443 | Same: `https://arbor.device.rit.edu:18443/v1/poll`, same signed `reader_poll` / `gateway_reply` messages, same pinned certificate. It needs the network time (NTP) before it starts polling |
+| How it then reaches the Pi | Polls the Pi's TLS gateway on port 18443 | Same: the gateway URL compiled into it (`https://arbor.device.rit.edu:18443/v1/poll` in the released image), same signed `reader_poll` / `gateway_reply` messages, same pinned certificate. It needs the network time (NTP) before it starts polling |
 
 Both use PN532 SDA0/SCL1 and LEDs R7/Y6/G5. Version 1.9.1 is matched exactly; another 1.9.x version is refused until its serial messages have been checked against this code. Big readers (classic ESP32) are refused: the Pi calls those readers rather than being polled by them, so they are added by hand (docs/HARDWARE-GUIDE.md §7). This is not a factory-blank flashing wizard, an enterprise Wi-Fi/EAP provisioner or an arbitrary TLS-host migration tool. Existing classic ESP32 readers/services remain untouched.
 
