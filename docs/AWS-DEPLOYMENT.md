@@ -125,7 +125,7 @@ This section is for AI agents setting up or running ARBOR on AWS. The rules in [
 ### Keys and member data
 
 - Keys come from the person: either they run `AWS_PROFILE=arbor-agent npm run aws -- secret BREVO_API_KEY` in their own terminal and paste it at the hidden prompt, or they save it in a plain-text file and you run `npm run aws -- secret BREVO_API_KEY < file`. Never put a key on a command line, in the settings file, in the chat or in a commit. Offer to delete the key file afterwards.
-- Moving the RIT records is decided before the first deploy, because a restore only loads into an empty database. Set `DatabaseSetup` to `restore` and `RestoreDumpKey` to `transfer/arbor-to-aws.dump` in the settings, then run `deploy`. It creates the stack, builds the release and stops twice, each with **NEEDS A PERSON**:
+- Moving the RIT records is decided before the first deploy, because a restore only loads into an empty database. Set `DatabaseSetup` to `restore`, `RestoreDumpKey` to `transfer/arbor-to-aws.dump` and `EmailEnabled` to `"false"` in the settings (check this especially when reusing the file from a test setup), then run `deploy`. The tool refuses a move with email on. It creates the stack, builds the release and stops twice, each with **NEEDS A PERSON**:
   1. For the dump ([§7](#7-choose-the-database-new-or-moved-from-the-rit-server)): once the person hands it over, `npm run aws -- upload-dump arbor-to-aws.dump`, then `deploy` again. The file holds member data: keep one copy in a private place until the real (not test) site is running and checked, because it can't be exported again once RIT's server is gone. Delete the other copies.
   2. For the card key: `npm run aws -- card-key < file`, then `deploy` again. The file holds the value after `ACCESS_CARD_HASH_KEY=` (the tool also accepts the whole line copied from the RIT env file).
 - If a stack already made a new database, `deploy` refuses to switch to `restore`. The person deletes the stack ([§16](#removing-everything)) and you start again with `restore` set.
@@ -133,7 +133,7 @@ This section is for AI agents setting up or running ARBOR on AWS. The rules in [
 ### Only with the person's explicit go-ahead
 
 - Deleting anything. The tool can't, and the limited access doesn't allow it; the person deletes in the console.
-- Setting `DeletionProtection` to `"false"`, or `card-key --replace-running`. Restoring a backup ([§12](#12-backups-and-recovery)) is a console step for the person; the tool doesn't do it.
+- Setting `DeletionProtection` to `"false"`, or `card-key --replace-running` (it restarts the app so the new key takes effect). Restoring a backup ([§12](#12-backups-and-recovery)) is a console step for the person; the tool doesn't do it.
 - Anything that raises the monthly cost: a bigger `InstanceType` or `DatabaseInstanceClass`, `DatabaseMultiAz`, or new AWS resources.
 - Deploying changes to `deploy/aws/arbor.yaml` or `agent-access.yaml`. Show the person the change first.
 - Live payments. This release accepts Stripe test keys only.
@@ -212,6 +212,8 @@ Anything changed on the RIT server after the dump is not moved, so the team stop
    docker run --rm -i postgres:16.14-bookworm pg_restore --list < ~/arbor-to-aws.dump > /dev/null && echo dump OK
    ```
 
+   After a practice export, remove the pause file (`rm /srv/arbor-full/auto-deploy/PAUSED`) so RIT's daily backups and releases carry on; leave it in place after the final export.
+
 2. Copy it to your computer (`scp`), then upload it in S3 to the `SourceBucket` as **`transfer/arbor-to-aws.dump`**. Files under `transfer/` are deleted automatically after 30 days. The file contains member data: keep one copy in a private place until the real site is running and checked (it can't be exported again once RIT's server is gone), and delete the other copies.
 3. **Copy the card key.** In Secrets Manager open the `CardKeySecret` (`arbor/access-card-hash-key`) → **Retrieve secret value → Edit**, and replace the generated value with the value of `ACCESS_CARD_HASH_KEY` from `/srv/arbor-full/arbor-email-app.env` on the RIT server (a team member copies it). Paste only what follows `=`, without quotes. Without it every enrolled card and reader stops working.
 4. In the second pass set **DatabaseSetup** `restore` and **RestoreDumpKey** `transfer/arbor-to-aws.dump`.
@@ -267,7 +269,7 @@ Check each service's current prices before choosing. The studio's volume (sign-u
 1. Sign up at brevo.com. Under **Senders, Domains & Dedicated IPs → Senders**, add the address in **EmailFrom** and confirm the email Brevo sends to it. For the studio's real launch, also authenticate the studio's domain there (**Domains**), so mail isn't marked as spam.
 2. **Settings → Security → Authorized IPs → Deactivate blocking.** Brevo otherwise refuses requests from server addresses it hasn't seen, and the app server's address changes with every update. (Brevo notes this lowers the protection of a leaked key; keep the key only in AWS.)
 3. **SMTP & API → API Keys → Generate a new API key.** Save it in a file and run `npm run aws -- secret BREVO_API_KEY < file` (in Windows PowerShell, run `npm run aws -- secret BREVO_API_KEY` and paste the key at the hidden prompt), or put it in `BREVO_API_KEY` by hand.
-4. Make a token: `openssl rand -hex 32 > brevo-webhook-token.txt`, then `npm run aws -- secret BREVO_WEBHOOK_TOKEN < brevo-webhook-token.txt`. (In Windows PowerShell, `< file` doesn't work: run `npm run aws -- secret BREVO_WEBHOOK_TOKEN` and paste the token at the hidden prompt. By hand, add any random value of 32 or more characters as `BREVO_WEBHOOK_TOKEN` in the `IntegrationsSecret`.)
+4. Make a token: `openssl rand -hex 32 > brevo-webhook-token.txt`, then `npm run aws -- secret BREVO_WEBHOOK_TOKEN < brevo-webhook-token.txt`. (In Windows PowerShell, which has neither `openssl` nor `< file`: make the token with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`, then run `npm run aws -- secret BREVO_WEBHOOK_TOKEN` and paste it at the hidden prompt. By hand, add any random value of 32 or more characters as `BREVO_WEBHOOK_TOKEN` in the `IntegrationsSecret`.)
 5. **Transactional → Settings → Webhooks → Add a new webhook:** the URL is the site address (the stack's **SiteUrl** output) followed by `/api/webhooks/brevo`. Choose the events Delivered, Hard bounce, Soft bounce, Blocked, Spam, Invalid email and Unsubscribed. Under authentication choose **Bearer token** and paste the token from step 4. Don't put the token in the URL.
 6. Set **EmailProvider** `brevo` and **EmailEnabled** `true` (the tool: in the settings, then `npm run aws -- deploy`; by hand: a stack update with all other parameters unchanged). The server is replaced with one that has email on; the site stays up.
 
@@ -407,7 +409,7 @@ On November 28, 2026 we ran the whole setup in a real AWS account, using an agen
 1. Do one complete test setup, with an agent or by hand, using the CloudFront address or a test domain, and a fresh database with test addresses the studio controls. If you also rehearse loading the RIT records, keep **EmailEnabled** `false` on that copy: it holds real members' addresses and emails that were waiting to go out.
 2. Sign up with a real email address and confirm the email arrives. If you want to try payments, make one Stripe test payment.
 3. Take a backup and practice restoring it ([§12](#12-backups-and-recovery)); note who did it, when, and what was checked.
-4. Delete the test stack (below), then set up the real one.
+4. Delete the test stack (below), then set up the real one. If you reuse the settings file, set `EmailEnabled` back to `"false"` before moving the RIT records, and update the web address and any other final settings.
 5. **On the real site,** before inviting members: check the owner can sign in; if you moved the RIT records, review and cancel the emails still waiting from RIT (§7) before setting **EmailEnabled** `true`; try a new sign-up through the final address, confirm the new alarm subscription, test the Stripe endpoint if you use it, and check the moved records (member counts, memberships, recent payments). Then delete the spare private copies of the records file, the `arbor-agent` access key (§2; after the reader move if that comes next) and any administrator sign-in the studio isn't keeping for its technical contact.
 
 ### Removing everything

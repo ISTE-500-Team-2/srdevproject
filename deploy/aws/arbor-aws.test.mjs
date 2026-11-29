@@ -449,3 +449,10 @@ test('a straight apostrophe in a studio setting is refused before it can break t
   assert.ok(bad.some((x) => x.includes('typographic apostrophe')), bad.join(' | '));
   assert.deepEqual(validateSettings({ ...defaultSettings, parameters: { ...defaultSettings.parameters, EmailFromName: 'Steph’s Studio' } }), []);
 });
+
+test('moving the RIT records with email already on is stopped before the first rollout', async () => {
+  freshAccount(); writeSettings({ DatabaseSetup: 'restore', RestoreDumpKey: 'transfer/arbor-to-aws.dump', EmailEnabled: 'true', EmailFrom: 'hello@studio.example', EmailReplyTo: 'desk@studio.example' });
+  const r = await run(['deploy', sourcePackage('arbor-source-handoff-01-ddd01988.zip', 'ddd01988aaaabbbbcccc')]);
+  assert.equal(r.code, 3, r.out);
+  assert.match(r.out, /would be sent as soon as the site starts/);
+});

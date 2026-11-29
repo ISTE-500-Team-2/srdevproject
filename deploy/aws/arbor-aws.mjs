@@ -503,6 +503,8 @@ async function cmdDeploy(given) {
   if (running && p.DatabaseSetup === 'restore' && stack.params.DatabaseSetup !== 'restore')
     throw new NeedsPerson('The settings now say DatabaseSetup "restore", but this stack already made a new database, and a restore only loads into an empty one. To move the RIT records, a person deletes this stack (AWS-DEPLOYMENT.md §16, "Removing everything") and the agent deploys again with "restore" set from the start. Otherwise set DatabaseSetup back to "new".');
   if (!running) {
+    if (p.DatabaseSetup === 'restore' && p.EmailEnabled === 'true')
+      throw new NeedsPerson('The RIT records include emails that were waiting to go out, and with EmailEnabled "true" they would be sent as soon as the site starts. Set EmailEnabled to "false" for the move; a person reviews the waiting emails (AWS-DEPLOYMENT.md §7) before email is turned on.');
     if (p.DatabaseSetup === 'restore') {
       step('Checking what the restore needs');
       // Listing needs no permission to read member data, unlike opening the file.
@@ -670,6 +672,10 @@ async function cmdCardKey(flags) {
   if (value.length < 32) throw new Failed('The card key must be at least 32 characters.');
   withSecretFile(value, (url) => aws(['secretsmanager', 'put-secret-value', '--secret-id', stack.outputs.CardKeySecret, '--secret-string', url]));
   say(`Saved the card key (${value.length} characters).`);
+  if (stack.outputs.AppServerGroup) {
+    step('Restarting the app so it uses the new card key');
+    if (!(await onServer(aws, stack, ['restart'])).ok) return 1;
+  }
   return 0;
 }
 
