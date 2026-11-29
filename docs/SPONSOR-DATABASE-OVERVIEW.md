@@ -73,7 +73,7 @@ Waiver signatures are kept with a copy of the document as it was signed. Signatu
 
 ### Database updates
 
-Each ARBOR release can include changes to the database's structure. ARBOR applies the main set of changes together, so if one fails none of that set is saved, and keeps a record of each one with a fingerprint, so an update that was changed after being applied is refused. A few slow changes (building indexes, checking existing rows, and two large data updates) run right after, without blocking the site. On AWS, ARBOR takes a database snapshot before applying any update, and a new release won't start until its database changes are in place.
+Each ARBOR release can include changes to the database's structure. ARBOR applies the main set of changes together, so if one fails none of that set is saved, and keeps a record of each one with a fingerprint, so an update that was changed after being applied is refused. A few slow changes (building indexes, checking existing rows, and two large data updates) run right after, without blocking the site. On AWS, before applying database changes to a running site, ARBOR takes a database snapshot, and a new release won't start until its database changes are in place.
 
 If those follow-up changes fail, the main ones stay applied, and running the update again finishes the rest. So after every update, check that the command reported success and that the site works.
 

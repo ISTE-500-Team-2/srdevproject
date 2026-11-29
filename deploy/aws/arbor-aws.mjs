@@ -164,6 +164,19 @@ function runPackagedTool(source, args) {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
+/** The app's own output (errors, email, payments) is in CloudWatch, not on the server: print the newest lines. */
+function appLogs(aws, stack, settings, lines) {
+  const group = stack.outputs.AppLogGroup || `/arbor/${settings.stack}/app`;
+  const since = Date.now() - 24 * 3600 * 1000;
+  const found = aws(['logs', 'filter-log-events', '--log-group-name', group, '--start-time', String(since), '--max-items', '10000'], { allowFail: true });
+  if (found.failed) throw new Failed(`Couldn't read the app's logs in ${group}:\n${found.failed}`);
+  const events = (found.events ?? []).sort((a, b) => a.timestamp - b.timestamp).slice(-lines);
+  if (!events.length) say(`No app log lines in ${group} in the last 24 hours.`);
+  for (const e of events) say(`${new Date(e.timestamp).toISOString().slice(0, 19).replace('T', ' ')}  ${e.message.trimEnd()}`);
+  say(`\n(The last ${events.length} lines from the last 24 hours, CloudWatch log group ${group}.)`);
+  return 0;
+}
+
 /** The email service the settings choose, with the names of its keys. */
 function emailService(p) {
   return p.EmailProvider === 'brevo'
@@ -423,6 +436,10 @@ async function cmdCheck() {
 }
 
 function failedStackAdvice(settings, stack) {
+  if (stack.StackStatus === 'UPDATE_ROLLBACK_FAILED')
+    return `Stack ${settings.stack} is in UPDATE_ROLLBACK_FAILED: an update failed and so did undoing it. The site may still be running, so don't delete anything. ` +
+      'A person opens the stack\'s Events tab in the CloudFormation console, fixes the resource named in the last failure (often by deleting a leftover it names, or waiting for a database to finish changing), ' +
+      'then chooses Stack actions → Continue update rollback. When it reaches UPDATE_ROLLBACK_COMPLETE, run deploy again.';
   return `Stack ${settings.stack} is in ${stack.StackStatus} and can't be changed. A person deletes it, following ` +
     'AWS-DEPLOYMENT.md §16 "Removing everything" (empty both S3 buckets first; if the database blocks the delete, turn off its ' +
     'deletion protection under RDS → Modify), then the agent reruns deploy. Agents are not allowed to delete stacks.';
@@ -491,7 +508,7 @@ async function cmdDeploy(given) {
       if (!(listed.Contents ?? []).some((o) => o.Key === p.RestoreDumpKey)) throw new NeedsPerson(`The database dump isn't uploaded yet (${p.RestoreDumpKey}). A team member exports it from the RIT server (AWS-DEPLOYMENT.md §7); then: npm run aws -- upload-dump <file>`);
       const card = aws(['secretsmanager', 'describe-secret', '--secret-id', stack.outputs.CardKeySecret]);
       if (!card.LastChangedDate || new Date(card.LastChangedDate) - new Date(card.CreatedDate) < 60000)
-        throw new NeedsPerson('The card key from the RIT site isn\'t copied yet. A team member copies ACCESS_CARD_HASH_KEY from the RIT server into a file; then: npm run aws -- card-key < that-file');
+        throw new NeedsPerson('The card key from the RIT site isn\'t copied yet. A team member copies ACCESS_CARD_HASH_KEY from the RIT server into a file; then: npm run aws -- card-key < that-file. If you already saved it within a minute of this stack being created, save the same key again.');
       say('  Dump uploaded and card key set.');
     }
   } else if (running !== tag) {
@@ -588,6 +605,7 @@ async function cmdServer(args) {
   identity(aws);
   const stack = describeStack(aws, settings.stack);
   if (!stack) throw new Failed('No stack yet.');
+  if (command === 'logs') return appLogs(aws, stack, settings, Number(rest[0] || 100));
   const result = await onServer(aws, stack, [command, ...rest.slice(0, 1)]);
   return result.ok ? 0 : 1;
 }
@@ -618,9 +636,15 @@ async function cmdSecret(name) {
   if (name === 'BREVO_WEBHOOK_TOKEN' && value && value.length < 32) throw new Failed('BREVO_WEBHOOK_TOKEN must be at least 32 characters (openssl rand -hex 32).');
   if (name === 'ACCESS_SETUP_GATEWAYS_JSON' && value) { try { JSON.parse(value); } catch { throw new Failed('ACCESS_SETUP_GATEWAYS_JSON must be JSON, e.g. [{"id":"orange-pi-01","name":"Front desk Pi","secret":"..."}]'); } }
   const current = JSON.parse(aws(['secretsmanager', 'get-secret-value', '--secret-id', stack.outputs.IntegrationsSecret]).SecretString || '{}');
+  if (name === 'STRIPE_STUDIO_WEBHOOK_SECRET' && value && !value.startsWith('whsec_')) throw new Failed('STRIPE_STUDIO_WEBHOOK_SECRET is the endpoint\'s signing secret and starts with whsec_.');
   current[name] = value;
   withSecretFile(JSON.stringify(current), (url) => aws(['secretsmanager', 'put-secret-value', '--secret-id', stack.outputs.IntegrationsSecret, '--secret-string', url]));
   say(`Saved ${name} (${value.length} characters).`);
+  // The app refuses to start with a Stripe key but no webhook secret, so restarting now would take the site down.
+  if (current.STRIPE_TEST_SECRET_KEY && !String(current.STRIPE_STUDIO_WEBHOOK_SECRET ?? '').startsWith('whsec_')) {
+    say('Not restarting yet: Stripe needs STRIPE_STUDIO_WEBHOOK_SECRET as well, or the app won\'t start. Save it next (npm run aws -- secret STRIPE_STUDIO_WEBHOOK_SECRET); that restarts the app with both.');
+    return 0;
+  }
   if (stack.outputs.AppServerGroup) {
     step('Restarting the app so it reads the new value');
     if (!(await onServer(aws, stack, ['restart'])).ok) return 1;

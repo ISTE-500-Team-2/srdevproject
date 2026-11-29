@@ -147,9 +147,9 @@ Resources:
             Effect: Allow
             Action: [codebuild:StartBuild, codebuild:BatchGetBuilds]
             Resource: !Sub 'arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/${StackName}-build'
-          - Sid: ReadBuildLogs
+          - Sid: ReadBuildAndAppLogs
             Effect: Allow
-            Action: logs:GetLogEvents
+            Action: [logs:GetLogEvents, logs:FilterLogEvents]
             Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/arbor/${StackName}/*'
           - Sid: SeeReleases
             Effect: Allow

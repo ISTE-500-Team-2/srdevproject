@@ -94,7 +94,7 @@ Also keep `.local/aws/settings.json` from the agent's folder somewhere safe (it 
 
 ### Start the agent
 
-On the agent's computer, you need the AWS CLI v2 (from the step above) and Node.js 24 or newer (from nodejs.org). Open the agent in the unzipped package folder, and paste:
+On the agent's computer, you need the AWS CLI v2 (from the step above) and Node.js 24 (24.22.1 or a later 24.x release, from nodejs.org). Open the agent in the unzipped package folder, and paste:
 
 > Set up ARBOR on AWS by following docs/AWS-DEPLOYMENT.md §3. Use the AWS profile arbor-agent. Ask me the setup questions first. Whenever the tool says NEEDS A PERSON, stop and tell me exactly what to do.
 
@@ -109,7 +109,7 @@ This section is for AI agents setting up or running ARBOR on AWS. The rules in [
 ### Before running anything
 
 1. Confirm which AWS profile to use (normally `arbor-agent`) and run every command with it, for example `AWS_PROFILE=arbor-agent npm run aws -- settings` (in Windows PowerShell, first `$env:AWS_PROFILE='arbor-agent'`). Never ask for access keys in the chat. If it reports missing credentials, ask the person to set up the profile ([§2](#give-the-agent-limited-access)).
-2. `npm run aws -- settings` creates `.local/aws/settings.json`. When the `arbor-agent-access` stack exists, it fills in `cloudFormationRoleArn` and `parameters.RolePermissionsBoundary` from it. If the `arbor` stack is already running, it copies the site's current settings instead of defaults; change only what the person asks for. Fill in the rest with the person's answers; ask, don't invent addresses or domains. `StudioContactEmail`, `EmailFrom` and `EmailReplyTo` must all be real addresses before `EmailEnabled` is `true`.
+2. `npm run aws -- settings` creates `.local/aws/settings.json`. When the `arbor-agent-access` stack exists, it fills in `cloudFormationRoleArn` and `parameters.RolePermissionsBoundary` from it. If the `arbor` stack is already running, it copies the site's current settings instead of defaults; change only what the person asks for. An existing settings file is only checked, never refreshed: if someone changed the stack in the console since, move the file aside and run `settings` again before deploying. Fill in the rest with the person's answers; ask, don't invent addresses or domains. `StudioContactEmail`, `EmailFrom` and `EmailReplyTo` must all be real addresses before `EmailEnabled` is `true`.
 3. `npm run aws -- check` shows the account, the stack's state and the next step.
 
 ### Set up and update
@@ -142,7 +142,7 @@ This section is for AI agents setting up or running ARBOR on AWS. The rules in [
 | Task | Command |
 |---|---|
 | State, release and health | `npm run aws -- status` |
-| Recent app logs | `npm run aws -- server logs 200` |
+| Recent app logs (errors, email, payments), from CloudWatch | `npm run aws -- server logs 200` |
 | Restart after changing a key | `npm run aws -- server restart` (`secret` does this for you) |
 | Manual database snapshot | `npm run aws -- server backup` |
 | Make the first administrator | `npm run aws -- server promote-owner` with the owner's email address, for example `npm run aws -- server promote-owner owner@yourstudio.com` (after they sign up and confirm) |
@@ -201,7 +201,7 @@ For a fresh database, set **DatabaseSetup** to `new` in the second pass. The emp
 
 ### Moving the existing records from the RIT server
 
-Do this in a quiet period; anything changed on the RIT server after the dump is not moved.
+Anything changed on the RIT server after the dump is not moved, so the team stops all activity there (members, staff and readers) from the dump until the AWS site takes over. If the RIT site was used after a practice export, take a fresh one before access ends on December 12, 2026.
 
 1. **On the RIT server**, a team member signs in, pauses releases and takes the dump:
 
@@ -224,7 +224,7 @@ Members keep their passwords. Everyone signs in again once, because the sign-in 
    - **ImageTag:** the tag from the build.
    - **DatabaseSetup / RestoreDumpKey:** from section 7.
    - **Web address (optional):**
-     - Domain with DNS in Route 53 (stack in us-east-1): **DomainName** + **HostedZoneId**. The certificate and DNS record are created for you.
+     - Domain with DNS in Route 53 (stack in us-east-1): **DomainName** + **HostedZoneId** of the public hosted zone that already serves the domain. The certificate and DNS record are created for you.
      - Domain elsewhere: request a certificate for it in **ACM in us-east-1**, validate it with the CNAME ACM gives you, then set **DomainName** + **CertificateArn**. After the update, add a CNAME from your domain to the `CloudFrontDomain` output.
      - No domain yet: leave all three blank and use the `xxxx.cloudfront.net` address. You can add a domain later; every site URL in Stripe and the email service's webhook must then be updated.
 3. Submit. 15–20 minutes: CloudFront takes the longest.
@@ -264,7 +264,7 @@ Check each service's current prices before choosing. The studio's volume (sign-u
 1. Sign up at brevo.com. Under **Senders, Domains & Dedicated IPs → Senders**, add the address in **EmailFrom** and confirm the email Brevo sends to it. For the studio's real launch, also authenticate the studio's domain there (**Domains**), so mail isn't marked as spam.
 2. **Settings → Security → Authorized IPs → Deactivate blocking.** Brevo otherwise refuses requests from server addresses it hasn't seen, and the app server's address changes with every update. (Brevo notes this lowers the protection of a leaked key; keep the key only in AWS.)
 3. **SMTP & API → API Keys → Generate a new API key.** Save it in a file and run `npm run aws -- secret BREVO_API_KEY < file` (or put it in `BREVO_API_KEY` by hand).
-4. Make a token: `openssl rand -hex 32 > brevo-webhook-token.txt`, then `npm run aws -- secret BREVO_WEBHOOK_TOKEN < brevo-webhook-token.txt`.
+4. Make a token: `openssl rand -hex 32 > brevo-webhook-token.txt`, then `npm run aws -- secret BREVO_WEBHOOK_TOKEN < brevo-webhook-token.txt`. (In Windows PowerShell, `< file` doesn't work: run `npm run aws -- secret BREVO_WEBHOOK_TOKEN` and paste the token at the hidden prompt. By hand, add any random value of 32 or more characters as `BREVO_WEBHOOK_TOKEN` in the `IntegrationsSecret`.)
 5. **Transactional → Settings → Webhooks → Add a new webhook:** the URL is the site address (the stack's **SiteUrl** output) followed by `/api/webhooks/brevo`. Choose the events Delivered, Hard bounce, Soft bounce, Blocked, Spam, Invalid email and Unsubscribed. Under authentication choose **Bearer token** and paste the token from step 4. Don't put the token in the URL.
 6. Set **EmailProvider** `brevo` and **EmailEnabled** `true` (the tool: in the settings, then `npm run aws -- deploy`; by hand: a stack update with all other parameters unchanged). The server is replaced with one that has email on; the site stays up.
 
@@ -281,7 +281,7 @@ To check, sign up with a real address. The confirmation should arrive, and SendG
 
 ### Stripe (test mode)
 
-**Developers → Webhooks → Add endpoint:** the site address followed by `/api/webhooks/stripe-studios`, events listed in [BACKEND-GUIDE.md §11](BACKEND-GUIDE.md#11-stripe). Put the signing secret and the test key in the `IntegrationsSecret`, then run `sudo arbor restart` (or save each with `npm run aws -- secret`, which restarts the app for you).
+**Developers → Webhooks → Add endpoint:** the site address followed by `/api/webhooks/stripe-studios`, events listed in [BACKEND-GUIDE.md §11](BACKEND-GUIDE.md#11-stripe). Save the endpoint's signing secret as `STRIPE_STUDIO_WEBHOOK_SECRET` and the test key as `STRIPE_TEST_SECRET_KEY`. The app won't start with the key but no signing secret: by hand, add both to the `IntegrationsSecret` before running `sudo arbor restart`; with the tool, `npm run aws -- secret` waits to restart until both are saved. Then make one test payment and check it appears in both Stripe and ARBOR.
 
 ### Card readers
 
@@ -306,7 +306,7 @@ It refuses if the account isn't confirmed or an administrator already exists. Af
 
 A new release arrives as a new source package from whoever maintains the code ([SOURCE-HANDOFF.md](SOURCE-HANDOFF.md) explains how to make one with `scripts/package-source.sh`).
 
-**With the tool (or an agent):** put the new package where the old one was and run `npm run aws -- deploy`. It builds the release, checks for database changes, takes a snapshot and applies them if there are any, then rolls the new release out. `npm run aws -- rollback` goes back to the previous release.
+**With the tool (or an agent):** put the new package where the old one was and run `npm run aws -- deploy`. It builds the release, checks for database changes, takes a snapshot and applies them if there are any, then rolls the new release out. Note the running release first (`npm run aws -- status`); `npm run aws -- rollback` with that tag goes back to it, for example `npm run aws -- rollback handoff-01-1f55ffd3`. Without a tag it picks the release built before the current one, which may not be the one that was running.
 
 **By hand:**
 
@@ -338,7 +338,7 @@ Copy snapshots to another region or account for disaster recovery (**RDS → Sna
 4. **Check the records**, then update once more with **DeletionProtection** `true`. Leave **RestoreFromSnapshot** as it is: clearing it would replace the restored database with an empty one.
 5. **Check nothing was left behind:** **RDS → Databases** should list only the restored database (`arbor-db-` and the snapshot's name, for example `arbor-db-arbor-manual-20261129-022319`). If the stack's **Events** say "One or more resources could not be deleted" and the old `arbor-db` is still there, open it → **Modify** → uncheck **Enable deletion protection** → **Apply immediately**, then **Actions → Delete** (keep a final snapshot if you aren't sure).
 
-Anything written after the chosen snapshot is lost. The snapshot CloudFormation takes of the old database, and your manual ones, are kept until you delete them under **RDS → Snapshots**.
+Anything written after the chosen snapshot is lost. A snapshot from before a release that changed the database won't start with the newer release: restore it with the release that was running when it was taken (its **ImageTag**, which `npm run aws -- status` shows; note it when you take a manual backup), then update as in §11. The snapshot CloudFormation takes of the old database, and your manual ones, are kept until you delete them under **RDS → Snapshots**.
 
 ## 13. Day-to-day operation
 
@@ -347,7 +347,7 @@ From a Session Manager shell on the app server, or from your computer with `npm 
 | Command | Does |
 |---|---|
 | `sudo arbor status` | Service state, health check, running release |
-| `sudo arbor logs [N]` | Recent app logs |
+| `sudo arbor logs [N]` | The service's start and stop messages. For the app's own output (errors, email, payments), use `npm run aws -- server logs` from your computer, or CloudWatch |
 | `sudo arbor restart` | Re-reads secrets and restarts the app |
 | `sudo arbor backup` | Manual database snapshot |
 | `sudo arbor migrate TAG` | Snapshot, then apply a release's migrations |
@@ -386,6 +386,7 @@ Optional extras: Multi-AZ database (**DatabaseMultiAz**) about +$14; Route 53 ho
 | An update finishes with "Update successful. One or more resources could not be deleted" | A replaced database was still deletion-protected (§12 step 2 was skipped). It keeps running outside the stack. Delete it by hand as in §12 step 5 |
 | A failed first setup leaves the stack in `ROLLBACK_COMPLETE` or `ROLLBACK_FAILED`, which can't be updated | Delete it ([§16](#removing-everything)); if the database blocks the delete, open it under **RDS → Databases → Modify**, uncheck **Enable deletion protection**, **Apply immediately**, then delete the stack again. Then fix the cause and run `deploy` again |
 | A new account's first build or CloudFront distribution is refused (for example "Cannot have more than 0 builds in queue", or the account must be verified) | New AWS accounts start with some limits at zero. Open **Support → Create case → Account and billing** and ask for the limit to be lifted (free; usually a day or two), then run `deploy` again |
+| The stack shows `UPDATE_ROLLBACK_FAILED` | An update failed and so did undoing it; the site may still be running, so don't delete anything. Open the stack's **Events**, fix the resource named in the last failure, then **Stack actions → Continue update rollback**. When it reaches `UPDATE_ROLLBACK_COMPLETE`, run `deploy` again |
 | Site shows the old version after an update | CloudFront caches pages for a few seconds; hard-refresh. Check the ImageTag in the stack parameters |
 | Sign-up email never arrives | `EmailEnabled` true and **EmailProvider** the service you set up? Its key (`BREVO_API_KEY` or `SENDGRID_API_KEY`) saved? Sender verified there? `npm run aws -- server logs 200` for "provider refused" |
 | Brevo webhook 401 | The Bearer token in Brevo doesn't match `BREVO_WEBHOOK_TOKEN` |
@@ -414,4 +415,5 @@ Deleting a stack is permanent and only a person with administrator access can do
 4. **Delete the stack:** **CloudFormation → arbor → Delete**. About 15 minutes. If it ends in `DELETE_FAILED`, the **Events** tab names what's left; fix that (usually step 3) and delete again.
 5. **Delete the snapshots** you no longer need under **RDS → Snapshots**: the final one (`arbor-snapshot-…`), manual ones (`arbor-manual-…`) and pre-update ones (`arbor-pre-migrate-…`). Each is billed monthly while it's kept.
 6. **Remove the agent's access** (if you made it): **IAM → Users → arbor-agent → Security credentials** → delete its access keys; **Permissions** → remove the `arbor-agent` policy; delete the user. Then **CloudFormation → arbor-agent-access → Delete** (it must come after the `arbor` stack, which uses its role).
-7. **Check** the next day under **Billing → Bills** that no ARBOR charges continue. A certificate you made by hand in ACM can stay (it's free) or be deleted.
+7. **Clean up outside AWS:** remove the CNAME records you added at your DNS provider, the Brevo or SendGrid webhook and the Stripe endpoint. If you copied snapshots to another region or account, delete those too.
+8. **Check** the next day under **Billing → Bills** that no ARBOR charges continue. A certificate you made by hand in ACM can stay (it's free) or be deleted.

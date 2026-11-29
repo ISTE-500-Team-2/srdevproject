@@ -145,6 +145,9 @@ switch (`${service} ${action}`) {
     out({ VersionId: 'v2' });
     break;
   }
+  case 'logs filter-log-events':
+    out({ events: state.appLogs ?? [] });
+    break;
   case 'ec2 describe-managed-prefix-lists':
     out({ PrefixLists: [{ PrefixListId: 'pl-0123abcd', PrefixListName: 'com.amazonaws.global.cloudfront.origin-facing' }] });
     break;

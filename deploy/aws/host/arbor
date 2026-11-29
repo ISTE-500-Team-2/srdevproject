@@ -212,7 +212,7 @@ case "${1:-help}" in
     docker run --rm --entrypoint cat "$IMAGE" /app/ops/first-admin.sql | pg psql -v ON_ERROR_STOP=1 -v owner_email="$2" ;;
   psql) need_root; shift; pg psql "$@" ;;
   status) systemctl --no-pager status arbor | head -12; curl -fsS -m 3 http://127.0.0.1:8080/api/health; echo; echo "Image: $IMAGE" ;;
-  logs) journalctl -u arbor -n "${2:-100}" --no-pager; echo "Full logs: CloudWatch log group $LOG_GROUP" ;;
+  logs) journalctl -u arbor -n "${2:-100}" --no-pager; echo "That's the service's own start and stop messages. The app's output (errors, email, payments) is in CloudWatch log group $LOG_GROUP; from your computer: npm run aws -- server logs" ;;
   restart) need_root; systemctl restart arbor && wait_healthy ;;
   *) cat <<'HELP'
 Usage: sudo arbor COMMAND

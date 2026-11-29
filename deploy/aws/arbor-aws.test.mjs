@@ -48,7 +48,7 @@ function sourcePackage(name, commit, { withTemplate = true } = {}) {
 function freshAccount(extra = {}) {
   const old = new Date(Date.now() - 3600000).toISOString();
   writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calls: [], events: [], objects: {}, images: [], stack: null,
-    secrets: { 'arn:secret:arbor/integrations': { value: '{"SENDGRID_API_KEY":"","STRIPE_TEST_SECRET_KEY":"sk_test_keepme"}', created: old, changed: old },
+    secrets: { 'arn:secret:arbor/integrations': { value: '{"SENDGRID_API_KEY":"","STRIPE_TEST_SECRET_KEY":"sk_test_keepme","STRIPE_STUDIO_WEBHOOK_SECRET":"whsec_keepme"}', created: old, changed: old },
       'arn:secret:arbor/access-card-hash-key': { value: 'generated'.repeat(8), created: old, changed: old } }, ...extra }));
 }
 const state = () => JSON.parse(readFileSync(path.join(dir, 'state.json'), 'utf8'));
@@ -409,4 +409,34 @@ test('email can only be switched on with real sender, reply-to and contact addre
   const p = { ...defaultSettings.parameters, EmailEnabled: 'true', EmailFrom: '', EmailReplyTo: 'desk@studio.example', StudioContactEmail: 'desk@studio.example' };
   assert.ok(validateSettings({ ...defaultSettings, parameters: p }).some((x) => x.includes('EmailFrom')));
   assert.deepEqual(validateSettings({ ...defaultSettings, parameters: { ...p, EmailFrom: 'hello@studio.example' } }), []);
+});
+
+test('a Stripe key without its webhook secret is saved but does not restart the app into a crash', async () => {
+  freshAccount({ secrets: { 'arn:secret:arbor/integrations': { value: '{}', created: '2026-01-01T00:00:00Z', changed: '2026-01-01T00:00:00Z' },
+    'arn:secret:arbor/access-card-hash-key': { value: 'generated'.repeat(8), created: '2026-01-01T00:00:00Z', changed: '2026-01-01T00:00:00Z' } } });
+  writeSettings();
+  assert.equal((await run(['deploy', sourcePackage('arbor-source-handoff-01-ddd01988.zip', 'ddd01988aaaabbbbcccc')])).code, 0);
+  patch({ calls: [] });
+  const key = await run(['secret', 'STRIPE_TEST_SECRET_KEY'], 'sk_test_123\n');
+  assert.equal(key.code, 0, key.out);
+  assert.match(key.out, /Not restarting yet/);
+  assert.ok(!state().calls.some((c) => c.includes("'restart'")));
+  assert.equal((await run(['secret', 'STRIPE_STUDIO_WEBHOOK_SECRET'], 'not-a-secret\n')).code, 1);
+  const both = await run(['secret', 'STRIPE_STUDIO_WEBHOOK_SECRET'], 'whsec_123\n');
+  assert.equal(both.code, 0, both.out);
+  assert.ok(state().calls.includes("ssm send-command arbor 'restart'"));
+});
+
+test('server logs reads the app output from CloudWatch, and a stuck update is not met with delete advice', async () => {
+  freshAccount(); writeSettings();
+  assert.equal((await run(['deploy', sourcePackage('arbor-source-handoff-01-ddd01988.zip', 'ddd01988aaaabbbbcccc')])).code, 0);
+  patch({ appLogs: [{ timestamp: Date.now() - 1000, message: 'Notification provider account failure (HTTP 401)' }] });
+  const logs = await run(['server', 'logs', '50']);
+  assert.equal(logs.code, 0, logs.out);
+  assert.match(logs.out, /Notification provider account failure/);
+  patch({ stack: { ...state().stack, status: 'UPDATE_ROLLBACK_FAILED' } });
+  const stuck = await run(['deploy', sourcePackage('arbor-source-handoff-01-ddd01988.zip', 'ddd01988aaaabbbbcccc')]);
+  assert.equal(stuck.code, 3, stuck.out);
+  assert.match(stuck.out, /Continue update rollback/);
+  assert.doesNotMatch(stuck.out, /deletes it/);
 });

@@ -390,13 +390,15 @@ Resources:
             build:
               commands:
                 - DOCKER_BUILDKIT=1 docker build --target runtime --label "org.opencontainers.image.revision=$COMMIT" -t "$REPOSITORY_URI:$TAG" .
-                - docker push "$REPOSITORY_URI:$TAG"
                 - cid=$(docker create "$REPOSITORY_URI:$TAG") && docker cp "$cid:/app/frontend/dist" site && docker rm "$cid"
                 # Hashed files from the build manifest never change: cache them for a year.
                 - python3 -c "import json,sys; m=json.load(open('site/.vite/manifest.json')); print('\n'.join(sorted({f for v in m.values() for f in [v.get('file')]+v.get('css',[])+v.get('assets',[]) if f})))" > hashed.txt
                 - while read -r f; do aws s3 cp --only-show-errors "site/$f" "s3://$SITE_BUCKET/$f" --cache-control 'public,max-age=31536000,immutable'; done < hashed.txt
                 - aws s3 sync --only-show-errors site "s3://$SITE_BUCKET/" --exclude index.html --exclude '.vite/*' $(sed 's/^/--exclude /' hashed.txt) --cache-control 'no-cache'
                 - aws s3 cp --only-show-errors site/index.html "s3://$SITE_BUCKET/releases/$TAG/index.html" --cache-control 'no-cache' --content-type 'text/html; charset=utf-8'
+                # Push the image last: a tag in ECR means its website files are uploaded too, so a rerun
+                # never skips a build that stopped halfway.
+                - docker push "$REPOSITORY_URI:$TAG"
             post_build:
               commands:
                 - '[[ $CODEBUILD_BUILD_SUCCEEDING == 1 ]] && echo "BUILT IMAGE TAG: $TAG  (use it as the stack''s ImageTag)"'
