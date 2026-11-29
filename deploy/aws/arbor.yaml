@@ -37,7 +37,7 @@ Parameters:
     Type: String
     Default: ''
     AllowedPattern: '^[A-Za-z0-9:-]*$'
-    Description: Recovery only. Name of an RDS snapshot to rebuild the database from. The current database is snapshotted, then replaced; changes made after the chosen snapshot are lost. Set DeletionProtection to false for this update.
+    Description: Recovery only. Name of an RDS snapshot to rebuild the database from. The current database is snapshotted, then replaced; changes made after the chosen snapshot are lost. Set DeletionProtection to false in a separate update first, or the old database can't be deleted and keeps running outside the stack.
   DomainName:
     Type: String
     Default: ''

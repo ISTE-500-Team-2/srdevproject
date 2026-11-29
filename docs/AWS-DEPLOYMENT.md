@@ -329,11 +329,12 @@ Copy snapshots to another region or account for disaster recovery (**RDS → Sna
 ### Restore the database
 
 1. **Pick or make a snapshot.** For point-in-time: **RDS → Databases → arbor-db → Actions → Restore to point in time**, launch it as a temporary instance, then **Take snapshot** of it and delete the temporary instance.
-2. **Update the stack:** **RestoreFromSnapshot** = the snapshot name, **DeletionProtection** `false`.
-3. CloudFormation snapshots the current database, builds a new one from your snapshot, and replaces the server so it uses the new database.
-4. Check the records, then update again with **DeletionProtection** `true` (leave **RestoreFromSnapshot** as it is; clearing it would rebuild an empty database).
+2. **Turn off deletion protection first, in its own update:** **CloudFormation → arbor → Update → Use current template**, change only **DeletionProtection** to `false`, submit, and wait for `UPDATE_COMPLETE` (a minute or two). This has to be a separate update: protection set in the same update as the restore applies only to the new database, so the old one can't be deleted and keeps running, and billing, outside the stack.
+3. **Restore:** update again with **RestoreFromSnapshot** = the snapshot name, everything else unchanged. CloudFormation builds a new database from your snapshot, switches the server to it, then snapshots the old database and deletes it. About 20 minutes (measured November 28, 2026).
+4. **Check the records**, then update once more with **DeletionProtection** `true`. Leave **RestoreFromSnapshot** as it is: clearing it would replace the restored database with an empty one.
+5. **Check nothing was left behind:** **RDS → Databases** should list only the restored database (`arbor-db-<snapshot name>`). If the stack's **Events** say "One or more resources could not be deleted" and the old `arbor-db` is still there, open it → **Modify** → untick **Enable deletion protection** → **Apply immediately**, then **Actions → Delete** (keep a final snapshot if you aren't sure).
 
-Anything written after the chosen snapshot is lost.
+Anything written after the chosen snapshot is lost. The snapshot CloudFormation takes of the old database, and your manual ones, are kept until you delete them under **RDS → Snapshots**.
 
 ## 13. Day-to-day operation
 
@@ -379,6 +380,7 @@ Optional extras: Multi-AZ database (**DatabaseMultiAz**) about +$14; Route 53 ho
 | `deploy` stops with "a restore only loads into an empty one" | The stack already made a new, empty database. To move the RIT records, delete the stack ([§16](#removing-everything)) and deploy again with `DatabaseSetup` `restore` set from the start |
 | The site loads, but sign-in and every page with data fail; `/api/health` gives a 504 from CloudFront after 30 seconds | CloudFront can't reach the load balancer. Check that the stack's **CloudFrontPrefixList** is the `com.amazonaws.global.cloudfront.origin-facing` list of the stack's region (**VPC → Managed prefix lists**). Packages built before November 29, 2026 allowed only the VPC's own range, which blocks CloudFront |
 | `deploy` fails with "Parameters: [CloudFrontPrefixList] must have values" (or another parameter) | The tool in your folder predates the package and can't hand over to it (tools from before November 29, 2026). Unzip the new package, copy `.local/aws/settings.json` into the new folder, and run `npm run aws -- deploy` from there |
+| An update finishes with "Update successful. One or more resources could not be deleted" | A replaced database was still deletion-protected (§12 step 2 was skipped). It keeps running outside the stack. Delete it by hand as in §12 step 5 |
 | Site shows the old version after an update | CloudFront caches pages for a few seconds; hard-refresh. Check the ImageTag in the stack parameters |
 | Sign-up email never arrives | `EmailEnabled` true and **EmailProvider** the service you set up? Its key (`BREVO_API_KEY` or `SENDGRID_API_KEY`) saved? Sender verified there? `npm run aws -- server logs 200` for "provider refused" |
 | Brevo webhook 401 | The Bearer token in Brevo doesn't match `BREVO_WEBHOOK_TOKEN` |
