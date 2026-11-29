@@ -286,6 +286,8 @@ To check, sign up with a real address. The confirmation should arrive, and SendG
 
 ### Stripe (test mode)
 
+Only on a test site. On the studio's real site, leave both Stripe keys out: with test keys anyone could pay with a test card and get a real membership. Real payments are taken outside ARBOR and recorded by staff.
+
 Switch Stripe to **Test mode**. Under **Developers → Webhooks → Add endpoint**, set the URL to the site address followed by `/api/webhooks/stripe-studios`, and select the events `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`, `invoice.upcoming`, `refund.created`, `refund.updated` and `refund.failed`. The test key is the **Secret key** (`sk_test_…`) under **Developers → API keys**, not the publishable `pk_test_` key. Save the endpoint's signing secret as `STRIPE_STUDIO_WEBHOOK_SECRET` and the test key as `STRIPE_TEST_SECRET_KEY`. The app won't start with the key but no signing secret: by hand, add both to the `IntegrationsSecret` before running `sudo arbor restart`; with the tool, `npm run aws -- secret` waits to restart until both are saved. After §10, to test: set up a studio with a rate and an approved policy, have a test member with an active monthly membership book it, and pay with Stripe's test card `4242 4242 4242 4242` (any future date and any CVC). Stripe should show the payment and a successful webhook delivery, and ARBOR the booking as paid.
 
 ### Card readers
