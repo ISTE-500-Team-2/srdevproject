@@ -12,7 +12,7 @@ What the backend expects from readers (request signing, heartbeats, reader setup
 1. [System overview](#1-system-overview)
 2. [Parts list](#2-parts-list)
 3. [Wiring](#3-wiring)
-4. [Tested on the real reader](#4-tested-on-the-real-reader)
+4. [LED meanings](#4-led-meanings)
 5. [Reader firmware](#5-reader-firmware)
 6. [Orange Pi gateway](#6-orange-pi-gateway)
 7. [Adding another reader](#7-adding-another-reader)
@@ -78,10 +78,6 @@ flowchart TB
 - **The reader never decides.** It has no allowlist. Every tap goes to the backend, which checks membership, waiver, training and reservation rules. The reader only shows the result on its LEDs.
 - Each link uses its own 32-byte key. Reader ↔ Pi traffic is signed with the reader's link key, and card UIDs are sealed to it; Pi ↔ backend traffic is signed with the reader's backend secret.
 
-### Current state
-
-<!-- BIG-READER-STATE -->
-
 ## 2. Parts list
 
 Photos are the sellers' product images from the team's Amazon orders.
@@ -146,7 +142,7 @@ LEDs are active-high: GPIO → 100 Ω resistor → LED anode (gold wire) → LED
 - **Reset wire (RSTPDN).** A PN532 that holds the clock line low can only be cleared by a reset or by cutting its power. The firmware drives this pin open-drain and pulls it low for 50 ms when needed. On the V3 board, check with a meter which header pin actually reaches RSTPDN; the pin labeled `RSTO` may be the chip's reset *output*. Prove the wire with the reset self-test in the [firmware README](../firmware/arbor_reader/README.md) before relying on it.
 - **Keep the PN532 on 3V3.** On 5 V, releasing reset caused a current surge that dropped the board off USB and rebooted it.
 
-### LED meanings
+## 4. LED meanings
 
 | LEDs | Meaning |
 |---|---|
@@ -158,10 +154,6 @@ LEDs are active-high: GPIO → 100 Ω resistor → LED anode (gold wire) → LED
 | Red, yellow, green chase, then all on (10 s) | Identify (sent from the Pi) |
 
 A card held on the reader counts once; it must leave the field before it is read again. A green light is never shown just because a UID was read.
-
-## 4. Tested on the real reader
-
-<!-- BIG-READER-TEST-RESULTS -->
 
 ## 5. Reader firmware
 

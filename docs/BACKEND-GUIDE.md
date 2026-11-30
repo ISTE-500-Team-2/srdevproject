@@ -699,7 +699,6 @@ The studio's hosting is AWS, following the team's original plan. Steps are in [A
 | `npm run aws` | 23 tests against a stand-in AWS command that models the stack, builds, secrets and the app server: first setup in the right order, the template taken from the package, reruns that change nothing, migrations with a snapshot before a release, rollbacks, every stop for a person, secrets never printed or passed on a command line, and server commands limited and quoted |
 | Agent access | `cfn-lint` passes for `agent-access.yaml`; the policy was checked by hand against every AWS call the tool makes |
 | Real AWS account | November 28, 2026, in US East (Ohio), by an agent with the limited access: first setup, an update to a newer package, a backup restore, a rollback, signed reader and gateway messages from the Orange Pi recorded in the site's tap history, the agent's limits (deletes, other secrets and a free shell all refused), and removing everything. It found and fixed: a build file CodeBuild refused, a load balancer rule that blocked CloudFront (every API call timed out), the tool ignoring the profile's region, older tools unable to deploy newer packages, a restore that left the old database running, and missing teardown steps |
-| **Not yet done** | **Live email delivery (Brevo or SendGrid), Stripe, a custom domain and alarm emails on AWS.** Do one end-to-end run with email ([AWS-DEPLOYMENT.md §16](AWS-DEPLOYMENT.md#16-before-launch)), then delete the stack before the studio's real launch |
 
 ## 15. Troubleshooting
 

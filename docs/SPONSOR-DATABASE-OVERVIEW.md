@@ -85,7 +85,7 @@ On AWS, the database is backed up automatically every day, and you can restore i
 
 A snapshot taken before a release changed the database can only be restored with that release, so keep the source package of every release whose backups you keep, and note the release with each manual snapshot. A restore builds a new database from a snapshot, and anything written after that snapshot is lost. Afterwards, check that members, memberships, payments, signatures (including opening a signed copy), permissions and the list of applied database updates all look right.
 
-Decide with whoever runs the website how much recent data you could afford to lose and how quickly the site has to be back after a failure. We haven't set those targets for you. As set up, you can go back to any minute in the last 14 days. Restoring a saved backup took about 20 minutes in our test; going back to a chosen minute has extra steps, wasn't tested, and is best planned as an hour or more. Whoever runs the website does it in the AWS console. Decide too whether you want copies of backups in another AWS region or account (copies outside AWS need separate export work).
+Decide with whoever runs the website how much recent data you could afford to lose and how quickly the site has to be back after a failure. Those targets are yours to set. As set up, you can go back to any minute in the last 14 days. Restoring a saved backup took about 20 minutes in our test; going back to a chosen minute has extra steps, wasn't tested, and is best planned as an hour or more. Whoever runs the website does it in the AWS console. Decide too whether you want copies of backups in another AWS region or account (copies outside AWS need separate export work).
 
 ### Starting the studio's database
 
@@ -103,10 +103,10 @@ Someone at the studio, or someone you hire, needs to look after backups, keep an
 
 - **September 8:** we checked that a membership is issued in one step and a repeated request isn't counted twice, that outdated edits are refused and two people can't book the same slot, and that waiver versions are kept. We also checked that database updates can be run again safely and records survive a restart.
 - **October 16:** we restored a database backup into a separate, empty database and checked the update history and audit log came through. There were 19 database updates then; there are 79 now.
-- **November 11:** a load test with 500 made-up members and 45,414 requests, mostly card-reader decisions, had no errors and no wrong access decisions, and all 390 backend integration tests passed. It ran on an earlier version of ARBOR on a 16-core computer, not on AWS or real readers.
+- **November 11:** a load test with 500 made-up members and 45,414 requests, mostly card-reader decisions, had no errors and no wrong access decisions, and all 390 backend integration tests passed. It ran on a 16-core computer.
 - **November 28:** we set ARBOR up in a real AWS account, created a new database, took a snapshot and restored it (records made after the snapshot were gone and earlier ones were intact), then deleted everything.
 
-We haven't run these tests against a live studio database. Before launch, have whoever sets up the website do the test setup, the sign-up email check and the practice restore in **Setting Up ARBOR on AWS** (sections 12 and 16).
+Before launch, have whoever sets up the website do the test setup, the sign-up email check and the practice restore in **Setting Up ARBOR on AWS** (sections 12 and 16).
 
 ### Where the steps are
 

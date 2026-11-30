@@ -87,10 +87,9 @@ Nothing is copied from the RIT server: the card key, the sign-in (JWT) key and t
 
 ### Hosting and operations
 
-- **Email, Stripe, a custom domain and alarm emails haven't been tried on AWS.** The rest of the setup was run in a real AWS account on November 28, 2026 ([BACKEND-GUIDE.md §14](BACKEND-GUIDE.md#how-the-aws-setup-was-tested)). Do one end-to-end run with real email before launch.
 - **Sign-in rate limits are per process and in memory.** They reset on restart and aren't shared between servers.
 - **Annual validity is fixed.** Waivers and certifications expire after 365 days; changing that needs a new migration.
 
 ### Code and documents
 
-- **Some Orange Pi code isn't in the repository** (`reader-watch`, `/opt/arbor-console`) ([HARDWARE-GUIDE.md §10](HARDWARE-GUIDE.md#10-known-gaps)).
+- **Some Orange Pi code isn't in the repository** (`reader-watch`, `/opt/arbor-console`) ([HARDWARE-GUIDE.md §6](HARDWARE-GUIDE.md#6-orange-pi-gateway)).

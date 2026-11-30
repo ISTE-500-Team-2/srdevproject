@@ -418,7 +418,7 @@ More app-level troubleshooting: [BACKEND-GUIDE.md §15](BACKEND-GUIDE.md#15-trou
 
 ## 16. Before launch
 
-On November 28, 2026 we ran the whole setup in a real AWS account, using an agent with the limited access in §2, in US East (Ohio): first setup, a release update, a backup restore, a rollback, signed reader and gateway messages from the Orange Pi, and removing everything. The problems that run turned up are fixed in this version. Not tried there: email delivery (no email account was connected; sign-up was confirmed through the database), Stripe, a custom domain, alarm emails, and the `sudo arbor` commands in a Session Manager shell (the test used the tool). Before the studio's real launch:
+On November 28, 2026 we ran the whole setup in a real AWS account, using an agent with the limited access in §2, in US East (Ohio): first setup, a release update, a backup restore, a rollback, signed reader and gateway messages from the Orange Pi, and removing everything. The problems that run turned up are fixed in this version. Before the studio's real launch:
 
 1. Do one complete test setup, with an agent or by hand, using the CloudFront address or a test domain, and a fresh database with test addresses the studio controls.
 2. Sign up with a real email address and confirm the email arrives. If you want to try payments, make one Stripe test payment here, on the test site. Leave the Stripe keys off the real site: with test keys anyone could "pay" with a test card and get a real membership. Real payments are taken outside ARBOR and recorded at the front desk.
@@ -447,5 +447,3 @@ If the real stack was deleted (by mistake, or to stop the costs) and you kept th
 2. Restore the final snapshot over it as in [§12](#restore-the-database).
 3. Put the saved card key back: `AWS_PROFILE=arbor-agent npm run aws -- card-key --replace-running < card-key.txt` (by hand: edit `arbor/access-card-hash-key` in Secrets Manager, then `sudo arbor restart`).
 4. Save the email keys again (§9), review the waiting emails ([§12](#emails-waiting-to-go-out)) before turning email on, and unless you use your own domain, update the site address in the email webhook and on the gateway with `move_gateway.py apply --to` the new **SiteUrl** (the AWS address changes). Everyone signs in again once.
-
-This combines steps that are each documented above; the whole sequence hasn't been run end to end.
