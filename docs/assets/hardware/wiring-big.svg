@@ -67,6 +67,6 @@
 <line x1="460" y1="531" x2="500" y2="531" stroke="#24292f" stroke-width="2"/>
 <text x="508" y="536" font-size="15" fill="#1f2328">GND</text>
 <text x="550" y="536" font-size="14" fill="#57606a">Green LED</text>
-<text x="360" y="435" font-size="12" fill="#57606a">Series resistor per LED (value not recorded) · LEDs active-high</text>
-<text x="30" y="636" font-size="13" fill="#57606a">Source: firmware/arbor_reader/board_profile.h and README.md (firmware 1.9.1). No relay or door-strike output is wired or defined.</text>
+<text x="360" y="435" font-size="12" fill="#57606a">100 Ω series resistor per LED · LEDs active-high</text>
+<text x="30" y="636" font-size="13" fill="#57606a">Source: firmware/arbor_reader/board_profile.h and README.md (firmware 1.9.1).</text>
 </svg>

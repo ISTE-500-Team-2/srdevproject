@@ -438,13 +438,18 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def clients():
-    """GatewayClient pulls in the setup service's modules (pyserial), so import late."""
+    """The setup service's GatewayClient needs pyserial, so it is imported only when used."""
     here = str(Path(__file__).resolve().parent)
     if here not in sys.path:
         sys.path.insert(0, here)
     from access_client import AccessClient
-    from setup_agent import GatewayClient
-    return GatewayClient, AccessClient
+
+    def gateway_client(*args, **kwargs):
+        # Only a site with the setup services running has a gateway to check; a Pi with
+        # big readers only runs this with the system python3, without pyserial.
+        from setup_agent import GatewayClient
+        return GatewayClient(*args, **kwargs)
+    return gateway_client, AccessClient
 
 
 def failure_reason(kind, error):
@@ -491,16 +496,27 @@ def read_secret(value):
         raise Stop(FAILED, f'secret file {path} is unreadable ({error.strerror or "error"})')
 
 
+def dormant(found, item):
+    """Its services are all stopped and off at boot, so it talks to no website."""
+    return bool(item.units) and not any(found.active.get(u) or found.enabled.get(u) for u in item.units)
+
+
 def check_targets(found, to=None):
     """(kind, label, url, credential getter) for everything that talks to a website."""
     targets, seen = [], set()
     for item in found.files:
         if item.kind == 'host':
             url = to or item.data.get('backend_url')
+            if dormant(found, item):
+                # Setup services switched off (a site with big readers only): nothing polls with this key.
+                targets.append(('skipped', f'gateway {item.data.get("gateway_id")} ({item.path})', url, None, None))
+                continue
             targets.append(('gateway', f'gateway {item.data.get("gateway_id")} ({item.path})', url,
                             item.data.get('gateway_id'), lambda i=item: read_secret(i.data.get('gateway_secret_file'))))
     for item in found.files:
         if item.kind == 'profile':
+            if dormant(found, item.host):
+                continue
             # Only profiles the gateway actually loads: those on the host's site. It loads them whether
             # or not guided setup finished (activated), so an unfinished one is checked too.
             if not same(item.data.get('backendUrl'), item.host.data.get('backend_url')):
@@ -509,7 +525,7 @@ def check_targets(found, to=None):
             pending = '' if item.data.get('activated') else ', setup not finished'
             url, label = to or item.data.get('backendUrl'), f'reader {item.data.get("readerId")} (profile {item.path.name}{pending})'
         elif item.kind == 'controller':
-            if item.units and not any(found.active.get(u) or found.enabled.get(u) for u in item.units):
+            if dormant(found, item):
                 # A leftover controller whose services are stopped and off at boot talks to no website.
                 targets.append(('skipped', f'controller {item.path}', to or item.data.get('backend_url'), None, None))
                 continue

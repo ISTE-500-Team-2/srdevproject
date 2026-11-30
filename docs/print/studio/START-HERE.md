@@ -33,10 +33,10 @@ These need RIT's network or our team, so they can't wait.
 
 1. **Name who will look after the website.** This is a technician, or someone comfortable running an AI coding agent for you. They do the setup, the monthly updates and anything that breaks, so budget for their time or the agent's subscription. Name them well before December 12: they send us their SSH public key (a file their computer makes), and we add it to the gateway while we can still reach it.
 2. **Collect the readers and gateway from us.** We'll agree with you how and when they're delivered. Before they leave RIT, ask us to confirm that we have:
-   - backed up the gateway's settings and both readers;
-   - updated the big reader and the gateway's setup software, and checked the small reader powers up (its setup through the website and a first tap can only be tested on your AWS site, after the move, so your technical contact does that before you rely on it);
+   - backed up the gateway's settings and the card reader;
+   - updated the card reader's software;
    - handed over the gateway's password privately, and shown it working at the gateway's own screen and keyboard (in case the SSH key doesn't work at the studio);
-   - packed the gateway's power supply, an Ethernet cable and both USB cables.
+   - packed the gateway's power supply, an Ethernet cable and the reader's USB cable.
 
 Passwords and keys never go by email or chat.
 
@@ -48,11 +48,10 @@ Passwords and keys never go by email or chat.
    - When they stop looking after the website, delete it. Also have them hand over the gateway's private backup and password, and have the next contact remove their SSH key from the gateway. If you delete it earlier, you'll have to sign in to AWS yourself and make them a new one each time (document 2, section 4).
    - When setup finishes, delete the agent's access key (document 2, section 2). If the reader move comes straight after, delete it once the readers are signed off instead; for a later move, your technical contact makes a new one.
 3. **Choose the email addresses.** Choose the address emails come from; someone at the studio needs to read that mailbox. Use an address at a domain you own, and have the login for wherever that domain's settings (DNS) are managed. With a Yahoo or Gmail address, Brevo has to send from an address of its own on your behalf, and more messages land in spam. Also choose an address for outage alarms. Also give your technical contact the email address and phone number members should use to reach the studio (shown on each member's profile page), and confirm the postal address printed at the foot of every email (filled in as 1449 Wiseburg Road, White Hall, Maryland 21161).
-4. **Choose the web address.** Either a new address on your own domain (such as arbor.yourstudio.com), which needs the same DNS login, or, to start with, the address AWS provides. Changing it later means updating the email, Stripe and reader settings too.
+4. **Choose the web address.** Either a new address on your own domain (such as arbor.yourstudio.com), which needs the same DNS login, or, to start with, the address AWS provides. Changing it later means updating the email and reader settings too.
 5. **List your rooms.** Give your technical contact each room's name, where it is, and how many people it holds; they add them, because there's no screen for adding rooms. Studios are a fixed list of eight; adding or renaming one is also their job.
-6. **Open an email account** with **Brevo** (free for up to 300 emails a day) or SendGrid (paid after a trial) (30 minutes). New members confirm their email address before they can sign in, so sign-up doesn't work until email does.
-7. **Optional: open a Stripe account** to try card payments in test mode on the test setup (20 minutes). Leave Stripe off the real site: with test keys there, anyone could "pay" with a test card number and get a real membership.
-8. **Do one complete test setup first** (an afternoon). Check that a sign-up email arrives and practice restoring a backup, then delete the test and set up the real site (document 2, section 16). Deleting the test removes its email settings and keys, so the real site's email is set up again (document 2, section 9) before anyone can confirm an account.
+6. **Open an email account** with **Brevo** (30 minutes). It's free for up to 300 emails a day. New members confirm their email address before they can sign in, so sign-up doesn't work until email does.
+7. **Do one complete test setup first** (an afternoon). Check that a sign-up email arrives and practice restoring a backup, then delete the test and set up the real site (document 2, section 16). Deleting the test removes its email settings and keys, so the real site's email is set up again (document 2, section 9) before anyone can confirm an account.
 
 ### Once the website is up
 
@@ -93,7 +92,7 @@ Passwords and keys never go by email or chat.
 
 ### Before the readers move
 
-Decide where each reader goes. At RIT, the big reader checked members in at the building entrance, and the small one sat at one machine (the 3D printer Rachel) and showed green only for a member with a booking on that machine at that time. Then have these ready:
+Decide where each reader goes. A reader can check members in at the entrance, or sit at one machine and show green only for a member with a booking on that machine at that time (you choose which when you add the reader in the website). At RIT, ours checked members in at the building entrance. Then have these ready:
 
 - a Wi-Fi network the readers can join: 2.4 GHz with a password (a 5 GHz-only network, a guest network with a sign-in page, or one that asks for a username won't work). The readers and gateway must be on the same network and able to reach each other (guest or device isolation switched off for them), with access to the internet for the time;
 - the login to your router, to give each device a fixed address;
@@ -138,7 +137,7 @@ Card payments are in test mode, so staff take real payments outside ARBOR and re
 About **$55 a month** at Amazon's current prices with the recommended setup, plus a few cents for each update. Check Amazon's pricing calculator before you commit; the budget alert (*Setting up the website*, step 1) will warn you early, but it only emails you and doesn't stop charges.
 
 - **Optional:** a second standby copy of the database adds about $14 a month. It takes over if the main database fails; the website itself still runs on one server, so it can be offline for a few minutes while AWS replaces it.
-- **Not included:** your technical contact or AI agent, SendGrid if you choose it over Brevo (about $20 a month after its trial), backups kept from before updates or made by hand (about $2 a month each until someone deletes them), the test setup (a few dollars) and any domain registration.
+- **Not included:** your technical contact or AI agent, backups kept from before updates or made by hand (about $2 a month each until someone deletes them), the test setup (a few dollars) and any domain registration.
 - **Before February 28, 2029:** the database software has to be moved to a newer version (a developer's job, document 2, section 14), or AWS starts charging about $146 a month more for it (about $292 with the standby copy).
 
 ## Keeping it running
@@ -157,13 +156,13 @@ Document 2 covers each of these in detail.
 
 ## Limits of this version
 
-- **Card payments are in test mode.** No real card is charged; staff take payments at the front desk (see *At the front desk*). Stripe's test cards can be tried on a test setup only: on the real site they'd give memberships away. Taking real card payments means changing the software to accept live Stripe keys, then testing real charges.
-- **Card readers only light up.** Steady red means ready, green means allowed, flashing red means refused, and blinking yellow means a fault. They don't unlock doors or switch machines on.
-- **The card readers need setting up at the studio.** We built and tested two prototype readers and their gateway (a small Orange Pi computer that connects the readers to the website) on RIT's network. Both have been offline since November 19, so we'll check they power up before handing them over. The move to the studio hasn't been done on the real hardware yet.
-- **Moving the readers is its own job.** It means joining them to your network, pointing them at the new site, and updating the smaller reader's software. An AI coding agent can do most of it, with someone to handle the hardware and your router. The instructions are in the hardware guide in the source code (`docs/HARDWARE-GUIDE.md`, "Moving the readers and gateway to the studio"). When the move is done:
+- **Online card payments aren't part of this version.** Members pay at the front desk and staff record the payment in ARBOR (see *At the front desk*). The online checkout is built, but only for Stripe's test mode, where no real card is charged, so leave Stripe switched off on your site: with test mode on, anyone could "pay" with a test card number and get a real membership. Taking real card payments needs a software change to accept live Stripe keys, then testing real charges.
+- **Card readers show the result with lights.** Steady red means ready, green means allowed, flashing red means refused, and blinking yellow means a fault.
+- **The card reader needs setting up at the studio.** We built a card reader and its gateway (a small Orange Pi computer that connects readers to the website) and tested them on RIT's network. More readers are built to the same design: the parts list, wiring and setup steps are in the hardware guide in the source code (`docs/HARDWARE-GUIDE.md`).
+- **Moving the reader and gateway is its own job.** It means joining them to your network and pointing the gateway at the new site. An AI coding agent can do most of it, with someone to handle the hardware and your router. The instructions are in the hardware guide in the source code (`docs/HARDWARE-GUIDE.md`, "Moving the readers and gateway to the studio"). When the move is done:
   - have your technical contact show you an allowed tap, a refused tap, and each reader recovering after being unplugged;
-  - keep the private backups, the gateway's power supply and the studio's version of the small reader's software (needed for replacements);
-  - have your technical contact make a private backup of the gateway's storage card (with its studio settings, reader secrets and certificate key) and keep it where they can reach it if the gateway ever fails.
+  - keep the private backups and the gateway's power supply;
+  - have your technical contact make a private backup of the gateway's storage card (with its studio settings and reader secrets) and keep it where they can reach it if the gateway ever fails.
 - **Waivers and certifications last one year.** The 365-day period is fixed in this version.
 - **Some booking and cancellation rules are fixed.** Members can cancel a day pass from their own account up to 3 days before its date, and a desk-issued membership before it starts (it then never starts) or while it's running (it then ends on its end date or 30 days after cancelling, whichever comes first); staff handle any refund separately. Classes hold at most 15 people. Machines and rooms are booked in whole hours. A machine needs 15 minutes between any two bookings, even by different members; a room needs 15 minutes between the same member's bookings. Make sure your terms of service don't promise anything different.
 - **We've tested the AWS setup once in a real AWS account.** On November 28, 2026 we set it up, updated it, restored it from a backup and removed it again, and fixed the problems we found. Email, payments, your own web address and alarm emails weren't connected in that test. Before the real launch, do one complete test setup, check that a sign-up email arrives, then delete the test and set up the real site (document 2, section 16).

@@ -255,7 +255,6 @@ With the tool, save each key from a file and it restarts the app for you: `npm r
 | `SENDGRID_WEBHOOK_PUBLIC_KEY` | SendGrid's signed-webhook verification key |
 | `STRIPE_TEST_SECRET_KEY` | `sk_test_...` or `rk_test_...` (live keys are refused) |
 | `STRIPE_STUDIO_WEBHOOK_SECRET` | `whsec_...` from the Stripe webhook endpoint |
-| `ACCESS_SETUP_GATEWAYS_JSON` | A list with one entry per gateway: `id` (for example `orange-pi-01`), `name` and a random `secret` of 32 or more characters. On the Pi, `move_gateway.py gateway-key` writes it for you |
 
 ### Choose an email service (required for sign-up)
 
@@ -297,7 +296,7 @@ Switch Stripe to **Test mode**. Under **Developers → Webhooks → Add endpoint
 
 ### Card readers
 
-The Orange Pi gateway and the readers move with a tool: [HARDWARE-GUIDE.md, Moving the readers and gateway to the studio](HARDWARE-GUIDE.md#moving-the-readers-and-gateway-to-the-studio). In short, on the Pi `move_gateway.py gateway-key` makes the gateway's entry, you save it here with `AWS_PROFILE=arbor-agent npm run aws -- secret ACCESS_SETUP_GATEWAYS_JSON < gateway-entry.json` (in Windows PowerShell, paste its one line at the hidden prompt instead, as the hardware guide's step 3 explains), and `move_gateway.py apply`, with `--to` set to the stack's **SiteUrl**, points the gateway and every reader at this site. The mini reader also needs a new gateway name and certificate for the studio's network, which means a firmware rebuild and a USB flash (the guide covers it).
+The Orange Pi gateway and the readers move with a tool: [HARDWARE-GUIDE.md, Moving the readers and gateway to the studio](HARDWARE-GUIDE.md#moving-the-readers-and-gateway-to-the-studio). In short, on the Pi `move_gateway.py apply`, with `--to` set to the stack's **SiteUrl**, points every reader's controller at this site. Nothing needs saving here for the readers.
 
 The new database doesn't know the readers yet, so first create what they belong to: machines under **Equipment** in the staff workspace, rooms as in [§7](#7-the-studio-database) (the `Collaboratory` building is already there); then add each reader in the website (with its old ID and a reason), give the Pi its new secret with `move_gateway.py reader` (the hardware guide's step 4), finish the move, and only then enroll members' cards.
 
@@ -447,6 +446,6 @@ If the real stack was deleted (by mistake, or to stop the costs) and you kept th
 1. If `arbor-agent-access` was removed too, create it, the `arbor-agent` user and the profile again (§2). Move the old settings file aside, run `AWS_PROFILE=arbor-agent npm run aws -- settings`, and copy your previous site choices into the new file, keeping its new role and boundary values. Then set ARBOR up again as a new site (§2, or §5–§8) with **DatabaseSetup** `new` and **EmailEnabled** `false`, using the source package of the release that was running.
 2. Restore the final snapshot over it as in [§12](#restore-the-database).
 3. Put the saved card key back: `AWS_PROFILE=arbor-agent npm run aws -- card-key --replace-running < card-key.txt` (by hand: edit `arbor/access-card-hash-key` in Secrets Manager, then `sudo arbor restart`).
-4. Save the email and gateway keys again (§9), review the waiting emails ([§12](#emails-waiting-to-go-out)) before turning email on, and unless you use your own domain, update the site address in the email webhook and on the gateway (the AWS address changes). Everyone signs in again once.
+4. Save the email keys again (§9), review the waiting emails ([§12](#emails-waiting-to-go-out)) before turning email on, and unless you use your own domain, update the site address in the email webhook and on the gateway with `move_gateway.py apply --to` the new **SiteUrl** (the AWS address changes). Everyone signs in again once.
 
 This combines steps that are each documented above; the whole sequence hasn't been run end to end.

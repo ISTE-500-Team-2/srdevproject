@@ -167,6 +167,18 @@ class MoveGatewayTests(unittest.TestCase):
         self.assertEqual([t[1] for t in skipped], [f'controller {self.pi.legacy}'])
         self.assertNotIn('c3-direct', [t[3] for t in targets if t[0] == 'reader' and 'legacy' in t[1]])
 
+    def test_check_skips_switched_off_setup_services_and_their_profiles_for_a_big_reader_only_site(self):
+        for name in ('arbor-reader-network.service', 'arbor-reader-setup.service'):
+            self.pi.systemd.units[name]['active'] = False
+        targets = move_gateway.check_targets(move_gateway.discover(), NEW)
+        self.assertEqual([t[1] for t in targets if t[0] == 'skipped'],
+                         [f'gateway orange-pi-01 ({self.pi.host})', f'controller {self.pi.legacy}'])
+        self.assertEqual([t[3] for t in targets if t[0] != 'skipped'], ['arbor-pi-01-prod'])
+        FakeGateway.error = AssertionError('a switched-off gateway must not be polled')
+        code, out, _ = self.run_tool('check', '--to', NEW)
+        self.assertEqual(code, 0, out)
+        self.assertIn('reader arbor-pi-01-prod', out)
+
     def test_check_suggests_the_setup_services_python_even_when_a_plain_python_unit_comes_first(self):
         units = self.pi.systemd.units
         self.pi.systemd.units = {'arbor-c3-direct.service': units.pop('arbor-c3-direct.service'), **units}

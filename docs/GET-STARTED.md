@@ -191,7 +191,7 @@ Add or update tests with every behavior change:
 - **Don't switch payments to live mode.** Stripe is test-mode only, on purpose.
 - Pass the transaction client through to models and email queueing, so related changes commit together. [CODE-GUIDE.md](CODE-GUIDE.md#constraints-to-preserve) lists the other rules the code depends on.
 - Work on a branch, never directly on `main`. Pull requests must pass the `verify` check on GitHub.
-- Report honestly. Say which checks you ran and paste the summary from `npm run verify`. If you couldn't run something (no Docker, or it needs hardware, real email, real payments or an AWS account), say so instead of claiming it works. For readers, name the step you actually saw: the card was read, the gateway answered, the API allowed it, or something physically switched. Each one is separate, and none proves the next.
+- Report honestly. Say which checks you ran and paste the summary from `npm run verify`. If you couldn't run something (no Docker, or it needs hardware, real email, real payments or an AWS account), say so instead of claiming it works. For readers, name the step you actually saw: the card was read, the gateway answered, or the API allowed it. Each one is separate, and none proves the next.
 
 ### Where to read more
 

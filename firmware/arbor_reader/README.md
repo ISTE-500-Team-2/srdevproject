@@ -2,12 +2,14 @@
 
 One firmware for both ARBOR NFC readers. Version `1.9.1`.
 
+The studio builds the big reader. The mini was a development board.
+
 | Board | Hardware | `board` id | FQBN |
 |---|---|---|---|
 | Big | ESP32-D0WD-V3 DevKitC + AITRIP PN532 V3 (ASIN `B09BTH8GGJ`) | `big` | `esp32:esp32:esp32` |
 | Mini | ESP32-C3 SuperMini + PN532 V3 | `mini` | `esp32:esp32:esp32c3:CDCOnBoot=cdc,FlashMode=dio,PartitionScheme=min_spiffs` |
 
-The board is selected from the chip the sketch is compiled for (`board_profile.h`): pins, LED wiring and the default hostname follow automatically. The two chips use different CPU architectures, so each gets its own image; `tools/build.py` builds both, and OTA refuses an image built for the other chip. The OBSIDIAN board (PN7160) is not supported.
+The board is selected from the chip the sketch is compiled for (`board_profile.h`): pins, LED wiring and the default hostname follow automatically. The two chips use different CPU architectures, so each gets its own image; `tools/build.py` builds both, and OTA refuses an image built for the other chip.
 
 The reader has no allowlist. It reports each badge to the Orange Pi controller, and the controller decides.
 
@@ -69,7 +71,7 @@ Disconnect USB power while changing wiring. Set the PN532 to I²C mode: **S1 ON,
 | Yellow LED | 26 | 6 |
 | Green LED | 27 | 5 |
 
-LEDs are active-HIGH, each through its own resistor.
+LEDs are active-HIGH, each through its own 100 Ω resistor.
 
 ### Optional PN532 reset pin or power switch
 

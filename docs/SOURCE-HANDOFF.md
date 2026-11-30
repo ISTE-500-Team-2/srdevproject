@@ -38,7 +38,7 @@ These are held separately and must be handed over privately, never by email or c
 
 | Item | Where it is now |
 |---|---|
-| Reader link keys, backend secrets, gateway key, gateway TLS key | Orange Pi, `/home/orangepi/` |
+| Reader link keys and backend secrets | Orange Pi, `/home/orangepi/` |
 | Full-flash backups of the readers (include Wi-Fi password and link key) | Max's MacBook |
 | 3D-printed case models | Max's MacBook |
 | Brevo account (RLES email), Stripe account, RIT device registrations | Team-owned accounts |
@@ -84,12 +84,6 @@ Nothing is copied from the RIT server: the card key, the sign-in (JWT) key and t
 
 - **Stripe is test mode only.** Live card payments need a code change and review. Payments taken at the front desk can be recorded, but a recorded payment is not proof a card was charged.
 - **Sign-up needs working email.** Without email (Brevo or SendGrid) configured, new members can't confirm their accounts.
-
-### Readers and hardware
-
-- **No door strike or machine switching.** Readers show green/red only. Nothing physical is unlocked or powered ([HARDWARE-GUIDE.md §4](HARDWARE-GUIDE.md#4-door-strike-and-relay-tested-vs-untested)).
-- **The website's Add reader flow handles mini readers on firmware 1.9.1, but hasn't yet been run on a real reader.** Big readers are set up by hand ([HARDWARE-GUIDE.md §7](HARDWARE-GUIDE.md#7-adding-another-reader)).
-- **Both readers were offline** as of November 23, 2026 ([HARDWARE-GUIDE.md §1](HARDWARE-GUIDE.md#1-system-overview)).
 
 ### Hosting and operations
 
