@@ -39,6 +39,8 @@ class FakeReader:
 
 
 CONNECTED = "WIFI_CONNECTING\r\nWIFI_CONNECTED\r\nIP=192.0.2.9\r\nNFC_WEB_READY\r\n"
+# An obsidian reader in USB_LIMITED stores the credentials without joining.
+SAVED_FOR_LATER = "WIFI_CREDENTIALS_SAVED\r\nWIFI_SAVED_FOR_LATER reason=usb_limited\r\n"
 
 
 class ProvisionTests(unittest.TestCase):
@@ -141,6 +143,69 @@ class ProvisionTests(unittest.TestCase):
         reader = FakeReader("READY_FOR_WIFI\r\n", "WIFI_CONNECTING\r\nWIFI_CONNECTED\r\nWIFI_CREDENTIALS_SAVE_FAILED\r\nIP=192.0.2.9\r\nNFC_WEB_READY\r\n")
         with self.assertRaisesRegex(RuntimeError, "couldn't save it"):
             provision.provision(reader, "Studio", bytearray(b"pw"))
+
+    def test_usb_limited_obsidian_saves_the_network_for_later(self):
+        reader = FakeReader("PROVISION_AVAILABLE command=ARBOR WIFI\r\n", SAVED_FOR_LATER)
+        self.assertEqual(provision.provision(reader, "Studio", bytearray(b"pw")), provision.SAVED_FOR_LATER)
+        self.assertEqual(reader.written, [provision.COMMAND, b"Studio\n", b"pw\n"])
+
+    def test_wifi_off_lines_from_boot_are_not_the_result(self):
+        # Printed at boot, before the credentials: they only say Wi-Fi is off.
+        boot = "READY_FOR_WIFI\r\nWIFI_DEFERRED reason=usb_limited\r\nWIFI_SAVED_FOR_LATER reason=usb_limited\r\n"
+        failed = FakeReader(boot, "WIFI_CREDENTIALS_SAVE_FAILED\r\n")
+        with self.assertRaisesRegex(RuntimeError, "couldn't save the network"):
+            provision.provision(failed, "Studio", bytearray(b"pw"))
+        joined = FakeReader(boot, CONNECTED)
+        self.assertEqual(provision.provision(joined, "Studio", bytearray(b"pw")), "192.0.2.9")
+        later = FakeReader(boot, SAVED_FOR_LATER)
+        self.assertEqual(provision.provision(later, "Studio", bytearray(b"pw")), provision.SAVED_FOR_LATER)
+
+    def test_saved_for_later_run_prints_the_result_then_sets_key_and_hostname(self):
+        import contextlib, io, os, sys, tempfile, types
+
+        class Port(FakeReader):
+            def __init__(self, *_args, **_kwargs):
+                super().__init__("PROVISION_AVAILABLE command=ARBOR WIFI\r\n", SAVED_FOR_LATER)
+
+            def write(self, data):
+                super().write(data)
+                if b"provision_controller_key" in data:
+                    self.output += b'{"type":"controller_key_configured","configured":true}\r\n'
+                elif b"set_hostname" in data:
+                    self.output += b'{"type":"hostname_configured","configured":true,"restarting":true}\r\n'
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return False
+
+        with tempfile.TemporaryDirectory() as folder:
+            key, password = os.path.join(folder, "link.key"), os.path.join(folder, "wifi.txt")
+            for path, text in [(key, "ab" * 32), (password, "pw")]:
+                with open(path, "w") as handle:
+                    handle.write(text + "\n")
+                os.chmod(path, 0o600)
+            argv = ["provision.py", "--port", "PORT", "--ssid", "Studio", "--password-file", password,
+                    "--link-key", key, "--hostname", "obsidian-reader"]
+            output = io.StringIO()
+            saved = sys.argv, sys.modules.get("serial")
+            sys.argv, sys.modules["serial"] = argv, types.SimpleNamespace(Serial=Port)
+            try:
+                with contextlib.redirect_stdout(output):
+                    self.assertEqual(provision.main(), 0)
+            finally:
+                sys.argv = saved[0]
+                if saved[1] is None:
+                    del sys.modules["serial"]
+                else:
+                    sys.modules["serial"] = saved[1]
+        lines = output.getvalue().splitlines()
+        self.assertIn("RESULT_WIFI=saved_for_later", lines)
+        self.assertFalse(any(line.startswith("RESULT_IP=") for line in lines))
+        self.assertLess(lines.index("RESULT_WIFI=saved_for_later"), lines.index("RESULT_LINK_KEY=saved"))
+        self.assertEqual(lines[-1], "RESULT_HOSTNAME=obsidian-reader")
+        self.assertNotIn("ab" * 32, output.getvalue())
 
     def test_a_board_that_does_not_restart_is_asked_for_the_prompt(self):
         # The mini's built-in USB may not restart when the port opens: no banner at all.

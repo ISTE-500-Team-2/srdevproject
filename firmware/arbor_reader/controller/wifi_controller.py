@@ -257,19 +257,22 @@ def reader_label(state):
 
 def write_status(path, reader_ok, backend_ok, reason, state=None, result=None):
     def item(label, detail, status):return {'label': label, 'detail': detail, 'state': status}
+    device = state.get('device') if state and isinstance(state.get('device'), dict) else {}
+    nfc_detail = 'PN7160 state from the reader' if device.get('board') == 'obsidian' else 'PN532 state from the ESP32'
     doc = {'updated_at': int(time.time()), 'readerHandlingEnabled': True, 'accessDecisionsEnabled': backend_ok and reader_ok and bool(state and state.get('reader_ready')),
            'esp32': item('Connected' if reader_ok else 'Unavailable', 'Authenticated Wi-Fi channel', 'ready' if reader_ok else 'error'),
-           'reader': item(reader_label(state), 'PN532 state from the ESP32', 'ready' if state and state.get('reader_ready') else 'error'),
+           'reader': item(reader_label(state), nfc_detail, 'ready' if state and state.get('reader_ready') else 'error'),
            'cloud': item('Authorization ready' if backend_ok else 'Authorization unavailable', reason, 'ready' if backend_ok else 'error'),
            'backendReachable': backend_ok, 'reason': reason}
     if result:doc['last_decision'] = {key: result[key] for key in ('allowed','reason','eventId','decisionId','uidFingerprint') if key in result}
     if state:
-        device = state.get('device') if isinstance(state.get('device'), dict) else {}
         doc['readerDevice'] = {'version': state.get('version'), 'protocol': 2 if state.get('protocol_latched') else 1,
                                'fault': state.get('reader_fault'), 'ip': state.get('ip'), 'rssi': state.get('wifi_rssi'),
                                'hostname': device.get('hostname'), 'board': device.get('board'),
                                'resetReason': device.get('reset_reason'), 'bootCount': device.get('boot_count'),
                                'ota': device.get('ota')}
+        if isinstance(device.get('obsidian'), dict):  # Power and antenna self-test details (obsidian board).
+            doc['readerDevice']['obsidian'] = device['obsidian']
     target = Path(path);target.parent.mkdir(parents=True, exist_ok=True)
     temp = target.with_suffix('.tmp');temp.write_text(json.dumps(doc) + '\n');temp.replace(target)
 

@@ -1,11 +1,13 @@
 // Drives the sketch's real Wi-Fi/serial provisioning block (extracted by
 // test_firmware.py) against deterministic stand-ins for WiFi, Serial and NVS.
+#include <atomic>
 #include <cassert>
 #include <cstdarg>
 #include <cstdio>
 #include <string>
 #include <vector>
 #include "Arduino.h"
+#include <ArduinoJson.h>
 
 #define ARBOR_ACCESS_CONTROLLER 1
 constexpr int portMAX_DELAY = 0;
@@ -22,7 +24,12 @@ struct FakeWiFi {
   void begin(const char *ssid, const char *password) { begins.push_back(std::string(ssid) + "/" + password); }
   void disconnect(bool, bool) { ++disconnects; }
   const char *localIP() const { return "192.0.2.7"; }
+  String BSSIDstr() const { return "00:00:5e:00:53:01"; }
+  int channel() const { return 6; }
 } WiFi;
+// The sketch counts station disconnects from the Wi-Fi event task.
+enum arduino_event_id_t { ARDUINO_EVENT_WIFI_STA_DISCONNECTED };
+struct arduino_event_info_t { struct { uint16_t reason; } wifi_sta_disconnected; };
 
 struct FakeSerial {
   std::vector<std::string> lines;

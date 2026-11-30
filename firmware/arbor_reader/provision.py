@@ -7,6 +7,13 @@ Wi-Fi prompt with the explicit ``ARBOR WIFI`` command, sends the SSID and
 password, and waits for the connection result. A board with no saved
 credentials prompts on its own at boot, which this helper also accepts.
 
+An obsidian reader on a default-current USB port (USB_LIMITED, for example a
+laptop with SW3 in SVC) keeps Wi-Fi off. It saves the credentials without
+joining and answers ``WIFI_SAVED_FOR_LATER``; this helper then prints
+``RESULT_WIFI=saved_for_later`` instead of ``RESULT_IP=...`` and goes on with
+the link key and hostname. The reader joins the network once it runs on a
+1.5 A source.
+
 ``--hostname`` sets the reader's DHCP hostname and mDNS name, and the name its
 admin page answers to as <hostname>.device.rit.edu. On the RIT network the DNS
 record itself comes from the device registration (by MAC), so use the
@@ -38,8 +45,10 @@ import time
 COMMAND = b"ARBOR WIFI\n"
 BOOT_MARKERS = ("PROVISION_AVAILABLE", "READY_FOR_WIFI")
 INPUT_FAILURES = ("WIFI_INPUT_INVALID", "WIFI_INPUT_TIMEOUT")
-# Connected, but the reader couldn't store the network, so it would be lost at the next restart.
-NOT_SAVED = ("WIFI_CREDENTIALS_SAVE_FAILED", "WIFI_STORAGE_OPEN_FAILED")
+# The reader couldn't store the network (after joining it, or without joining in USB_LIMITED).
+NOT_SAVED = ("WIFI_CREDENTIALS_SAVE_FAILED", "WIFI_STORAGE_OPEN_FAILED", "WIFI_STORAGE_INPUT_INVALID")
+# provision() returns this instead of an address when the reader stored the credentials without joining.
+SAVED_FOR_LATER = "saved_for_later"
 
 
 def read_line(connection, deadline: float) -> str | None:
@@ -160,15 +169,25 @@ def provision(connection, ssid: str, password: bytearray) -> str:
     deadline = time.monotonic() + 50
     ip_address = None
     connecting = False  # an address printed before this belongs to the old network
+    # WIFI_SAVED_FOR_LATER counts only after WIFI_CREDENTIALS_SAVED, which the reader prints
+    # only for credentials it was just given; one left over from boot (like WIFI_DEFERRED)
+    # only says Wi-Fi is off.
+    saved = False
     while True:
         line = wait_for(connection, deadline, lambda _line: True)
         if line.startswith("WIFI_CONNECTING"):
             connecting = True
+        if line.startswith("WIFI_CREDENTIALS_SAVED"):
+            saved = True
+        if line.startswith("WIFI_SAVED_FOR_LATER") and saved:
+            return SAVED_FOR_LATER
         # A WIFI_FAILED before WIFI_CONNECTING is a retry of the old saved network, not this one.
         if line.startswith(INPUT_FAILURES) or (connecting and line.startswith("WIFI_FAILED")):
             raise RuntimeError(f"{line}: check the network name and password, and that it's a 2.4 GHz network")
-        if line.startswith(NOT_SAVED):
+        if line.startswith(NOT_SAVED) and connecting:
             raise RuntimeError(f"{line}: the reader joined the network but couldn't save it, so it would forget it at the next restart. Run this again; if it repeats, reflash the reader")
+        if line.startswith(NOT_SAVED):  # USB_LIMITED: nothing joined, and nothing saved for later.
+            raise RuntimeError(f"{line}: the reader couldn't save the network. Run this again; if it repeats, reflash the reader")
         if line.startswith("IP=") and connecting:
             ip_address = line.removeprefix("IP=")
         elif line == "NFC_WEB_READY" and ip_address:
@@ -227,7 +246,8 @@ def main() -> int:
             # Release both lines: a clean reset into normal (not flash) boot.
             connection.dtr = False
             connection.rts = False
-            print(f"RESULT_IP={provision(connection, args.ssid, password)}", flush=True)
+            result = provision(connection, args.ssid, password)
+            print("RESULT_WIFI=saved_for_later" if result == SAVED_FOR_LATER else f"RESULT_IP={result}", flush=True)
             finish(connection)
             return 0
     finally:

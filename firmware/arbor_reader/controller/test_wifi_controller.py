@@ -255,13 +255,40 @@ class LinkProtocolTests(unittest.TestCase):
             self.assertEqual(doc['readerDevice']['fault'], 'scl_held_low')
             self.assertEqual(doc['readerDevice']['protocol'], 2)
             self.assertEqual(doc['readerDevice']['hostname'], 'nfc-reader')
+            self.assertEqual(doc['reader']['detail'], 'PN532 state from the ESP32')
+            self.assertNotIn('obsidian', doc['readerDevice'])
+
+    def test_status_file_names_the_pn7160_and_passes_obsidian_details_through(self):
+        details = {'power': {'vsys_v': 4.38, 'vsys_state': 'normal', 'usb_limited': False},
+                   'selftest': {'current_ma': 182.5, 'agc': 812, 'band': 'ok', 'txldo_v': 3.3}}
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder) / 'status.json'
+            state = {'reader_ready': True, 'version': '1.9.1', 'protocol_latched': True,
+                     'device': {'hostname': 'obsidian-reader', 'board': 'obsidian', 'obsidian': details}}
+            wc.write_status(target, True, True, 'ready', state)
+            doc = json.loads(target.read_text())
+            self.assertEqual(doc['reader']['detail'], 'PN7160 state from the reader')
+            self.assertEqual(doc['readerDevice']['board'], 'obsidian')
+            self.assertEqual(doc['readerDevice']['obsidian'], details)
+            # Without the object (or without any state) nothing is added.
+            del state['device']['obsidian']
+            wc.write_status(target, True, True, 'ready', state)
+            doc = json.loads(target.read_text())
+            self.assertEqual(doc['reader']['detail'], 'PN7160 state from the reader')
+            self.assertNotIn('obsidian', doc['readerDevice'])
+            wc.write_status(target, False, True, 'reader_unreachable')
+            doc = json.loads(target.read_text())
+            self.assertEqual(doc['reader']['detail'], 'PN532 state from the ESP32')
+            self.assertNotIn('readerDevice', doc)
 
 
-def fake_image(chip, size=0x1000):
+def fake_image(chip, size=0x1000, marker=False):
     image = bytearray((i * 7) & 0xff for i in range(size))
     image[0], image[12], image[13] = 0xE9, chip & 0xff, chip >> 8
     image[32:36] = (0xABCD5432).to_bytes(4, 'little')
     image[48:80] = b'6671d0b'.ljust(32, b'\0')
+    if marker:  # Where the firmware's string constants would be.
+        image[0x800:0x800 + 27] = b'ARBOR-IMAGE-BOARD:obsidian\0'
     return bytes(image)
 
 
@@ -275,6 +302,71 @@ class AdminToolTests(unittest.TestCase):
         bad[32] = 0
         with self.assertRaises(SystemExit):
             reader_admin.image_info(bytes(bad), 'x.bin')
+
+    def test_image_board_comes_from_the_marker_then_the_chip(self):
+        board = lambda image, name='x.bin': reader_admin.image_board(image, image[12] | image[13] << 8, name)
+        self.assertEqual(board(fake_image(0)), 'big')
+        self.assertEqual(board(fake_image(5)), 'mini')
+        self.assertEqual(board(fake_image(5, marker=True)), 'obsidian')
+        self.assertIsNone(board(fake_image(9)))
+        # The marker must be NUL-terminated.
+        unterminated = bytearray(fake_image(5, marker=True))
+        unterminated[0x800 + 26] = ord('x')
+        self.assertEqual(board(bytes(unterminated)), 'mini')
+        # build.py file names: the board must agree, and the version is read from them.
+        self.assertEqual(board(fake_image(5, marker=True), 'arbor-reader-1.9.1-obsidian.bin'), 'obsidian')
+        self.assertEqual(reader_admin.image_info(fake_image(5, marker=True), 'arbor-reader-1.9.1-obsidian.bin'),
+                         (5, '1.9.1'))
+        for image, name in [(fake_image(5), 'arbor-reader-1.9.1-obsidian.bin'),
+                            (fake_image(5, marker=True), 'arbor-reader-1.9.1-mini.bin'),
+                            (fake_image(0), 'arbor-reader-1.9.1-mini.bin')]:
+            with self.assertRaises(SystemExit) as refused:
+                board(image, name)
+            self.assertIn('file name says', str(refused.exception))
+
+    def ota_refusal(self, reader_board, image, name):
+        reader = FakeReader(protocol=2)
+        reader.board = reader_board
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / name
+            path.write_bytes(image)
+            with self.assertRaises(SystemExit) as refused:
+                reader_admin.ota(client(reader), path, 1)
+        self.assertEqual(reader.ota_bodies, [])
+        return str(refused.exception)
+
+    def test_ota_never_crosses_mini_and_obsidian(self):
+        # Same chip id, so only the marker tells them apart; refused both ways, before uploading.
+        self.assertEqual(self.ota_refusal('mini', fake_image(5, marker=True), 'arbor-reader-1.9.1-obsidian.bin'),
+                         "Image is for the 'obsidian' board; the reader is the 'mini' board")
+        self.assertEqual(self.ota_refusal('obsidian', fake_image(5), 'arbor-reader-1.9.1-mini.bin'),
+                         "Image is for the 'mini' board; the reader is the 'obsidian' board")
+        # Without a build.py file name too.
+        self.assertIn("'obsidian' board", self.ota_refusal('mini', fake_image(5, marker=True), 'arbor_reader.ino.bin'))
+        self.assertIn("'mini' board", self.ota_refusal('obsidian', fake_image(5), 'arbor_reader.ino.bin'))
+        # A renamed file is refused before the reader is asked anything.
+        self.assertIn('file name says', self.ota_refusal('obsidian', fake_image(5), 'arbor-reader-1.9.1-obsidian.bin'))
+        # Big images and big readers keep the chip check and its message.
+        self.assertEqual(self.ota_refusal('obsidian', fake_image(0), 'arbor-reader-1.9.1-big.bin'),
+                         "Image is for chip id 0x0000; the reader is the 'obsidian' board")
+        self.assertEqual(self.ota_refusal('big', fake_image(5, marker=True), 'arbor-reader-1.9.1-obsidian.bin'),
+                         "Image is for chip id 0x0005; the reader is the 'big' board")
+
+    def test_obsidian_ota_manifest_names_the_obsidian_board(self):
+        reader = FakeReader(protocol=2)
+        reader.board = 'obsidian'
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'arbor-reader-1.9.1-obsidian.bin'
+            image = fake_image(5, marker=True)
+            path.write_bytes(image)
+            with self.assertRaises(SystemExit) as waited:  # The fake reader never restarts.
+                reader_admin.ota(client(reader), path, 0)
+            self.assertIn('Timed out', str(waited.exception))
+        manifest, payload = reader.ota_bodies[0].split(b'\n', 1)
+        manifest = json.loads(manifest)
+        self.assertEqual(payload, image)
+        self.assertEqual((manifest['board'], manifest['version'], manifest['size']), ('obsidian', '1.9.1', len(image)))
+        self.assertEqual(reader_admin.SLOT_BYTES['obsidian'], reader_admin.SLOT_BYTES['mini'])
 
     def test_ota_refuses_wrong_board_before_uploading(self):
         reader = FakeReader(protocol=2)

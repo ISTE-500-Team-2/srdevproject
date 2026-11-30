@@ -19,6 +19,7 @@ How the website handles reader requests is in the [Backend Guide](BACKEND-GUIDE.
    - [Moving the readers and gateway to the studio](#moving-the-readers-and-gateway-to-the-studio)
 8. [Checking a reader](#8-checking-a-reader)
 9. [Troubleshooting](#9-troubleshooting)
+10. [Obsidian board](#10-obsidian-board)
 
 ## Setting up with an AI agent
 
@@ -33,7 +34,7 @@ A prompt to start with:
 These rules apply when the person asks you to set up or repair a reader or the gateway. This is the hardware exception to "never connect to the Orange Pi" in [GET-STARTED.md §7](GET-STARTED.md#7-instructions-for-agents).
 
 - **Back up the whole chip before writing anything**, into `.local/hardware/` (git ignores it), and tell the person where the backup is. It holds the Wi-Fi password and the link key.
-- **Check the port first:** `esptool --port PORT chip-id` must report an ESP32.
+- **Check the port first:** `esptool --port PORT chip-id` must report an ESP32 (an ESP32-C3 for the Obsidian board, §10).
 - **Flash only the released images** in `firmware/arbor_reader/dist/1.9.1/`, after checking them against `SHA256SUMS`.
 - **Keep secrets out of sight.** Wi-Fi passwords, link keys and reader secrets go in owner-only files (`chmod 600`), never on a command line, in the chat or in git. The person types the Wi-Fi password at `provision.py`'s prompt, or saves it in a file for `--password-file`.
 - **On the Pi, change only what the task needs.** Ask before an over-the-air update or changing a running reader's link key.
@@ -58,7 +59,7 @@ flowchart LR
 | Reader | Collaboratory Building Check-in (`arbor-pi-01-prod`) | `nfc-reader.device.rit.edu` |
 | Gateway | — | `arbor.device.rit.edu` (129.21.29.18) |
 
-The team also built a smaller ESP32-C3 reader during development. It isn't part of the studio setup.
+Readers can also be built on the team's own circuit board, Obsidian (§10), which works the same way. The team also built a smaller ESP32-C3 reader during development; it isn't part of the studio setup.
 
 ## 2. Parts list
 
@@ -192,7 +193,7 @@ arduino-cli lib install "ArduinoJson@7.4.3" "Adafruit PN532@1.3.4"
 python3 tools/build.py --out ~/arbor-build big
 ```
 
-Run `python3 tools/embed_web.py` first if you changed `web/index.html`. Tests: `python3 tools/test_firmware.py`, `python3 tools/test_provision.py`, `node tools/test_admin_ui.cjs` and `python3 controller/test_wifi_controller.py`. The [firmware README](../firmware/arbor_reader/README.md) has the details.
+Run `python3 tools/embed_web.py` first if you changed `web/index.html`. Tests: `python3 tools/test_firmware.py` (it uses clang++; with only g++ installed, run `CXX=g++ python3 tools/test_firmware.py`), `python3 tools/test_provision.py`, `node tools/test_admin_ui.cjs` and `python3 controller/test_wifi_controller.py`. The [firmware README](../firmware/arbor_reader/README.md) has the details.
 
 ## 6. Orange Pi gateway
 
@@ -376,3 +377,120 @@ At RIT, the Pi talks to the RIT website and finds the reader by its RIT network 
 | `provision.py` times out | Wrong port, a serial monitor open, or a charge-only cable | Fix that and run it again |
 | Flashed image doesn't start | The board is starting an older image | Erase `0xe000` (§5) and flash again |
 | Opening the serial port restarts the reader | Normal for this board | Use USB only for power once it's set up |
+
+## 10. Obsidian board
+
+Obsidian is the team's own reader circuit board: one assembled board in place of the ESP32, PN532, LEDs and resistors. It has:
+- an ESP32-C3 module;
+- an NXP PN7160 NFC chip with an antenna built into the board;
+- a bar of ten colour LEDs;
+- a buzzer;
+- a USB-C port for power and programming;
+- a RUN/SVC slide switch.
+
+It runs the same reader firmware, built for this board, and connects to the Pi exactly like the ESP32 reader, so §6 to §9 apply to it too.
+
+Everything needed to order it is in [`hardware/obsidian/v0.5.5-order-package/`](../hardware/obsidian/v0.5.5-order-package/):
+
+| File | Use |
+|---|---|
+| `00-ORDER-INSTRUCTIONS-OBSIDIAN-v0.5.5.pdf` | The order, step by step |
+| `1-upload-to-JLCPCB/` | The three files to upload |
+| `2-documentation/` | Design report, schematic, full parts list, part orientation picture |
+| `3-renders/`, `4-3D-model/` | Pictures of the board and a STEP model for designing a case |
+| `5-other-manufacturers/` | Parts list, placement file and assembly drawing for any other assembler |
+
+### Ordering from JLCPCB
+
+1. At jlcpcb.com, upload `1-upload-to-JLCPCB/OBSIDIAN-v0.5.5-gerbers.zip` as the Gerber file.
+2. Set the board options:
+
+   | Option | Choose |
+   |---|---|
+   | Layers, size | 4, 74 × 47.2 mm (read from the file) |
+   | Thickness | 1.6 mm |
+   | Layer stackup | JLC04161H-7628 |
+   | Solder mask, silkscreen | Black, white |
+   | Surface finish | ENIG |
+   | Copper | 1 oz outer, 0.5 oz inner |
+   | Via covering | Epoxy filled and capped (tented also works, for less money) |
+   | Mark on PCB | Remove the order number |
+   | Delivery format | Single PCB |
+   | Electrical test | Flying probe |
+
+3. Turn on **PCB assembly**, top side only, for the number of boards you want (5 is a good first batch). Upload `OBSIDIAN-v0.5.5-BOM-JLC.csv` as the parts list and `OBSIDIAN-v0.5.5-CPL-JLC.csv` as the placement file.
+4. Add hand soldering of the USB-C connector's four shell legs (J1), and paste this into the order remark:
+
+   > Please hand-solder the four through-hole shell legs of J1 (USB-C) after reflow. Vias in the U2 and U3 exposed pads: epoxy filled and capped if POFV is selected; otherwise leave them open on the top side (do not plug or tent them from the top). If process rails are needed: rails on the left and right edges only, no tabs on the top edge. Do not substitute Y1 (27.12 MHz crystal, CL 10 pF).
+
+5. Before paying, check:
+   - The board preview shows 4 copper layers, with the USB-C tongue on the top edge and the antenna cut-out on the bottom edge.
+   - The parts list shows 61 lines and 132 placed parts.
+   - The placement preview matches `2-documentation/OBSIDIAN-v0.5.5-orientation-overlay.png` for BZ1 (+ mark), J1, D4, pin 1 of D10–D19, U1, U13, U14, SW3 and Y1.
+
+   JLC may offer substitutes for C6, SW1/SW2 and U1; those three are expected. If a part is out of stock, resistors and ordinary capacitors can be swapped for the same value and size. Don't swap the antenna capacitors, the crystal Y1 or any chip.
+
+Ordering somewhere else: the order instructions PDF (section 6) gives the same specification for any board maker and assembler.
+
+### Power and the RUN/SVC switch
+
+Power the board from a USB-C charger rated **1.5 A or more**. The switch and the charger together decide what the board does:
+
+| Power source | SW3 | Board |
+|---|---|---|
+| Charger, 1.5 A or more | RUN | Runs as a reader |
+| Laptop port or USB-A cable | RUN | Stays off (held in reset) |
+| Laptop port or USB-A cable | SVC | Service mode: USB works for flashing and setup; Wi-Fi, NFC, LEDs and buzzer stay off |
+
+Moving SW3 restarts the board. RESET is SW1, and BOOT is SW2.
+
+### First power-up checks
+
+Do these on each new board, in order, with a multimeter. They come from the design report (section 7.3), which has the details. Steps 7, 8, 9 and 12 use commands typed into the board's USB serial port: open it with `python3 -m serial.tools.miniterm PORT 115200`, paste the line and press Enter. On a Mac the port is `/dev/cu.usbmodem…`; on Linux it's `/dev/ttyACM0`.
+
+| # | Check | Expected |
+|---|---|---|
+| 1 | Look the board over | BZ1's + mark at the bottom left; pin-1 marks right on D10–D19, U13 and U14 |
+| 2 | USB-C connector | All four shell legs soldered; the connector holds when you pull the cable |
+| 3 | Resistance, unpowered | VBUS, VSYS and 3V3 not shorted to ground |
+| 4 | Laptop port, SW3 on RUN | ESP_EN low; J5 pin 2 at 0 V; no buzzer click when plugged in |
+| 5 | 1.5 A charger, SW3 on RUN | VSYS 4.3–4.5 V; J5 pin 2 at 3.3 V |
+| 6 | Flash the firmware (below), then move SW3 | The board restarts |
+| 7 | `{"type":"obsidian_power"}` | `OBSIDIAN_POWER result=pass`, with `vsys_v` matching your meter on VSYS and at least 4.20 V |
+| 8 | `{"type":"obsidian_led_test","channels":20,"load":"field","hold_ms":3000}`, then the same with `"channels":27,"load":"buzzer"` | `OBSIDIAN_LED_TEST result=pass`, and the LEDs light cleanly |
+| 9 | `{"type":"obsidian_beep"}` | `OBSIDIAN_BEEP result=pass` and a clear 4 kHz beep |
+| 10 | Short J5 pin 2 to ground briefly | The board keeps running |
+| 11 | LEDs, Wi-Fi and a card tap together, on a long cable | `obsidian_power` still reports at least 3.90 V |
+| 12 | `{"type":"obsidian_selftest"}` | `OBSIDIAN_SELFTEST result=pass band=ok` (150–245 mA), then a card reads |
+
+The self-test runs at every start. Its result is shown as `band`:
+
+| `band` | Meaning | What to do |
+|---|---|---|
+| `ok` | 150–245 mA | Nothing |
+| `borderline`, `overload` | Above 245 mA | The reader lowers the antenna supply to 3.0 V by itself. `overload` points to a wrong part near the antenna |
+| `detuned` | 110–150 mA | Shorter read range. Retune with C34/C35 (design report §5.6) |
+| `severely_detuned` | Below 110 mA | Metal near the antenna, or wrong parts. Keep 20–25 mm between the antenna and any metal |
+
+After changing C34/C35, run `{"type":"obsidian_selftest","reset_baseline":true}`.
+
+### Flashing
+
+Plug the board into the computer and set SW3 to SVC. From `firmware/arbor_reader/`, with the tools from §5:
+
+```sh
+esptool --chip esp32c3 --port PORT erase-region 0xe000 0x2000
+esptool --chip esp32c3 --port PORT write-flash 0x0 dist/1.9.1/obsidian-bootloader.bin 0x8000 dist/1.9.1/obsidian-partitions.bin 0x10000 dist/1.9.1/arbor-reader-1.9.1-obsidian.bin
+```
+
+If esptool can't connect, hold BOOT (SW2), tap RESET (SW1) and let go of BOOT, then run it again. Later updates go over the air from the Pi like the ESP32 reader (§5), with `arbor-reader-1.9.1-obsidian.bin`. The tools refuse to load another board's firmware onto it.
+
+### Adding it as a reader
+
+Follow §7 with these differences:
+- **Port and power.** Use the board's USB-C port. Do the Wi-Fi and link-key steps on a 1.5 A charger with SW3 on RUN, so the board can join the Wi-Fi and print its `RESULT_IP=`. In service mode it saves the Wi-Fi details without joining and prints `RESULT_WIFI=saved_for_later`; it joins once it runs on a charger.
+- **Name.** Its default name is `obsidian-reader`.
+- **Lights and sound.** The LED bar shows the same states as the ESP32 reader's three LEDs (§4): green on D10–D12, yellow on D14–D15 and red on D17–D19, as printed on the board. One short beep means allowed; two short beeps mean refused.
+- **Status.** `/api/status` adds an `obsidian` block with the power reading, the self-test result and the LED and buzzer state.
+
+If the board stays dark with SW3 on RUN, its charger or cable isn't offering 1.5 A: use another one.

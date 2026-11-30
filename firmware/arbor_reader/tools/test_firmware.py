@@ -43,7 +43,11 @@ def compile_run(test: str, includes: dict[str, str] | None = None,
         for name, text in (includes or {}).items():
             (directory / name).write_text(text)
         binary = directory / "test"
-        subprocess.run([os.environ.get("CXX", "clang++"), "-std=c++17", "-Wall", "-Wextra",
+        compiler = os.environ.get("CXX", "clang++")
+        # GCC's -Wextra adds -Wsign-compare, which clang leaves out; the
+        # sketch's `step + 1 < kSteps` (int vs size_t) trips it.
+        gcc_only = ["-Wno-sign-compare"] if "g++" in Path(compiler).name else []
+        subprocess.run([compiler, "-std=c++17", "-Wall", "-Wextra", *gcc_only,
                         "-Werror", "-Wno-unused-function", "-fsanitize=address,undefined",
                         "-fno-omit-frame-pointer", "-I", str(directory),
                         "-I", str(TOOLS / "test_support"), "-I", str(ROOT),
@@ -107,6 +111,14 @@ class FirmwareTests(unittest.TestCase):
         block = (extract("void schedulePn532Retry() {", "// Runs on the NFC task only.") +
                  extract("// kReaderFailureLimit consecutive transport faults", "bool writeClassicBlocks("))
         compile_run("test_recovery.cpp", {"recovery_block.inc": block})
+
+    def test_obsidian_policy(self):
+        # LED caps and status mapping, buzzer gate, VSYS bands, USB_LIMITED.
+        compile_run("test_obsidian.cpp")
+
+    def test_pn7160_nci(self):
+        # NCI framing and parsing, start-up sequence, tags, antenna self-test bands.
+        compile_run("test_pn7160.cpp")
 
     def test_wifi_and_serial_provisioning(self):
         block = extract("// ---- Wi-Fi and serial provisioning", "}  // namespace")

@@ -4,15 +4,21 @@
 // the sketch is compiled for, so the same build command produces the right
 // image for each reader:
 //
-//   big  - classic ESP32-D0WD DevKitC (fqbn esp32:esp32:esp32)
-//   mini - ESP32-C3 SuperMini        (fqbn esp32:esp32:esp32c3)
+//   big      - classic ESP32-D0WD DevKitC (fqbn esp32:esp32:esp32)
+//   mini     - ESP32-C3 SuperMini        (fqbn esp32:esp32:esp32c3)
+//   obsidian - OBSIDIAN v0.5.5 board     (esp32c3 plus -DARBOR_BOARD_OBSIDIAN=1)
 //
 // The two chips use different CPU architectures, so each needs its own image;
-// tools/build.py builds both, and OTA refuses an image built for another chip.
+// tools/build.py builds all three, and OTA refuses an image built for another
+// chip. Mini and obsidian share the C3, so an obsidian image also carries
+// kImageBoardMarker, which the obsidian OTA requires (see ota_update.h).
 
 #include <stdint.h>
 #include <sdkconfig.h>
 
+#ifndef ARBOR_BOARD_OBSIDIAN
+#define ARBOR_BOARD_OBSIDIAN 0
+#endif
 #ifndef ARBOR_C3_LED_WIRING_TEST
 #define ARBOR_C3_LED_WIRING_TEST 0
 #endif
@@ -59,6 +65,26 @@ struct BoardProfile {
 constexpr BoardProfile kBoard = {
     "big", "Big reader: ESP32-D0WD DevKitC + PN532", 17, 22, 25, 26, 27,
     ARBOR_PN532_POWER_PIN, ARBOR_PN532_RESET_PIN, "nfc-reader"};
+#elif CONFIG_IDF_TARGET_ESP32C3 && ARBOR_BOARD_OBSIDIAN
+#if ARBOR_C3_LED_WIRING_TEST
+#error "The LED wiring test is for the mini; OBSIDIAN has no discrete LEDs"
+#endif
+#if !ARDUINO_USB_CDC_ON_BOOT
+#error "Build OBSIDIAN with CDCOnBoot=cdc: its console is USB, and UART0 RX would sit on the PN7160 IRQ (GPIO20)"
+#endif
+}  // namespace arbor
+#include "obsidian_pins.h"
+namespace arbor {
+// The status LEDs are the WS2812B bar on obsidian::kLedDataPin, not three
+// GPIOs: red/yellow/green are unused here (kNoPin). The PN7160 is reset by
+// VEN on every start, so there is no separate power or reset pin.
+constexpr uint8_t kNoPin = 0xFF;
+constexpr BoardProfile kBoard = {
+    "obsidian", "OBSIDIAN v0.5.5: ESP32-C3-MINI-1 + PN7160", obsidian::kNfcSdaPin,
+    obsidian::kNfcSclPin, kNoPin, kNoPin, kNoPin, -1, -1, "obsidian-reader"};
+// Required in the image so OTA can tell an obsidian image from a mini one.
+constexpr char kImageBoardMarker[] = "ARBOR-IMAGE-BOARD:obsidian";
+static_assert(kBoard.sda == 4 && kBoard.scl == 5, "PN7160 I2C is GPIO4/GPIO5 on v0.5.5");
 #elif CONFIG_IDF_TARGET_ESP32C3
 #ifndef ARBOR_C3_SDA_PIN
 #define ARBOR_C3_SDA_PIN 0
@@ -100,9 +126,10 @@ static_assert(kBoard.pn532ResetPin < 0 ||
               (c3PinFree(kBoard.pn532ResetPin) && kBoard.pn532ResetPin > 1),
               "PN532 reset pin conflicts with C3 NFC, boot straps, flash or USB");
 #else
-#error "ARBOR reader firmware supports the ESP32 (big) and ESP32-C3 (mini) only"
+#error "ARBOR reader firmware supports the ESP32 (big) and ESP32-C3 (mini, obsidian) only"
 #endif
 
+#if !ARBOR_BOARD_OBSIDIAN
 static_assert(kBoard.red != kBoard.yellow && kBoard.red != kBoard.green &&
               kBoard.yellow != kBoard.green, "LED pins must be distinct");
 static_assert(kBoard.pn532PowerPin != kBoard.red && kBoard.pn532PowerPin != kBoard.yellow &&
@@ -113,5 +140,6 @@ static_assert(kBoard.pn532ResetPin < 0 ||
                kBoard.pn532ResetPin != kBoard.green && kBoard.pn532ResetPin != kBoard.sda &&
                kBoard.pn532ResetPin != kBoard.scl && kBoard.pn532ResetPin != kBoard.pn532PowerPin),
               "PN532 reset pin is already in use");
+#endif
 
 }  // namespace arbor

@@ -1,5 +1,7 @@
 #include <Arduino.h>
+#if !ARBOR_BOARD_OBSIDIAN
 #include <Adafruit_PN532.h>
+#endif
 #include <atomic>
 #include <ArduinoJson.h>
 #include <ESPmDNS.h>
@@ -14,12 +16,12 @@
 #include <WiFi.h>
 #include <time.h>
 // How each reader reaches its controller:
-//   big  - the Pi's wifi_controller calls the reader (/api/controller/*).
-//   mini - the reader polls the Pi's multi-reader TLS gateway
-//          (arbor-reader-network, https://arbor.device.rit.edu:18443/v1/poll),
-//          as its 1.7.1-c3-checkin build did.
+//   big, obsidian - the Pi's wifi_controller calls the reader (/api/controller/*).
+//   mini          - the reader polls the Pi's multi-reader TLS gateway
+//                   (arbor-reader-network, https://arbor.device.rit.edu:18443/v1/poll),
+//                   as its 1.7.1-c3-checkin build did.
 #ifndef ARBOR_DIRECT_TRANSPORT
-#if CONFIG_IDF_TARGET_ESP32C3
+#if CONFIG_IDF_TARGET_ESP32C3 && !ARBOR_BOARD_OBSIDIAN
 #define ARBOR_DIRECT_TRANSPORT 1
 #else
 #define ARBOR_DIRECT_TRANSPORT 0
@@ -49,6 +51,11 @@
 #include "link_protocol.h"
 #include "ota_update.h"
 #include "safe_pn532.h"
+#if ARBOR_BOARD_OBSIDIAN
+#include "pn7160_reader.h"
+#include "obsidian_policy.h"
+#include "obsidian_hw.h"
+#endif
 
 #define ARBOR_ACCESS_CONTROLLER (!(CONFIG_IDF_TARGET_ESP32C3 && ARBOR_C3_LED_WIRING_TEST))
 
@@ -139,11 +146,17 @@ struct StoredWifiCredentials {
   char password[65] = {0};
 };
 
+#if ARBOR_BOARD_OBSIDIAN
+// OBSIDIAN: the PN7160 (NCI) behind SafePn532's interface, so the shared
+// scan, write and recovery code below runs unchanged. See pn7160_reader.h.
+Pn7160Reader pn532(Wire);
+#else
 // Adafruit_PN532 performs only the cold-start wake-up proven on this board.
 // Every runtime command goes through SafePn532, which validates frames,
 // checksums and UID lengths, and tells "no tag" apart from a bus/reader fault.
 Adafruit_PN532 pn532Wake(kUnusedPin, kUnusedPin, &Wire);
 SafePn532 pn532(Wire);
+#endif
 httpd_handle_t httpServer = nullptr;
 SemaphoreHandle_t stateMutex = nullptr;
 TaskHandle_t nfcPollTaskHandle = nullptr;
@@ -247,7 +260,11 @@ String directLastReason = "starting";
 // Why the PN532 is not ready, for the signed state and the admin page.
 // SclLow is the PN532 holding the clock: only a PN532 power cycle clears it.
 enum class ReaderFault : uint8_t { None, Starting, SdaLow, SclLow, NoResponse, ConfigRejected, TransportLost, HeldInReset,
-                                   NoPower, SdaOpen, SclOpen, I2cOpen };
+                                   NoPower, SdaOpen, SclOpen, I2cOpen
+#if ARBOR_BOARD_OBSIDIAN
+                                   , UsbLimited
+#endif
+};
 std::atomic<ReaderFault> readerFault{ReaderFault::Starting};
 uint32_t pn532PowerCycles = 0;
 uint32_t pn532HardResets = 0;
@@ -266,7 +283,9 @@ struct WiringProbe {
   unsigned long at = 0;
 };
 WiringProbe wiringProbe;
+#if !ARBOR_BOARD_OBSIDIAN
 bool wiringProbeReferenced = false;  // NFC task only.
+#endif
 // Reset-pin self-test: requested by serial or a signed command, run by the
 // NFC task (which owns the bus). Results guarded by stateMutex.
 std::atomic<bool> pn532ResetTestRequested{false};
@@ -302,6 +321,205 @@ arbor::OtaHealth otaHealth(false);
 bool otaInProgress = false;          // Guarded by stateMutex.
 bool controllerAcceptedSinceBoot = false;  // Guarded by stateMutex.
 String otaLastResult = "none";       // Guarded by stateMutex.
+
+#if ARBOR_BOARD_OBSIDIAN
+// ---- OBSIDIAN power, light bar and buzzer (design report Appendix B) --------
+namespace obs = arbor::obsidian;
+obs::LedBar ledBar;
+obs::Buzzer buzzer;
+obs::BuzzerGate buzzerGate;                // NFC task only.
+obs::UsbLimitedMonitor usbLimitedMonitor;  // loop() only.
+// USB_LIMITED (GPIO6 HIGH): NFC, LEDs, Wi-Fi and buzzer off, CPU at 80 MHz.
+std::atomic<bool> usbLimited{false};
+std::atomic<bool> buzzerSounding{false};
+// The bring-up LED test owns the bar while it runs.
+std::atomic<bool> ledTestActive{false};
+// A decision's beep, played by the NFC task between polls (0 none, 1 approved, 2 denied).
+std::atomic<uint8_t> beepRequest{0};
+uint32_t beepsPlayed = 0;  // Guarded by stateMutex.
+// USB-serial bring-up commands, run by the NFC task, which owns the field and buzzer.
+enum class BringUp : uint8_t { None, LedTest, Beep, SelfTest };
+std::atomic<BringUp> bringUpRequest{BringUp::None};
+enum class LedTestLoad : uint8_t { None, Field, Buzzer };
+struct LedTestRequest {
+  uint8_t channels = 20;
+  LedTestLoad load = LedTestLoad::None;
+  uint16_t holdMs = 3000;
+} ledTestRequest;                  // Guarded by stateMutex.
+bool selfTestResetBaseline = false;  // Guarded by stateMutex.
+// VSYS on GPIO0. Written by loop(), read under stateMutex.
+struct VsysReading {
+  bool sampled = false;
+  uint32_t pinMv = 0;
+  uint32_t vsysMv = 0;
+  obs::VsysState state = obs::VsysState::Normal;
+  uint32_t at = 0;
+} vsys;
+// Antenna self-test (rule 8): this boot's result and the stored first-boot
+// baseline. Written by the NFC task, read under stateMutex.
+struct AntennaReport {
+  bool ran = false;
+  arbor::nci::AntennaBand band = arbor::nci::AntennaBand::Unavailable;
+  uint16_t currentDeciMa = 0;
+  uint16_t agc = 0;
+  uint16_t samplesDeciMa[3] = {0, 0, 0};
+  arbor::nci::Txldo txldo = arbor::nci::Txldo::V3_3;
+  bool txldoDropped = false;
+  bool baselineSet = false;
+  uint16_t baselineDeciMa = 0;
+  uint16_t baselineAgc = 0;
+  uint32_t at = 0;
+} antenna;
+constexpr char kAntennaBaselineKey[] = "nfcbase";
+constexpr char kTxldoDropKey[] = "txldo30";
+constexpr uint16_t kLedTestMaxHoldMs = 10000;
+constexpr uint16_t kLedTestMaxBuzzerHoldMs = 1000;
+constexpr uint32_t kVsysSampleIntervalMs = 1000;
+
+uint8_t currentLedCap() {
+  return obs::litChannelCap(usbLimited.load(), pn532.fieldOn(), buzzerSounding.load());
+}
+// Pn7160Reader hooks. beforeFieldOn runs on the NFC task after the field
+// flag is set and before any RF command: the bar is clipped to the field-on
+// cap and a beep's 2 ms gap has passed before the field starts.
+bool nfcAllowed() { return !usbLimited.load(); }
+void beforeFieldOn() {
+  while (!buzzerGate.fieldAllowed(micros())) delayMicroseconds(100);
+  ledBar.reapply(currentLedCap());
+}
+// Ends a scan early so a beep or bring-up command waits at most one poll step.
+bool scanCancelled() { return beepRequest.load() != 0 || bringUpRequest.load() != BringUp::None; }
+
+float roundedVolts(uint32_t millivolts) { return roundf(millivolts / 10.0f) / 100.0f; }
+float deciMaToMa(uint16_t deciMa) { return deciMa / 10.0f; }
+const char *txldoName(arbor::nci::Txldo txldo) { return txldo == arbor::nci::Txldo::V3_0 ? "3.0" : "3.3"; }
+
+// Caller holds stateMutex.
+void addObsidianDiagnostics(JsonObject device) {
+  JsonObject board = device["obsidian"].to<JsonObject>();
+  JsonObject power = board["power"].to<JsonObject>();
+  const bool limited = usbLimited.load();
+  power["usb_limited"] = limited;
+  power["fault"] = limited ? "usb_limited"
+                 : vsys.sampled && vsys.state == obs::VsysState::Fault ? "vsys_low"
+                 : vsys.sampled && vsys.state == obs::VsysState::NoReading ? "vsys_no_reading" : "none";
+  if (vsys.sampled) {
+    power["vsys_v"] = roundedVolts(vsys.vsysMv);
+    power["vsys_state"] = obs::vsysStateName(vsys.state);
+    power["vsys_pin_mv"] = vsys.pinMv;
+    power["vsys_age_ms"] = millis() - vsys.at;
+  }
+  power["cpu_mhz"] = getCpuFrequencyMhz();
+  JsonObject nfc = board["nfc"].to<JsonObject>();
+  nfc["controller"] = "PN7160";
+  nfc["txldo_v"] = txldoName(antenna.txldo);
+  nfc["txldo_dropped"] = antenna.txldoDropped;
+  nfc["field_on"] = pn532.fieldOn();
+  if (antenna.ran) {
+    JsonObject test = nfc["self_test"].to<JsonObject>();
+    test["band"] = arbor::nci::antennaBandName(antenna.band);
+    test["current_ma"] = deciMaToMa(antenna.currentDeciMa);
+    test["agc"] = antenna.agc;
+    JsonArray samples = test["samples_ma"].to<JsonArray>();
+    for (const uint16_t sample : antenna.samplesDeciMa) samples.add(deciMaToMa(sample));
+    test["at_ms"] = antenna.at;
+  }
+  if (antenna.baselineSet) {
+    JsonObject baseline = nfc["baseline"].to<JsonObject>();
+    baseline["current_ma"] = deciMaToMa(antenna.baselineDeciMa);
+    baseline["agc"] = antenna.baselineAgc;
+  }
+  JsonObject bar = board["led_bar"].to<JsonObject>();
+  bar["lit_channels"] = ledBar.lit();
+  bar["cap"] = currentLedCap();
+  bar["off"] = ledBar.isShutdown();
+  board["buzzer"]["beeps"] = beepsPlayed;
+}
+
+// Loop task. Averages 16 reads of GPIO0; logs a change of band.
+void sampleVsys() {
+  const uint32_t pinMv = obs::readVsysPinMillivolts();
+  const uint32_t vsysMv = obs::vsysMillivolts(pinMv);
+  const obs::VsysState state = obs::classifyVsysPin(pinMv);  // 0 mV: a failed read, not 0 V.
+  xSemaphoreTake(stateMutex, portMAX_DELAY);
+  const bool changed = !vsys.sampled || vsys.state != state;
+  vsys.sampled = true;
+  vsys.pinMv = pinMv;
+  vsys.vsysMv = vsysMv;
+  vsys.state = state;
+  vsys.at = millis();
+  xSemaphoreGive(stateMutex);
+  if (changed) {
+    Serial.printf("OBSIDIAN_VSYS vsys_v=%.2f state=%s pin_mv=%lu%s\n", roundedVolts(vsysMv),
+                  obs::vsysStateName(state), static_cast<unsigned long>(pinMv),
+                  state == obs::VsysState::Fault ? " fault=vsys_below_3v90" : "");
+  }
+}
+
+// Appendix B rule 4. Called from loop() (or setup) when GPIO6 goes HIGH.
+// The NFC transport refuses all traffic from here on (nfcAllowed), VEN goes
+// low at once, and the NFC task powers the PN7160 down on its next step.
+void enterUsbLimited(const char *when) {
+  usbLimited = true;
+  pn532.powerDown();  // VEN low; safe from this task (see pn7160_reader.h).
+  buzzer.toneOff();
+  ledBar.shutdown();  // One all-zero frame, then GPIO1 held low.
+  if (strcmp(when, "boot") != 0) {
+    WiFi.disconnect(true, false);
+    WiFi.mode(WIFI_OFF);
+  }
+  setCpuFrequencyMhz(80);
+  Serial.printf("OBSIDIAN_FAULT usb_limited=1 when=%s nfc=off leds=off wifi=off buzzer=off cpu_mhz=%lu\n",
+                when, static_cast<unsigned long>(getCpuFrequencyMhz()));
+}
+
+// Runs first in setup(): every Obsidian pin to its safe state, then the
+// USB_LIMITED check before anything that draws current starts.
+void obsidianEarlyInit() {
+  buzzer.begin();  // GPIO8 high (strap; C45 makes every falling edge a click).
+  pinMode(arbor::obsidian::kNfcVenPin, OUTPUT);
+  digitalWrite(arbor::obsidian::kNfcVenPin, LOW);
+  // GPIO20 resets as U0RXD; as a plain input it is the PN7160 IRQ only.
+  pinMode(arbor::obsidian::kNfcIrqPin, INPUT);
+  obs::parkQwiicPins();
+  bool samples[5];
+  for (bool &sample : samples) {
+    sample = obs::readUsbLimitedPin();
+    delay(2);
+  }
+  const bool limited = usbLimitedMonitor.boot(samples, sizeof(samples) / sizeof(samples[0]));
+  ledBar.begin();
+  if (limited) {
+    enterUsbLimited("boot");
+  } else {
+    ledBar.show(obs::renderStatus({true, false, false}), currentLedCap());
+  }
+  sampleVsys();
+}
+
+// loop(): USB_LIMITED entry and exit, VSYS every second. Leaving USB_LIMITED
+// restarts the reader, so the full profile always starts from a clean boot.
+void serviceObsidianPower() {
+  static uint32_t lastVsysAt = 0;
+  const uint32_t now = millis();
+  switch (usbLimitedMonitor.update(obs::readUsbLimitedPin(), now)) {
+    case obs::UsbLimitedMonitor::Event::Entered:
+      enterUsbLimited("runtime");
+      break;
+    case obs::UsbLimitedMonitor::Event::ExitConfirmed:
+      Serial.println("OBSIDIAN_POWER usb_limited=0 restarting=1");
+      Serial.flush();
+      ESP.restart();
+      break;
+    default:
+      break;
+  }
+  if (now - lastVsysAt >= kVsysSampleIntervalMs) {
+    lastVsysAt = now;
+    sampleVsys();
+  }
+}
+#endif  // ARBOR_BOARD_OBSIDIAN
 
 void loadControllerLinkKey() {
   Preferences preferences;
@@ -503,6 +721,10 @@ void runStatusLedTask(void *parameter) {
     lastLedOutput = output;
     lastLedSystemIssue = issue;
     xSemaphoreGive(stateMutex);
+#if ARBOR_BOARD_OBSIDIAN
+    // The bar enforces the lit-channel cap itself; it stays dark in USB_LIMITED.
+    if (!ledTestActive.load()) ledBar.show(obs::renderStatus(output), currentLedCap());
+#else
     // Clear the other colors before lighting the selected indicator.
     if (!output.red) digitalWrite(kAccessRedPin, LOW);
     if (!output.yellow) digitalWrite(kAccessYellowPin, LOW);
@@ -510,6 +732,7 @@ void runStatusLedTask(void *parameter) {
     if (output.red) digitalWrite(kAccessRedPin, HIGH);
     if (output.yellow) digitalWrite(kAccessYellowPin, HIGH);
     if (output.green) digitalWrite(kAccessGreenPin, HIGH);
+#endif
     // Safety-critical indicator updates must never wait for USB debug output.
     vTaskDelay(pdMS_TO_TICKS(20));
   }
@@ -559,6 +782,10 @@ bool applyControllerMessage(const JsonDocument &request) {
     controllerLastSeenAt = now;
   }
   xSemaphoreGive(stateMutex);
+#if ARBOR_BOARD_OBSIDIAN
+  // The NFC task beeps between polls, with the field off (Appendix B rule 2).
+  if (accepted) beepRequest = decision == "approved" ? 1 : 2;
+#endif
   return accepted;
 }
 
@@ -602,6 +829,59 @@ bool applyControllerCommand(const JsonDocument &request) {
   return accepted;
 }
 
+#if ARBOR_BOARD_OBSIDIAN
+// USB-only bring-up commands (design report section 7.3, steps 7, 8, 9 and 12).
+// Each prints one OBSIDIAN_<name> result=pass|fail line. The power reading
+// runs here; the others run on the NFC task, which owns the field and buzzer.
+bool handleObsidianLine(const String &type, const JsonDocument &request) {
+  if (type == "obsidian_power") {
+    sampleVsys();
+    xSemaphoreTake(stateMutex, portMAX_DELAY);
+    const VsysReading reading = vsys;
+    xSemaphoreGive(stateMutex);
+    const bool limited = usbLimited.load();
+    const bool pass = !limited && reading.state == obs::VsysState::Normal;
+    Serial.printf("OBSIDIAN_POWER result=%s vsys_v=%.2f vsys_state=%s pin_mv=%lu usb_limited=%u\n",
+                  pass ? "pass" : "fail", roundedVolts(reading.vsysMv), obs::vsysStateName(reading.state),
+                  static_cast<unsigned long>(reading.pinMv), limited ? 1U : 0U);
+    return true;
+  }
+  BringUp command = BringUp::None;
+  if (type == "obsidian_led_test") {
+    const uint32_t channels = request["channels"] | 20U;
+    const String load = request["load"] | "none";
+    const uint32_t hold = request["hold_ms"] | 3000U;
+    if ((load != "none" && load != "field" && load != "buzzer") || channels > 30) {
+      Serial.println("OBSIDIAN_LED_TEST result=fail reason=bad_request channels=0..30 load=none|field|buzzer");
+      return true;
+    }
+    xSemaphoreTake(stateMutex, portMAX_DELAY);
+    ledTestRequest.channels = static_cast<uint8_t>(channels);
+    ledTestRequest.load = load == "field" ? LedTestLoad::Field
+                        : load == "buzzer" ? LedTestLoad::Buzzer : LedTestLoad::None;
+    ledTestRequest.holdMs = static_cast<uint16_t>(hold < 100 ? 100 : hold > kLedTestMaxHoldMs ? kLedTestMaxHoldMs : hold);
+    xSemaphoreGive(stateMutex);
+    command = BringUp::LedTest;
+  } else if (type == "obsidian_beep") {
+    command = BringUp::Beep;
+  } else if (type == "obsidian_selftest") {
+    xSemaphoreTake(stateMutex, portMAX_DELAY);
+    selfTestResetBaseline = request["reset_baseline"] | false;
+    xSemaphoreGive(stateMutex);
+    command = BringUp::SelfTest;
+  } else {
+    return false;
+  }
+  if (nfcPollTaskHandle == nullptr) {
+    Serial.printf("OBSIDIAN_%s result=fail reason=nfc_task_missing\n",
+                  command == BringUp::LedTest ? "LED_TEST" : command == BringUp::Beep ? "BEEP" : "SELFTEST");
+    return true;
+  }
+  bringUpRequest = command;
+  return true;
+}
+#endif
+
 void handleControllerLine(const char *line) {
   JsonDocument request;
   if (deserializeJson(request, line)) return;
@@ -626,6 +906,9 @@ void handleControllerLine(const char *line) {
     else Serial.println("PN532_RESET_TEST unavailable=no_reset_pin");
     return;
   }
+#if ARBOR_BOARD_OBSIDIAN
+  if (handleObsidianLine(type, request)) return;
+#endif
   if (type == "set_hostname") {
     // USB only. The DHCP hostname registers in campus DNS as
     // <hostname>.<domain>; give every reader on one network its own name.
@@ -756,6 +1039,9 @@ const char *readerFaultName(ReaderFault fault) {
     case ReaderFault::SdaOpen: return "sda_open";
     case ReaderFault::SclOpen: return "scl_open";
     case ReaderFault::I2cOpen: return "i2c_open";
+#if ARBOR_BOARD_OBSIDIAN
+    case ReaderFault::UsbLimited: return "usb_limited";
+#endif
   }
   return "unknown";
 }
@@ -816,6 +1102,9 @@ void addDeviceDiagnostics(JsonObject device) {
   ota["pending_verify"] = otaHealth.pending();
   ota["in_progress"] = otaInProgress;
   ota["last_result"] = otaLastResult;
+#if ARBOR_BOARD_OBSIDIAN
+  addObsidianDiagnostics(device);
+#endif
 }
 
 esp_err_t handleControllerState(httpd_req_t *req) {
@@ -1039,9 +1328,17 @@ esp_err_t handleControllerOta(httpd_req_t *req) {
   bool ok = false;
   {
     arbor::OtaStream<EspOtaSink> stream(sink, CONFIG_IDF_FIRMWARE_CHIP_ID, target->size);
+#if ARBOR_BOARD_OBSIDIAN
+    // Mini images share the C3 chip id: only an image carrying this board's
+    // marker may be activated.
+    arbor::ImageMarker boardMarker(arbor::kImageBoardMarker);
+#endif
     ok = stream.begin(manifest.size, manifest.sha256);
     const size_t leftover = buffered - newline - 1;
     if (ok && leftover > 0) ok = stream.write(buffer.get() + newline + 1, leftover);
+#if ARBOR_BOARD_OBSIDIAN
+    if (ok && leftover > 0) boardMarker.update(buffer.get() + newline + 1, leftover);
+#endif
     timeouts = 0;
     while (ok && stream.received() < manifest.size) {
       const size_t want = min(kChunk, static_cast<size_t>(manifest.size - stream.received()));
@@ -1053,9 +1350,19 @@ esp_err_t handleControllerOta(httpd_req_t *req) {
       }
       timeouts = 0;
       ok = stream.write(buffer.get(), count);
+#if ARBOR_BOARD_OBSIDIAN
+      if (ok) boardMarker.update(buffer.get(), count);
+#endif
     }
+#if ARBOR_BOARD_OBSIDIAN
+    const bool wrongBoard = ok && !boardMarker.found();
+    if (wrongBoard) ok = false;  // Never finished: the stream aborts the slot.
+#endif
     if (ok) ok = stream.finish();
     const char *error = ok ? nullptr : (stream.error() != nullptr ? stream.error() : "BODY_INCOMPLETE");
+#if ARBOR_BOARD_OBSIDIAN
+    if (wrongBoard) error = "WRONG_BOARD";
+#endif
     if (ok && esp_ota_set_boot_partition(target) != ESP_OK) {
       ok = false;
       error = "SET_BOOT_FAILED";
@@ -1515,6 +1822,9 @@ bool runQueuedWrite();
 void failQueuedWrite(const String &message);
 void runPn532ResetTest();
 bool initializePn532();
+#if ARBOR_BOARD_OBSIDIAN
+void serviceObsidianNfcTask();
+#endif
 
 // kReaderFailureLimit consecutive transport faults, an address NACK (the
 // module is gone) or a scan showing that the PN532 restarted end normal
@@ -1602,6 +1912,9 @@ void runNfcPollTask(void *parameter) {
   for (;;) {
     if (watched) esp_task_wdt_reset();
     workerHeartbeatAt = millis();
+#if ARBOR_BOARD_OBSIDIAN
+    serviceObsidianNfcTask();  // Beeps and bring-up commands, between polls.
+#endif
     if (pn532ResetTestRequested.load() && !kNfcDisabledForWiringTest) {
       runPn532ResetTest();
     } else if (pn532Recovering.load()) {
@@ -1906,9 +2219,17 @@ String pn532FirmwareString() {
   if (!pn532Ready) {
     return "unavailable";
   }
+#if ARBOR_BOARD_OBSIDIAN
+  // PN7160 CORE_RESET_NTF firmware bytes, as NXP writes them (e.g. 12.50.05).
+  char text[12];
+  snprintf(text, sizeof(text), "%02X.%02X.%02X", static_cast<unsigned>((pn532Version >> 16) & 0xFF),
+           static_cast<unsigned>((pn532Version >> 8) & 0xFF), static_cast<unsigned>(pn532Version & 0xFF));
+  return String(text);
+#else
   const uint8_t major = (pn532Version >> 16) & 0xFF;
   const uint8_t minor = (pn532Version >> 8) & 0xFF;
   return String(major) + "." + String(minor);
+#endif
 }
 
 void updateChipTemperature() {
@@ -2160,6 +2481,9 @@ esp_err_t handleStatus(httpd_req_t *req) {
   system["temperature_sample_interval_ms"] = kTemperatureSampleIntervalMs;
 
   JsonObject reader = document["pn532"].to<JsonObject>();
+#if ARBOR_BOARD_OBSIDIAN
+  reader["controller"] = "PN7160";  // The key stays "pn532" for the admin page.
+#endif
   reader["ready"] = readerHealthy();
   reader["fault"] = currentReaderFault();
   reader["needs_power_cycle"] = readerNeedsPowerCycle();
@@ -2205,9 +2529,15 @@ esp_err_t handleStatus(httpd_req_t *req) {
 #if ARBOR_ACCESS_CONTROLLER
   JsonObject leds = document["leds"].to<JsonObject>();
   leds["mode"] = "controller";
+#if ARBOR_BOARD_OBSIDIAN
+  leds["bar_pin"] = arbor::obsidian::kLedDataPin;
+  leds["lit_channels"] = ledBar.lit();
+  leds["cap"] = currentLedCap();
+#else
   leds["red_pin"] = kAccessRedPin;
   leds["yellow_pin"] = kAccessYellowPin;
   leds["green_pin"] = kAccessGreenPin;
+#endif
   leds["state"] = lastLedSystemIssue ? "issue" : accessStateName(accessLeds.state());
   leds["red"] = lastLedOutput.red;
   leds["yellow"] = lastLedOutput.yellow;
@@ -2217,10 +2547,12 @@ esp_err_t handleStatus(httpd_req_t *req) {
   leds["controller_reply_age_ms"] = controllerSeen ? millis() - controllerLastSeenAt : 0xffffffff;
   leds["scan_id"] = accessScanId;
   leds["identifying"] = accessLeds.identifying(millis());
+#if !ARBOR_BOARD_OBSIDIAN
   JsonObject levels = leds["pin_levels"].to<JsonObject>();
   levels["red"] = digitalRead(kAccessRedPin) == HIGH;
   levels["yellow"] = digitalRead(kAccessYellowPin) == HIGH;
   levels["green"] = digitalRead(kAccessGreenPin) == HIGH;
+#endif
 #endif
   JsonObject scan = reader["scan"].to<JsonObject>();
   scan["attempts"] = scanAttempts;
@@ -2434,6 +2766,7 @@ bool startWebServer() {
   return registered;
 }
 
+#if !ARBOR_BOARD_OBSIDIAN
 void inspectI2cBus() {
   // Match the PN532's proven cold-start path: start I²C only after the
   // module's power-on delay, then let Adafruit_PN532 perform the first bus
@@ -2506,11 +2839,13 @@ bool consumePn532ConfigResponse() {
       static_cast<uint8_t>(frame[6] + frame[7] + frame[8]) == 0;
   return headerValid && checksumValid && frame[9] == PN532_POSTAMBLE;
 }
+#endif  // !ARBOR_BOARD_OBSIDIAN
 
 // The NFC task is on the task watchdog; start-up feeds it between steps.
 // Harmless (an error return) from a task that is not subscribed.
 void feedWatchdog() { esp_task_wdt_reset(); }
 
+#if !ARBOR_BOARD_OBSIDIAN
 // Clears a PN532 that holds SCL or SDA low, which bus recovery cannot do and
 // an ESP32 restart does not either: a hardware reset if the reset pin is
 // wired (tried first), else a power cycle. False if neither pin is wired.
@@ -2525,6 +2860,7 @@ bool resetPn532() {
   Serial.printf("PN532_RESET count=%lu\n", static_cast<unsigned long>(pn532HardResets));
   return true;
 }
+#endif  // !ARBOR_BOARD_OBSIDIAN
 
 // Does the PN532 module pull this line up? Its pull-ups (to its own 3.3 V)
 // outweigh the ESP32's ~45 kOhm internal pull-down; a loose or broken wire,
@@ -2628,6 +2964,7 @@ void runPn532ResetTest() {
                 silenced && recovered ? "pass" : !silenced ? "fail_wire_not_on_rstpdn" : "fail_no_restart");
 }
 
+#if !ARBOR_BOARD_OBSIDIAN
 bool powerCyclePn532() {
   if (kPn532PowerPin < 0) return false;
   constexpr uint8_t kOn = ARBOR_PN532_POWER_ACTIVE_HIGH ? HIGH : LOW;
@@ -2645,6 +2982,7 @@ bool powerCyclePn532() {
   Serial.printf("PN532_POWER_CYCLED count=%lu\n", static_cast<unsigned long>(pn532PowerCycles));
   return true;
 }
+#endif  // !ARBOR_BOARD_OBSIDIAN
 
 void schedulePn532Retry() {
   constexpr size_t kSteps = sizeof(kPn532RetryDelaysMs) / sizeof(kPn532RetryDelaysMs[0]);
@@ -2654,6 +2992,7 @@ void schedulePn532Retry() {
 }
 
 // Runs on the NFC task only.
+#if !ARBOR_BOARD_OBSIDIAN
 bool initializePn532() {
   feedWatchdog();
   lastPn532AttemptAt = millis();
@@ -2816,6 +3155,303 @@ bool initializePn532() {
   setOperation(true, "Reader is polling for a nearby tag.");
   return true;
 }
+#endif  // !ARBOR_BOARD_OBSIDIAN
+
+#if ARBOR_BOARD_OBSIDIAN
+// ---- OBSIDIAN: PN7160 start-up, self-test, beeps and bring-up commands ------
+// All of this runs on the NFC task, the only task that talks to the PN7160 or
+// switches the RF field and the buzzer, so "never beep with the field on" is
+// a sequence on one task rather than a lock between tasks.
+
+bool storedTxldoDrop() {
+  Preferences preferences;
+  if (!preferences.begin(kPreferencesNamespace, true)) return false;
+  const bool dropped = preferences.isKey(kTxldoDropKey) && preferences.getUChar(kTxldoDropKey, 0) == 1;
+  preferences.end();
+  return dropped;
+}
+
+void clearAntennaRecords() {
+  Preferences preferences;
+  if (!preferences.begin(kPreferencesNamespace, false)) return;
+  if (preferences.isKey(kAntennaBaselineKey)) preferences.remove(kAntennaBaselineKey);
+  if (preferences.isKey(kTxldoDropKey)) preferences.remove(kTxldoDropKey);
+  preferences.end();
+}
+
+void printSelfTest() {
+  xSemaphoreTake(stateMutex, portMAX_DELAY);
+  const AntennaReport report = antenna;
+  xSemaphoreGive(stateMutex);
+  Serial.printf("OBSIDIAN_SELFTEST result=%s current_ma=%.1f agc=%u band=%s txldo_v=%s "
+                "samples_ma=%.1f,%.1f,%.1f baseline_ma=%.1f baseline_agc=%u\n",
+                report.band == arbor::nci::AntennaBand::Ok ? "pass" : "fail",
+                deciMaToMa(report.currentDeciMa), report.agc, arbor::nci::antennaBandName(report.band),
+                txldoName(report.txldo), deciMaToMa(report.samplesDeciMa[0]),
+                deciMaToMa(report.samplesDeciMa[1]), deciMaToMa(report.samplesDeciMa[2]),
+                deciMaToMa(report.baselineDeciMa), report.baselineAgc);
+}
+
+// Appendix B rule 8 and section 5.6: three readings, median, band. The first
+// result is stored as the board's baseline. A borderline or overload reading
+// drops TXLDO to 3.0 V (kept in NVS, so begin() writes 3.0 V from then on)
+// and measures again. False only if the PN7160 stopped answering.
+bool runAntennaSelfTest() {
+  feedWatchdog();
+  uint16_t currents[3] = {0, 0, 0};
+  uint16_t agcs[3] = {0, 0, 0};
+  bool measured = true;
+  for (uint8_t sample = 0; sample < 3 && measured; ++sample) {
+    arbor::nci::AntennaSample reading{};
+    measured = pn532.measureAntenna(reading);
+    currents[sample] = reading.currentDeciMa;
+    agcs[sample] = reading.agc;
+  }
+  if (!measured && !pn532.transportHealthy) return false;
+  const uint16_t current = measured ? arbor::nci::median3(currents[0], currents[1], currents[2]) : 0;
+  const uint16_t agc = measured ? arbor::nci::median3(agcs[0], agcs[1], agcs[2]) : 0;
+  const arbor::nci::AntennaBand band =
+      measured ? arbor::nci::classifyAntenna(current) : arbor::nci::AntennaBand::Unavailable;
+
+  bool baselineSet = false;
+  uint16_t baselineDeciMa = 0, baselineAgc = 0;
+  Preferences preferences;
+  if (preferences.begin(kPreferencesNamespace, false)) {
+    uint8_t stored[4] = {0, 0, 0, 0};
+    if (preferences.getBytesLength(kAntennaBaselineKey) == sizeof(stored) &&
+        preferences.getBytes(kAntennaBaselineKey, stored, sizeof(stored)) == sizeof(stored)) {
+      baselineSet = true;
+    } else if (measured) {
+      stored[0] = current & 0xFF; stored[1] = current >> 8;
+      stored[2] = agc & 0xFF; stored[3] = agc >> 8;
+      baselineSet = preferences.putBytes(kAntennaBaselineKey, stored, sizeof(stored)) == sizeof(stored);
+    }
+    baselineDeciMa = static_cast<uint16_t>(stored[0] | (stored[1] << 8));
+    baselineAgc = static_cast<uint16_t>(stored[2] | (stored[3] << 8));
+    preferences.end();
+  }
+  xSemaphoreTake(stateMutex, portMAX_DELAY);
+  antenna.ran = true;
+  antenna.band = band;
+  antenna.currentDeciMa = current;
+  antenna.agc = agc;
+  memcpy(antenna.samplesDeciMa, currents, sizeof(currents));
+  antenna.txldo = pn532.txldo();
+  antenna.txldoDropped = antenna.txldo == arbor::nci::Txldo::V3_0;
+  antenna.baselineSet = baselineSet;
+  antenna.baselineDeciMa = baselineDeciMa;
+  antenna.baselineAgc = baselineAgc;
+  antenna.at = millis();
+  xSemaphoreGive(stateMutex);
+  printSelfTest();
+
+  if (arbor::nci::antennaNeedsTxldoDrop(band) && pn532.txldo() == arbor::nci::Txldo::V3_3) {
+    Preferences drop;
+    if (drop.begin(kPreferencesNamespace, false)) {
+      drop.putUChar(kTxldoDropKey, 1);
+      drop.end();
+    }
+    Serial.printf("OBSIDIAN_TXLDO drop=3.0 reason=%s\n", arbor::nci::antennaBandName(band));
+    feedWatchdog();
+    if (!pn532.begin(arbor::nci::Txldo::V3_0)) return false;
+    return runAntennaSelfTest();  // Now at 3.0 V, so this cannot recurse again.
+  }
+  return true;
+}
+
+// Appendix B rule 8 at every start: VEN cycle, CORE_RESET/CORE_INIT,
+// PMU_CFG (CFG2, TXLDO) with readback, DPC off, then the antenna self-test,
+// all before the first discovery.
+bool initializePn532() {
+  feedWatchdog();
+  lastPn532AttemptAt = millis();
+  ++pn532InitAttempts;
+  pn532Ready = false;
+  pn532.scanBounded = false;
+  if (usbLimited.load()) {
+    pn532.powerDown();
+    readerFault = ReaderFault::UsbLimited;
+    schedulePn532Retry();
+    setOperation(false, "USB_LIMITED: the USB source is not qualified (under 1.5 A), so NFC, the "
+                        "light bar and Wi-Fi stay off. Use a 1.5 A or 3 A USB-C source.");
+    return false;
+  }
+  Serial.printf("PN7160_INIT bus=I2C sda=%u scl=%u irq=%u ven=%u\n", kSdaPin, kSclPin,
+                arbor::obsidian::kNfcIrqPin, arbor::obsidian::kNfcVenPin);
+  const bool busIdle = pn532.powerUp();
+  sdaIdleHigh = pn532.sdaIdleHigh;
+  sclIdleHigh = pn532.sclIdleHigh;
+  feedWatchdog();
+  Serial.printf("PN7160_BUS sda_idle=%u scl_idle=%u\n", sdaIdleHigh, sclIdleHigh);
+  if (!busIdle) {
+    // Held low while VEN is low: nothing on the board should do that.
+    pn532.powerDown();
+    readerFault = !sdaIdleHigh ? ReaderFault::SdaLow : ReaderFault::SclLow;
+    schedulePn532Retry();
+    setOperation(false, String("The NFC I²C ") + (!sdaIdleHigh ? "SDA (GPIO 4)" : "SCL (GPIO 5)") +
+                            " line is held LOW with the PN7160 switched off.");
+    return false;
+  }
+  const arbor::nci::Txldo txldo = storedTxldoDrop() ? arbor::nci::Txldo::V3_0 : arbor::nci::Txldo::V3_3;
+  const bool began = pn532.begin(txldo);
+  feedWatchdog();
+  const arbor::nci::Error error = pn532.lastError();
+  pn532AddressError = began ? 0 : error == arbor::nci::Error::Transport ? 2 : 0;
+  if (!began || !runAntennaSelfTest()) {
+    const arbor::nci::Error cause = pn532.lastError();
+    pn532.powerDown();
+    readerFault = cause == arbor::nci::Error::Transport || cause == arbor::nci::Error::Timeout ||
+                          cause == arbor::nci::Error::PowerLost
+                      ? ReaderFault::NoResponse : ReaderFault::ConfigRejected;
+    Serial.printf("PN7160_NOT_READY error=%s\n", arbor::nci::errorName(cause));
+    schedulePn532Retry();
+    setOperation(false, readerFault.load() == ReaderFault::NoResponse
+        ? String("The PN7160 does not answer at 0x28 (") + arbor::nci::errorName(cause) + ")."
+        : String("The PN7160 refused its start-up configuration (") + arbor::nci::errorName(cause) + ").");
+    return false;
+  }
+  pn532Version = pn532.getFirmwareVersion();
+  readerFailures = 0;
+  pn532RetryStep = 0;
+  pn532RetryDelayMs = kPn532RetryDelaysMs[0];
+  readerFault = ReaderFault::None;
+  pn532.scanBounded = true;
+  pn532Ready = true;
+  Serial.printf("PN7160_READY model=0x%02X firmware=%s txldo_v=%s\n",
+                static_cast<unsigned>((pn532Version >> 24) & 0xFF), pn532FirmwareString().c_str(),
+                txldoName(pn532.txldo()));
+  setOperation(true, "Reader is polling for a nearby tag.");
+  return true;
+}
+
+// Waits until the buzzer gate lets the field on again (rule 2's 2 ms gap).
+void waitBuzzerGap() {
+  while (!buzzerGate.fieldAllowed(micros())) delayMicroseconds(100);
+}
+
+// Rule 2: stop the poll, beep, and keep the field off for 2 ms after.
+// Refused in USB_LIMITED (rule 4) and whenever the field cannot be confirmed off.
+const char *playBeep(const obs::BeepPattern &pattern) {
+  if (usbLimited.load()) return "usb_limited";
+  if (pn532.fieldOn()) pn532.idle();
+  if (pn532.fieldOn()) return "field_on";
+  for (uint8_t tone = 0; tone < pattern.tones; ++tone) {
+    if (!buzzerGate.startBeep(micros(), pn532.fieldOn(), usbLimited.load())) return "refused";
+    buzzerSounding = true;
+    ledBar.reapply(currentLedCap());  // Buzzer cap before the buzzer draws current.
+    const bool started = buzzer.toneOn();
+    const uint32_t startedAt = millis();
+    while (started && millis() - startedAt < pattern.onMs && !usbLimited.load()) delay(2);
+    buzzer.toneOff();
+    buzzerGate.stopBeep(micros());
+    buzzerSounding = false;
+    if (!started) return "ledc_failed";
+    if (usbLimited.load()) return "usb_limited";
+    if (tone + 1 < pattern.tones) delay(pattern.offMs);
+  }
+  waitBuzzerGap();
+  xSemaphoreTake(stateMutex, portMAX_DELAY);
+  ++beepsPlayed;
+  xSemaphoreGive(stateMutex);
+  return nullptr;
+}
+
+// Bring-up step 8: light `channels` channels while the chosen load runs, so
+// the cap in force is that load's (20 field, 27 buzzer, 30 none).
+void runLedTest() {
+  xSemaphoreTake(stateMutex, portMAX_DELAY);
+  const LedTestRequest request = ledTestRequest;
+  xSemaphoreGive(stateMutex);
+  const char *loadName = request.load == LedTestLoad::Field ? "field"
+                       : request.load == LedTestLoad::Buzzer ? "buzzer" : "none";
+  const bool field = request.load == LedTestLoad::Field;
+  const bool buzz = request.load == LedTestLoad::Buzzer;
+  const uint8_t cap = obs::litChannelCap(usbLimited.load(), field, buzz);
+  const uint16_t hold = buzz && request.holdMs > kLedTestMaxBuzzerHoldMs ? kLedTestMaxBuzzerHoldMs
+                                                                       : request.holdMs;
+  const char *reason = nullptr;
+  if (usbLimited.load()) reason = "usb_limited";
+  else if (field && !pn532Ready.load()) reason = "nfc_not_ready";
+  if (reason == nullptr && pn532.fieldOn()) pn532.idle();
+  if (reason == nullptr && pn532.fieldOn()) reason = "field_on";
+  uint8_t lit = 0;
+  if (reason == nullptr) {
+    ledTestActive = true;
+    ledBar.show(obs::testPattern(request.channels), cap);  // Clipped to the load's cap first.
+    lit = ledBar.lit();
+    if (field) {
+      if (!pn532.holdField(hold) && !pn532.transportHealthy) reason = "field_failed";
+      if (pn532.fieldOn()) pn532.idle();
+    } else if (buzz) {
+      if (!buzzerGate.startBeep(micros(), pn532.fieldOn(), usbLimited.load())) {
+        reason = "buzzer_refused";
+      } else {
+        buzzerSounding = true;
+        if (!buzzer.toneOn()) reason = "ledc_failed";
+        const uint32_t startedAt = millis();
+        while (reason == nullptr && millis() - startedAt < hold && !usbLimited.load()) delay(2);
+        buzzer.toneOff();
+        buzzerGate.stopBeep(micros());
+        buzzerSounding = false;
+        waitBuzzerGap();
+      }
+    } else {
+      for (uint32_t startedAt = millis(); millis() - startedAt < hold && !usbLimited.load();) delay(10);
+    }
+    if (reason == nullptr && usbLimited.load()) reason = "usb_limited";
+    ledTestActive = false;  // The status task redraws on its next tick.
+  }
+  Serial.printf("OBSIDIAN_LED_TEST result=%s load=%s cap=%u requested=%u lit=%u hold_ms=%u%s%s\n",
+                reason == nullptr ? "pass" : "fail", loadName, cap, request.channels, lit, hold,
+                reason == nullptr ? "" : " reason=", reason == nullptr ? "" : reason);
+}
+
+void runSelfTestCommand() {
+  xSemaphoreTake(stateMutex, portMAX_DELAY);
+  const bool reset = selfTestResetBaseline;
+  selfTestResetBaseline = false;
+  xSemaphoreGive(stateMutex);
+  if (usbLimited.load() || !pn532Ready.load()) {
+    Serial.printf("OBSIDIAN_SELFTEST result=fail reason=%s\n", usbLimited.load() ? "usb_limited" : "nfc_not_ready");
+    return;
+  }
+  if (reset) {
+    // After a C34/C35 change: forget the baseline and the 3.0 V drop, then
+    // start again from TXLDO 3.3 V like a first boot.
+    clearAntennaRecords();
+    Serial.println("OBSIDIAN_SELFTEST baseline=cleared txldo=3.3");
+    if (!initializePn532()) Serial.println("OBSIDIAN_SELFTEST result=fail reason=nfc_restart_failed");
+    return;  // initializePn532 printed the new result.
+  }
+  if (pn532.fieldOn()) pn532.idle();
+  if (!runAntennaSelfTest()) Serial.println("OBSIDIAN_SELFTEST result=fail reason=pn7160_stopped_answering");
+}
+
+void serviceObsidianNfcTask() {
+  const uint8_t beep = beepRequest.exchange(0);
+  if (beep != 0) {
+    const char *refused = playBeep(beep == 1 ? obs::kApprovedBeep : obs::kDeniedBeep);
+    if (refused != nullptr) Serial.printf("OBSIDIAN_BEEP_SKIPPED reason=%s\n", refused);
+  }
+  switch (bringUpRequest.exchange(BringUp::None)) {
+    case BringUp::LedTest:
+      runLedTest();
+      break;
+    case BringUp::Beep: {
+      const char *refused = playBeep(obs::kTestBeep);
+      Serial.printf("OBSIDIAN_BEEP result=%s hz=%u duty_pct=50 ms=%u%s%s\n", refused == nullptr ? "pass" : "fail",
+                    static_cast<unsigned>(obs::kBuzzerHz), static_cast<unsigned>(obs::kTestBeep.onMs),
+                    refused == nullptr ? "" : " reason=", refused == nullptr ? "" : refused);
+      break;
+    }
+    case BringUp::SelfTest:
+      runSelfTestCommand();
+      break;
+    default:
+      break;
+  }
+}
+#endif  // ARBOR_BOARD_OBSIDIAN
 
 void wipeString(String &value) {
   for (size_t index = 0; index < value.length(); ++index) {
@@ -3056,6 +3692,9 @@ void addWifiDiagnostics(JsonDocument &document) {
 }
 
 void serviceWifi() {
+#if ARBOR_BOARD_OBSIDIAN
+  if (usbLimited.load()) return;  // No Wi-Fi in USB_LIMITED (Appendix B rule 4).
+#endif
   const uint32_t now = millis();
   const bool connected = WiFi.status() == WL_CONNECTED;
   switch (wifiPhase) {
@@ -3115,6 +3754,16 @@ void handleSerialLine(const char *line) {
   if (serialPhase == SerialPhase::Password) {
     // The password is always data, even if it looks like a command or JSON.
     String password(line);
+#if ARBOR_BOARD_OBSIDIAN
+    if (usbLimited.load()) {
+      // Wi-Fi stays off on a default-current source, so the network cannot be
+      // tried now: keep it for the next boot on a qualified source.
+      if (saveWifiCredentials(provisionSsid, password)) Serial.println("WIFI_SAVED_FOR_LATER reason=usb_limited");
+      wipeString(password);
+      endSerialProvisioning();
+      return;
+    }
+#endif
     startWifiAttempt(provisionSsid, password, true);
     wipeString(password);
     endSerialProvisioning();
@@ -3161,7 +3810,9 @@ void serviceSerialProvisioning() {
 void setup() {
   Serial.begin(115200);
   Serial.setTimeout(300000);
-#if ARBOR_ACCESS_CONTROLLER
+#if ARBOR_BOARD_OBSIDIAN
+  obsidianEarlyInit();
+#elif ARBOR_ACCESS_CONTROLLER
   for (const uint8_t pin : {kAccessRedPin, kAccessYellowPin, kAccessGreenPin}) {
     pinMode(pin, OUTPUT);
     digitalWrite(pin, LOW);
@@ -3175,7 +3826,10 @@ void setup() {
   }
 #endif
   delay(1200);
-#if ARBOR_ACCESS_CONTROLLER
+#if ARBOR_BOARD_OBSIDIAN
+  Serial.printf("STATUS_LED bar=gpio%u leds=%u mode=controller usb_limited=%u\n", arbor::obsidian::kLedDataPin,
+                obs::kBarLeds, usbLimited.load() ? 1U : 0U);
+#elif ARBOR_ACCESS_CONTROLLER
   Serial.printf("STATUS_LED pins=red:%u,yellow:%u,green:%u mode=controller\n", kAccessRedPin, kAccessYellowPin, kAccessGreenPin);
 #endif
 #if CONFIG_IDF_TARGET_ESP32C3 && ARBOR_C3_LED_WIRING_TEST
@@ -3230,8 +3884,12 @@ void setup() {
     statusLedTaskRunning = true;
     xSemaphoreGive(stateMutex);
   } else {
+#if ARBOR_BOARD_OBSIDIAN
+    ledBar.show(obs::renderStatus({false, true, false}), currentLedCap());
+#else
     digitalWrite(kAccessRedPin, LOW);
     digitalWrite(kAccessYellowPin, HIGH);
+#endif
     xSemaphoreTake(stateMutex, portMAX_DELAY);
     lastLedOutput = {false, true, false};
     lastLedSystemIssue = true;
@@ -3240,29 +3898,38 @@ void setup() {
   }
 #endif
 
-  // The firmware owns credential persistence (its own NVS record), so the
-  // Wi-Fi stack cannot replace a last-known-good record before a new
-  // connection has been validated.
-  WiFi.persistent(false);
-  // The core copies the hostname into the STA interface only when WiFi.mode()
-  // turns STA on, so it must be set first; set it on the interface as well.
-  // It is sent as the DHCP hostname. On the RIT network the DNS name comes
-  // from the device registration instead (measured 2026-11-18), so keep the
-  // two equal: the admin page's Host check uses this name.
-  WiFi.setHostname(deviceHostname.c_str());
-  WiFi.mode(WIFI_STA);
-  if (!WiFi.STA.setHostname(deviceHostname.c_str())) Serial.println("HOSTNAME_SET_FAILED");
-  // Modem sleep added 100-300 ms of jitter to every reply (measured on this
-  // reader); the controller heartbeat has a 3 s budget. Power is USB.
-  WiFi.setSleep(false);
-  // Campus SSIDs have many access points. The default fast scan joins the
-  // first one found in channel order, however weak, and auto-reconnect keeps
-  // returning to it; scan every channel so the strongest one is chosen.
-  WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
-  WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
-  WiFi.onEvent(onWifiDisconnected, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
-  WiFi.setAutoReconnect(true);
-  startWebServer();
+#if ARBOR_BOARD_OBSIDIAN
+  // USB_LIMITED: no Wi-Fi (and so no web server) on a default-current source.
+  const bool networkAllowed = !usbLimited.load();
+  pn532.setHooks(nfcAllowed, beforeFieldOn, scanCancelled);
+#else
+  constexpr bool networkAllowed = true;
+#endif
+  if (networkAllowed) {
+    // The firmware owns credential persistence (its own NVS record), so the
+    // Wi-Fi stack cannot replace a last-known-good record before a new
+    // connection has been validated.
+    WiFi.persistent(false);
+    // The core copies the hostname into the STA interface only when WiFi.mode()
+    // turns STA on, so it must be set first; set it on the interface as well.
+    // It is sent as the DHCP hostname. On the RIT network the DNS name comes
+    // from the device registration instead (measured 2026-11-18), so keep the
+    // two equal: the admin page's Host check uses this name.
+    WiFi.setHostname(deviceHostname.c_str());
+    WiFi.mode(WIFI_STA);
+    if (!WiFi.STA.setHostname(deviceHostname.c_str())) Serial.println("HOSTNAME_SET_FAILED");
+    // Modem sleep added 100-300 ms of jitter to every reply (measured on this
+    // reader); the controller heartbeat has a 3 s budget. Power is USB.
+    WiFi.setSleep(false);
+    // Campus SSIDs have many access points. The default fast scan joins the
+    // first one found in channel order, however weak, and auto-reconnect keeps
+    // returning to it; scan every channel so the strongest one is chosen.
+    WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
+    WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
+    WiFi.onEvent(onWifiDisconnected, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+    WiFi.setAutoReconnect(true);
+    startWebServer();
+  }
 
   // The NFC task starts the reader at once, without waiting for Wi-Fi.
   // Opening the USB port resets the ESP32 (DTR/RTS) but not the PN532. A
@@ -3295,7 +3962,18 @@ void setup() {
   }
 #endif
   Serial.printf("PROVISION_AVAILABLE command=%s\n", kWifiProvisionCommand);
-  if (startStoredWifiAttempt()) {
+  if (!networkAllowed) {
+    // Serial provisioning needs only USB: the prompt and the link-key and
+    // hostname commands still work; Wi-Fi starts at the next normal boot.
+    String ssid;
+    String password;
+    const bool stored = loadWifiCredentials(ssid, password);
+    wipeString(password);
+    wipeString(ssid);
+    Serial.println(stored ? "WIFI_CREDENTIALS_FOUND" : "WIFI_CREDENTIALS_NOT_FOUND");
+    Serial.println("WIFI_DEFERRED reason=usb_limited");
+    if (!stored) beginSerialProvisioning();
+  } else if (startStoredWifiAttempt()) {
     Serial.println("WIFI_CREDENTIALS_FOUND");
   } else {
     // First boot: prompt once. The reader keeps running if nobody answers.
@@ -3338,6 +4016,9 @@ void serviceRestart() {
 }
 
 void loop() {
+#if ARBOR_BOARD_OBSIDIAN
+  serviceObsidianPower();
+#endif
   pollSerial();
   serviceSerialProvisioning();
   serviceWifi();

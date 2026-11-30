@@ -224,4 +224,32 @@ int main() {
   }
 
   puts("PASS OTA: manifest checks, chip/magic gate before flash, digest, size bounds, abort on failure, post-update health");
+
+  // The obsidian board marker: found across any chunk split, with its NUL,
+  // after partial matches; absent from other images.
+  {
+    const char kMarker[] = "ARBOR-IMAGE-BOARD:obsidian";
+    std::vector<uint8_t> image(5000, 0xA5);
+    const std::string tricky = "ARBOR-IMAGE-BOARD:obsARBOR-IMAGE-BOARD:obsidian";
+    memcpy(image.data() + 3000, tricky.c_str(), tricky.size() + 1);
+    for (size_t split = 1; split < image.size(); split += 97) {
+      arbor::ImageMarker marker(kMarker);
+      for (size_t at = 0; at < image.size(); at += split) {
+        marker.update(image.data() + at, std::min(split, image.size() - at));
+      }
+      assert(marker.found());
+    }
+    std::vector<uint8_t> other(5000, 0xA5);
+    const std::string longer = "ARBOR-IMAGE-BOARD:obsidian2";  // No NUL right after "obsidian".
+    memcpy(other.data() + 100, longer.c_str(), longer.size() + 1);
+    const std::string cut = "ARBOR-IMAGE-BOARD:obsidia";
+    memcpy(other.data() + 2000, cut.c_str(), cut.size() + 1);
+    arbor::ImageMarker miss(kMarker);
+    miss.update(other.data(), other.size());
+    assert(!miss.found());
+    arbor::ImageMarker mini("ARBOR-IMAGE-BOARD:mini");
+    mini.update(image.data(), image.size());
+    assert(!mini.found());
+  }
+  puts("PASS OTA board marker: found across every chunk split and after a partial match; a longer or cut marker is not a match");
 }

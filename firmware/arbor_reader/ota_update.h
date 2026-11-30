@@ -172,6 +172,46 @@ class OtaStream {
   const char *error_ = nullptr;
 };
 
+// Finds a fixed byte string (with its NUL) anywhere in a streamed image, across
+// chunk boundaries. Mini and obsidian share the C3 chip id, so the obsidian
+// OTA additionally requires its kImageBoardMarker in the image (KMP search,
+// so a 2 MB image costs one pass and no buffering).
+class ImageMarker {
+ public:
+  static constexpr size_t kMaxBytes = 48;
+
+  explicit ImageMarker(const char *marker) {
+    length_ = strlen(marker) + 1;  // The NUL too: "...:obsidian" must not match "...:obsidian2".
+    if (length_ > kMaxBytes) length_ = 0;
+    if (length_ == 0) return;
+    memcpy(marker_, marker, length_);
+    failure_[0] = 0;
+    for (size_t index = 1, k = 0; index < length_; ++index) {
+      while (k > 0 && marker_[index] != marker_[k]) k = failure_[k - 1];
+      if (marker_[index] == marker_[k]) ++k;
+      failure_[index] = static_cast<uint8_t>(k);
+    }
+  }
+
+  void update(const uint8_t *data, size_t size) {
+    for (size_t index = 0; index < size && !found_ && length_ > 0; ++index) {
+      const uint8_t byte = data[index];
+      while (matched_ > 0 && byte != marker_[matched_]) matched_ = failure_[matched_ - 1];
+      if (byte == marker_[matched_]) ++matched_;
+      if (matched_ == length_) found_ = true;
+    }
+  }
+
+  bool found() const { return found_; }
+
+ private:
+  uint8_t marker_[kMaxBytes] = {};
+  uint8_t failure_[kMaxBytes] = {};
+  size_t length_ = 0;
+  size_t matched_ = 0;
+  bool found_ = false;
+};
+
 // Decides when an image booted from OTA has proven itself. It must, within
 // kDeadlineMs of boot, accept a correctly signed controller message (Wi-Fi,
 // HTTP and the link key all work) while its NFC task is still running. If it

@@ -1,6 +1,6 @@
-# ARBOR reader firmware (ESP32 + PN532)
+# ARBOR reader firmware (ESP32 + PN532, ESP32-C3 + PN7160)
 
-One firmware for both ARBOR NFC readers. Version `1.9.1`.
+One firmware for the three ARBOR NFC reader boards. Version `1.9.1`.
 
 The studio builds the big reader. The mini was a development board.
 
@@ -8,8 +8,9 @@ The studio builds the big reader. The mini was a development board.
 |---|---|---|---|
 | Big | ESP32 DEVKITV1 30-pin (ESP32-D0WD-V3) + AITRIP PN532 V3 (ASIN `B09BTH8GGJ`) | `big` | `esp32:esp32:esp32` |
 | Mini | ESP32-C3 SuperMini + PN532 V3 | `mini` | `esp32:esp32:esp32c3:CDCOnBoot=cdc,FlashMode=dio,PartitionScheme=min_spiffs` |
+| Obsidian | OBSIDIAN v0.5.5 board: ESP32-C3-MINI-1 + NXP PN7160 (see [Obsidian](#obsidian)) | `obsidian` | the mini's FQBN, built with `-DARBOR_BOARD_OBSIDIAN=1` |
 
-The board is selected from the chip the sketch is compiled for (`board_profile.h`): pins, LED wiring and the default hostname follow automatically. The two chips use different CPU architectures, so each gets its own image; `tools/build.py` builds both, and OTA refuses an image built for the other chip.
+The board is selected from the chip the sketch is compiled for (`board_profile.h`), and on the ESP32-C3 by `ARBOR_BOARD_OBSIDIAN`: pins, LED wiring and the default hostname follow automatically. Each board gets its own image; `tools/build.py` builds all three, and OTA refuses an image built for another board. Mini and obsidian share a chip, so the obsidian image carries a board marker (`ARBOR-IMAGE-BOARD:obsidian`) that tells the two apart.
 
 The reader has no allowlist. It reports each badge to the Orange Pi controller, and the controller decides.
 
@@ -51,7 +52,7 @@ The reader has no allowlist. It reports each badge to the Orange Pi controller, 
    python3 reader_admin.py --config wifi-controller.json ota arbor-reader-1.9.1-big.bin
    ```
 
-   The tool checks the image's chip against the reader's board, uploads it, waits for the restart and reports `Verified` or `Rolled back`. While the image uploads (about 10–20 s) the reader cannot answer the controller, so the LEDs show the yellow fault blink.
+   The tool checks that the image is for the reader's board (the chip id, and on the ESP32-C3 the obsidian marker), uploads it, waits for the restart and reports `Verified` or `Rolled back`. While the image uploads (about 10–20 s) the reader cannot answer the controller, so the LEDs show the yellow fault blink.
 
 Re-pairing (provisioning a new link key over USB) clears the protocol latch.
 
@@ -92,6 +93,8 @@ The reader uses the reset pin first, then the power switch, whenever it finds SC
 - **Red flashes three times, then steady:** the controller denied this scan.
 - **Red, yellow, green chase, then all three on (1 s cycle, 10 s):** identify.
 - **Yellow blinking:** a fault: Wi-Fi failing, the reader down or restarting, no controller heartbeat for 3 s, a decision that never came, or an OTA upload in progress.
+
+The obsidian board shows the same patterns on its LED bar, and beeps for decisions (see [Obsidian](#obsidian)).
 
 A held badge produces one scan; it must leave the field before the same badge is scanned again. A decision counts only with a valid signature, a fresh counter and the matching scan ID, while the reader is healthy and the controller's last `ready:true` heartbeat is under 3 s old.
 
@@ -146,11 +149,11 @@ python3 tools/build.py
 python3 tools/build.py --out DIR mini
 ```
 
-`embed_web.py` is only needed after editing `web/index.html`. `build.py` builds both boards into `dist/<version>/`; with `--out DIR mini` it builds one board into DIR and leaves `dist/` untouched.
+`embed_web.py` is only needed after editing `web/index.html`. `build.py` builds all three boards into `dist/<version>/`; with `--out DIR mini` it builds one board into DIR and leaves `dist/` untouched.
 
 `build.py` checks that `web_ui.h` holds exactly `web/index.html`. It compares the decompressed page rather than the gzip bytes, which depend on the zlib build (the committed file doesn't match Linux's output, so `embed_web.py --check` fails there).
 
-`dist/<version>/arbor-reader-<version>-<board>.bin` is the application image, for OTA or for USB at `0x10000`. The big board uses the default layout (1.25 MB app slots; 1.9.1 uses 84%). The mini includes the HTTPS client for the gateway and uses the core's `min_spiffs` layout (1.875 MB app slots; 1.9.1 uses 69%): NVS, otadata, the first app slot and the core-dump area are at the same addresses as in the default layout, so moving to it keeps saved settings. A mini still on the default layout refuses the larger OTA image (`IMAGE_TOO_LARGE`) without harm; move it once over USB, writing `mini-partitions.bin` at `0x8000` together with the app at `0x10000`.
+`dist/<version>/arbor-reader-<version>-<board>.bin` is the application image, for OTA or for USB at `0x10000`. The big board uses the default layout (1.25 MB app slots; 1.9.1 uses 84%). The mini includes the HTTPS client for the gateway and uses the core's `min_spiffs` layout (1.875 MB app slots; 1.9.1 uses 69%): NVS, otadata, the first app slot and the core-dump area are at the same addresses as in the default layout, so moving to it keeps saved settings. A mini still on the default layout refuses the larger OTA image (`IMAGE_TOO_LARGE`) without harm; move it once over USB, writing `mini-partitions.bin` at `0x8000` together with the app at `0x10000`. The obsidian board uses the same `min_spiffs` layout as the mini.
 
 ## Flash
 
@@ -162,7 +165,7 @@ esptool --chip esp32 --port PORT erase-region 0xe000 0x2000
 esptool --chip esp32 --port PORT write-flash 0x10000 dist/1.9.1/arbor-reader-1.9.1-big.bin
 ```
 
-Erasing `otadata` matters once a reader has taken an OTA update: the bootloader may be starting the second slot, and a USB write to `0x10000` would otherwise be ignored. For the mini board use `--chip esp32c3`. `arborctl flash-esp32` (in `hardware/orange-pi-image/`) writes the app only and doesn't erase `otadata`, but `arborctl` isn't installed on the Pi in service; use `esptool` as above.
+Erasing `otadata` matters once a reader has taken an OTA update: the bootloader may be starting the second slot, and a USB write to `0x10000` would otherwise be ignored. For the mini board use `--chip esp32c3`; for the obsidian board see [Obsidian](#obsidian). `arborctl flash-esp32` (in `hardware/orange-pi-image/`) writes the app only and doesn't erase `otadata`, but `arborctl` isn't installed on the Pi in service; use `esptool` as above.
 
 The big board's USB auto-reset (DTR/RTS) also reboots it whenever its serial port is opened; keep USB as power only in normal operation. After flashing, wait about 5 s before opening the serial port: a reset during the PN532's wake-up can leave it holding the bus.
 
@@ -174,7 +177,124 @@ python3 provision.py --port /dev/cu.usbserial-0001 --ssid "Network name"
 python3 provision.py --port /dev/cu.usbserial-0001 --skip-wifi --hostname nfc-reader-2
 ```
 
-New Wi-Fi credentials are saved only after they connect; if they fail, the reader goes back to the saved network. The reader retries the saved network every 30 s and never waits for Wi-Fi to start NFC. A new hostname restarts the reader. Defaults: `nfc-reader` (big), `nfc-reader-mini` (mini). On the RIT network the DNS name comes from the device registration, so set the hostname to the registered name (the mini's is `minireaderarbor`).
+New Wi-Fi credentials are saved only after they connect; if they fail, the reader goes back to the saved network. The reader retries the saved network every 30 s and never waits for Wi-Fi to start NFC. A new hostname restarts the reader. Defaults: `nfc-reader` (big), `nfc-reader-mini` (mini), `obsidian-reader` (obsidian). On the RIT network the DNS name comes from the device registration, so set the hostname to the registered name (the mini's is `minireaderarbor`).
+
+## Obsidian
+
+The OBSIDIAN v0.5.5 board has an ESP32-C3-MINI-1 module, an NXP PN7160 NFC controller with a PCB antenna (I²C address `0x28`), a bar of ten WS2812B LEDs (D10–D19), a buzzer (BZ1), a Qwiic connector (J5), RESET (SW1) and BOOT (SW2) buttons, and a RUN/SVC slide switch (SW3). USB-C (J1) is its only power input and its programming port (native USB Serial/JTAG; there is no USB-UART bridge). It reaches the Pi like the big reader: the Pi's controller calls it over Wi-Fi (`/api/controller/*`). It reports `board: "obsidian"`, and its default hostname is `obsidian-reader`.
+
+SW3 and the USB source decide whether the ESP32 runs. Moving SW3 resets it.
+
+| USB source | SW3 | ESP32 |
+|---|---|---|
+| Default current (a laptop port) | RUN | Held in reset |
+| Default current | SVC | Runs in USB_LIMITED (service mode; see [Power rules](#power-rules)) |
+| 1.5 A or more | RUN | Runs normally; Qwiic power on |
+
+### Pin map
+
+| GPIO | Use |
+|---|---|
+| 0 | VSYS sense: ADC1_CH0 through a 220k/100k divider, VSYS = pin voltage × 3.2 |
+| 1 | WS2812B data, through the U13 level shifter to D10 (chain index 0) … D19 (index 9) |
+| 2 | Boot strap (10k pull-up), otherwise unused |
+| 3 | Qwiic SDA, left as an input |
+| 4 | PN7160 SDA |
+| 5 | PN7160 SCL |
+| 6 | USB_LIMITED input: HIGH on a default-current or unattached source, LOW on a 1.5 A or 3 A source |
+| 7 | PN7160 VEN (enable, active high, 100k pull-down) |
+| 8 | Boot strap (must read high at reset) and buzzer drive |
+| 9 | Boot strap and BOOT button (SW2) |
+| 10 | Qwiic SCL, left as an input |
+| 18, 19 | USB D−, D+ |
+| 20 | PN7160 IRQ (active high) |
+| 21 | UART TX, on the unfitted header J4 only |
+
+### Build
+
+The board is the mini's FQBN plus `-DARBOR_BOARD_OBSIDIAN=1`:
+
+```bash
+python3 tools/build.py obsidian
+python3 tools/build.py --out DIR obsidian
+```
+
+`build.py` passes the define through the core's `compiler.c.extra_flags` and `compiler.cpp.extra_flags` (one `--build-property` each). `build.extra_flags` stays as the core sets it, because it carries the C3's USB flags. By hand:
+
+```bash
+arduino-cli compile --fqbn esp32:esp32:esp32c3:CDCOnBoot=cdc,FlashMode=dio,PartitionScheme=min_spiffs \
+    --build-property compiler.c.extra_flags=-DARBOR_BOARD_OBSIDIAN=1 \
+    --build-property compiler.cpp.extra_flags=-DARBOR_BOARD_OBSIDIAN=1 .
+```
+
+`build.py` writes `arbor-reader-<version>-obsidian.bin`, `obsidian-bootloader.bin` and `obsidian-partitions.bin`. The board uses the mini's `min_spiffs` layout (1.875 MB app slots). The image holds the NUL-terminated marker `ARBOR-IMAGE-BOARD:obsidian`; `build.py` checks that the obsidian image has it and that the big and mini images don't. The obsidian firmware refuses an OTA image without the marker, and `reader_admin.py ota` refuses a mini image for an obsidian reader and an obsidian image for a mini, although both have chip id `0x0005`.
+
+### Flash
+
+Flash over USB-C. On a laptop port, set SW3 to SVC first: in RUN, a default-current port holds the ESP32 in reset. esptool resets the C3 into download mode over native USB. If it can't connect, force download mode: hold BOOT (SW2), tap RESET (SW1), release BOOT.
+
+A new board gets the bootloader, the partition table and the app:
+
+```bash
+esptool --chip esp32c3 --port PORT erase-region 0xe000 0x2000
+esptool --chip esp32c3 --port PORT write-flash 0x0 dist/1.9.1/obsidian-bootloader.bin 0x8000 dist/1.9.1/obsidian-partitions.bin 0x10000 dist/1.9.1/arbor-reader-1.9.1-obsidian.bin
+```
+
+The C3's bootloader goes at `0x0` (the big board's at `0x1000`). With `otadata` erased, the bootloader starts the app at `0x10000`, so `boot_app0.bin` isn't needed.
+
+A board that already runs ARBOR keeps its settings when only the app is written, as in [Flash](#flash):
+
+```bash
+(umask 077; esptool --chip esp32c3 --port PORT read-flash 0 0x400000 obsidian-backup.bin)
+esptool --chip esp32c3 --port PORT erase-region 0xe000 0x2000
+esptool --chip esp32c3 --port PORT write-flash 0x10000 dist/1.9.1/arbor-reader-1.9.1-obsidian.bin
+```
+
+Later updates go over the air: `python3 reader_admin.py --config wifi-controller.json ota arbor-reader-1.9.1-obsidian.bin`.
+
+### USB provisioning
+
+`provision.py` works as on the other boards (see [Wi-Fi and hostname provisioning](#wi-fi-and-hostname-provisioning)); the port is the board's native USB port.
+
+In USB_LIMITED (a laptop port with SW3 in SVC) Wi-Fi stays off. The reader saves the credentials without joining and prints `WIFI_CREDENTIALS_SAVED`, then `WIFI_SAVED_FOR_LATER reason=usb_limited`. `provision.py` then prints `RESULT_WIFI=saved_for_later` instead of `RESULT_IP=...` and goes on with `--link-key` and `--hostname`. `WIFI_CREDENTIALS_SAVE_FAILED` is still an error. On a 1.5 A source the reader starts in normal mode and joins the saved network.
+
+### Bring-up commands
+
+Steps 7, 8, 9 and 12 of the design report's bring-up plan (§7.3) have USB serial commands (115200 baud, one JSON line, like `{"type":"test_pn532_reset"}`). Each prints one line.
+
+| Step | Command | Output |
+|---|---|---|
+| 7. Power monitor | `{"type":"obsidian_power"}` | `OBSIDIAN_POWER result=pass\|fail vsys_v=<x.xx> vsys_state=normal\|warning\|fault pin_mv=<n> usb_limited=0\|1` |
+| 8. Light bar | `{"type":"obsidian_led_test","channels":20,"load":"field","hold_ms":3000}` | `OBSIDIAN_LED_TEST result=pass\|fail load=... cap=... requested=... lit=... hold_ms=...` |
+| 9. Buzzer | `{"type":"obsidian_beep"}` | `OBSIDIAN_BEEP result=pass\|fail hz=4000 duty_pct=50 ms=200` |
+| 12. NFC self-test | `{"type":"obsidian_selftest"}` | `OBSIDIAN_SELFTEST result=pass\|fail current_ma=<x.x> agc=<n> band=... txldo_v=3.3\|3.0 samples_ma=a,b,c baseline_ma=<x.x> baseline_agc=<n>` |
+
+- **Step 7:** `pass` means `vsys_state=normal` and `usb_limited=0`. Compare `vsys_v` with a multimeter on VSYS; at idle it should be at least 4.20 V.
+- **Step 8:** `load` is `field` (NFC field on), `buzzer` or `none`. The reader lights `channels` LED colour channels, clipped to the cap for that load (20 for `field`, 27 for `buzzer`, 30 for `none`, 0 in USB_LIMITED), and holds the load for `hold_ms` (100–10000 ms; at most 1000 ms with `buzzer`). Channels light in chain order: red, green, blue of D10, then D11, and so on. It fails in USB_LIMITED, or when the NFC field couldn't be started for `load=field`. Run it with `"channels":20,"load":"field"` and with `"channels":27,"load":"buzzer"`.
+- **Step 9:** one 200 ms beep at 4 kHz, 50% duty, with the NFC field off. In USB_LIMITED it prints `result=fail` with `reason=usb_limited` and stays silent.
+- **Step 12:** `pass` means `band=ok`. `current_ma` is the median of the three `samples_ma`. Then read a card. Add `"reset_baseline":true` after changing C34/C35: it clears the stored first-boot baseline and the 3.0 V TXLDO drop, measures again and stores the new baseline.
+
+| `band` | Driver current |
+|---|---|
+| `ok` | 150–245 mA |
+| `borderline` | 245–250 mA; TXLDO drops to 3.0 V |
+| `overload` | above 250 mA (a wrong part); TXLDO drops to 3.0 V |
+| `detuned` | 110–150 mA (about 5–15% less range) |
+| `severely_detuned` | below 110 mA (metal nearby or wrong parts) |
+| `unavailable` | no measurement |
+
+### Power rules
+
+- **USB_LIMITED** (GPIO6 HIGH) means a service-only power budget of about 57 mA. The reader keeps the NFC controller off (VEN low), turns the LEDs off (one all-zero frame, then GPIO1 held low), keeps Wi-Fi and BLE off, runs the CPU at 80 MHz and doesn't beep. It checks GPIO6 at boot and keeps watching it. `/api/status` and serial report USB_LIMITED as a fault, and the reader takes no badges. Once USB_LIMITED has been clear for 1 s, the reader restarts into normal mode.
+- **LED caps:** any non-zero colour channel counts as lit. At most 20 channels are lit with the NFC field on, 27 while the buzzer runs, 30 otherwise and 0 in USB_LIMITED. These are hard limits in the code; they keep VSYS within the 1028 mA budget.
+- **LED bar:** the green zone is D10–D12 (chain index 0–2), yellow D14–D15 (4–5) and red D17–D19 (7–9); D13 and D16 stay dark. Each zone shows what the big reader's LED of that colour shows (see [Access LEDs](#access-leds)).
+- **Buzzer:** 4 kHz at 50% duty, with the output inverted so GPIO8 idles high. It never sounds with the NFC field on: polling stops, the buzzer sounds, and the next poll waits at least 2 ms. No sound in USB_LIMITED. Approved: one 150 ms beep. Denied: two 80 ms beeps.
+- **VSYS:** GPIO0, the average of 16 readings × 3.2. 4.20 V or more is normal; 3.90–4.20 V is a warning (a limited input or a weak cable); below 3.90 V is a fault.
+- **Qwiic:** ARBOR doesn't use it. GPIO3 and GPIO10 stay inputs and are never driven.
+- **GPIO20** is the PN7160 IRQ and also the C3's UART0 RX, so UART0 RX is never enabled. The console is native USB (`CDCOnBoot=cdc`); `board_profile.h` refuses an obsidian build without it.
+- **GPIO8** is a boot strap that must read high at reset. The buzzer driver leaves it high at idle and through a reset.
+- **PN7160 setup at every boot:** CORE_RESET and CORE_INIT; PMU_CFG set to CFG2 with TXLDO at 3.3 V, then read back; DPC off; the TX current limiter is never written, so it stays at its default (on); the antenna self-test (median of three) against the baseline stored at first boot. A `borderline` or `overload` result drops TXLDO to 3.0 V, and the reader keeps 3.0 V on later boots until `reset_baseline`.
+- **Status:** `/api/status` and the signed controller state carry `device.obsidian`: `power` (`usb_limited`, `fault`, `vsys_v`, `vsys_state`, `cpu_mhz`), `nfc` (`txldo_v`, `self_test` with `current_ma`, `agc`, `band` and `samples_ma`, and the stored `baseline`), `led_bar` (`lit_channels`, `cap`) and `buzzer` (`beeps`). In USB_LIMITED, `pn532.fault` is `usb_limited`, and serial prints `OBSIDIAN_FAULT usb_limited=1 ...`.
 
 ## Changing the gateway's name or certificate
 
@@ -184,11 +304,11 @@ The mini reaches the Pi only at the URL and certificate compiled into it (`direc
 python3 tools/gateway_trust.py show
 ```
 
-**Expiry.** The released certificate expires on **2027-10-16** (22:15:42 UTC). The 3.3.12 core builds the C3's TLS library without date checks (`CONFIG_MBEDTLS_HAVE_TIME_DATE` is off; `mbedtls_x509_time_is_past` always returns 0), so a 1.9.1 mini will most likely keep connecting after that date. That has not been tried on a reader, and a later core may check dates, so replace the certificate before then. The Pi's own TLS check in `deploy/reader/install_setup.py` does check dates.
+**Expiry.** The released certificate expires on **2027-10-16** (22:15:42 UTC). The 3.3.12 core builds the C3's TLS library without date checks (`CONFIG_MBEDTLS_HAVE_TIME_DATE` is off; `mbedtls_x509_time_is_past` always returns 0), so 1.9.1 doesn't enforce that date. A later core may check dates, so replace the certificate before then. The Pi's own TLS check in `deploy/reader/install_setup.py` does check dates.
 
 `tools/gateway_trust.py` needs only `python3` and `openssl`. The private key is made on the Pi and stays there. Only the certificate, which is public, goes into the firmware.
 
-1. **Choose the name or address.** It must lead to the Pi on the network the mini uses. Either a DHCP reservation for the Pi plus a DNS name for it on the studio router (check with `ping` and the name from another device on the studio Wi-Fi before you flash), or, if the router can't add names, the Pi's reserved IPv4 address: give it to `new-cert` with `--ip` and use it in `write-header`'s URL, for example `--url https://192.168.1.20:18443/v1/poll`. The reader checks IP addresses in certificates too, but an address in the URL hasn't been tried on a reader yet. `--name` is still required either way: with no DNS entry, give any name (such as `arbor-gateway.studio.lan`), and use the IP URL rather than the name URL `new-cert` prints.
+1. **Choose the name or address.** It must lead to the Pi on the network the mini uses. Either a DHCP reservation for the Pi plus a DNS name for it on the studio router (check with `ping` and the name from another device on the studio Wi-Fi before you flash), or, if the router can't add names, the Pi's reserved IPv4 address: give it to `new-cert` with `--ip` and use it in `write-header`'s URL, for example `--url https://192.168.1.20:18443/v1/poll`. The reader checks IP addresses in certificates too. `--name` is still required either way: with no DNS entry, give any name (such as `arbor-gateway.studio.lan`), and use the IP URL rather than the name URL `new-cert` prints.
 
 2. **On the Pi, make the key and certificate.** Run this as `orangepi` (not root), into a new folder. It refuses to overwrite existing files, so the running gateway's files are safe.
 
@@ -240,7 +360,7 @@ python3 tools/gateway_trust.py show
 python3 tools/gateway_trust.py write-header --cert new.crt --also-trust old.crt --url https://arbor.device.rit.edu:18443/v1/poll
 ```
 
-The reader then accepts either certificate. Both must cover the URL's host; the tool refuses one that doesn't. This has not been tried on a reader yet. It relies on the core parsing every certificate in `kDirectGatewayCa` (`mbedtls_x509_crt_parse` in `setCACert`).
+The reader then accepts either certificate. Both must cover the URL's host; the tool refuses one that doesn't. The core parses every certificate in `kDirectGatewayCa` (`mbedtls_x509_crt_parse` in `setCACert`).
 
 Moving the gateway to another ARBOR website is a separate change on the Pi; see [Moving the gateway to another ARBOR site](../../deploy/reader/README.md#moving-the-gateway-to-another-arbor-site) (`deploy/reader/move_gateway.py`).
 

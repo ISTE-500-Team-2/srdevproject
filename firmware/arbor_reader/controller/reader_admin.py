@@ -14,6 +14,12 @@ checks the signature, board, chip and SHA-256 before switching, restarts, and
 keeps the new image only after it accepts a signed controller message within
 five minutes (the running controller sends one every second); otherwise it
 returns to the previous image on its own. This tool waits and reports which.
+
+Before uploading, the tool checks that the image is for the reader's board
+(device.board in its state). The chip id tells big (ESP32) from the ESP32-C3
+boards; mini and obsidian share a chip, so an image holding the marker
+ARBOR-IMAGE-BOARD:obsidian is an obsidian image and any other C3 image is a
+mini image. A file name from tools/build.py must name the same board.
 """
 from __future__ import annotations
 
@@ -27,8 +33,12 @@ import time
 
 from wifi_controller import BridgeError, ReaderClient, body_json
 
-CHIP_IDS = {'big': 0x0000, 'mini': 0x0005}
-SLOT_BYTES = {'big': 0x140000, 'mini': 0x1E0000}  # The mini uses the min_spiffs layout.
+CHIP_IDS = {'big': 0x0000, 'mini': 0x0005, 'obsidian': 0x0005}
+# The mini and obsidian use the min_spiffs layout.
+SLOT_BYTES = {'big': 0x140000, 'mini': 0x1E0000, 'obsidian': 0x1E0000}
+# Only an obsidian image carries this (NUL-terminated); its firmware refuses an image without it.
+OBSIDIAN_MARKER = b'ARBOR-IMAGE-BOARD:obsidian\0'
+FILE_NAME = re.compile(r'arbor-reader-([0-9A-Za-z.+-]{1,31})-(big|mini|obsidian)\.bin')
 
 
 def client_from_config(path):
@@ -48,9 +58,24 @@ def image_info(image, path):
     chip = image[12] | (image[13] << 8)
     if int.from_bytes(image[32:36], 'little') != 0xABCD5432:
         raise SystemExit('Image has no application descriptor')
-    match = re.fullmatch(r'arbor-reader-([0-9A-Za-z.+-]{1,31})-(?:big|mini)\.bin', Path(path).name)
+    match = FILE_NAME.fullmatch(Path(path).name)
     version = match.group(1) if match else image[48:80].split(b'\0', 1)[0].decode('ascii', 'replace') or 'unknown'
     return chip, version
+
+
+def image_board(image, chip, path):
+    """Returns the board an image was built for (None for an unknown chip).
+
+    The marker decides first, because mini and obsidian share chip id 0x0005.
+    A tools/build.py file name that names another board is refused."""
+    if OBSIDIAN_MARKER in image:
+        board = 'obsidian'
+    else:
+        board = {0x0000: 'big', 0x0005: 'mini'}.get(chip)
+    match = FILE_NAME.fullmatch(Path(path).name)
+    if match and match.group(2) != board:
+        raise SystemExit(f'The file name says {match.group(2)!r}, but the image is for the {board!r} board')
+    return board
 
 
 def send_command(reader, state, message, attempts=3):
@@ -70,12 +95,15 @@ def send_command(reader, state, message, attempts=3):
 def ota(reader, image_path, wait_seconds):
     image = Path(image_path).read_bytes()
     chip, version = image_info(image, image_path)
+    built_for = image_board(image, chip, image_path)
     state = reader.state()
     if reader.protocol != 2:
         raise SystemExit(f"Reader firmware {state.get('version')} has no OTA; flash 1.9+ over USB first")
     board = (state.get('device') or {}).get('board')
     if CHIP_IDS.get(board) != chip:
         raise SystemExit(f'Image is for chip id {chip:#06x}; the reader is the {board!r} board')
+    if built_for != board:
+        raise SystemExit(f'Image is for the {built_for!r} board; the reader is the {board!r} board')
     if len(image) > SLOT_BYTES[board]:
         raise SystemExit(f'Image is {len(image)} bytes; the OTA slot holds {SLOT_BYTES[board]}')
     if (state.get('device') or {}).get('ota', {}).get('pending_verify'):

@@ -1,15 +1,23 @@
 #!/usr/bin/env python3
 """Build the reader firmware for every board from this one source tree.
 
-  python3 tools/build.py            # both boards
+  python3 tools/build.py            # every board: big, mini, obsidian
   python3 tools/build.py big        # one board
   python3 tools/build.py --out DIR mini   # write to DIR instead of dist/<version>/
 
 Writes dist/<version>/ (or --out DIR):
   arbor-reader-<version>-<board>.bin   application image (OTA, or USB at 0x10000)
-  <board>-bootloader.bin, <board>-partitions.bin (only for a blank chip)
-  SHA256SUMS
+  <board>-bootloader.bin (USB at 0x1000 on big, 0x0 on mini and obsidian),
+  <board>-partitions.bin (USB at 0x8000); both only for a blank chip
+  SHA256SUMS (every *.bin in the folder, sorted by name)
 Set ARDUINO_CLI to the arduino-cli to use (default: arduino-cli on PATH).
+
+The obsidian board uses the mini's chip (ESP32-C3) and partition layout; it is
+selected with -DARBOR_BOARD_OBSIDIAN=1, passed through the core's empty
+compiler.c/cpp.extra_flags properties (build.extra_flags carries the core's own
+USB flags and is left alone). Its image carries the NUL-terminated marker
+"ARBOR-IMAGE-BOARD:obsidian", which OTA tools use to tell it from a mini image;
+the build checks that the obsidian image has it and the others don't.
 """
 from __future__ import annotations
 
@@ -30,9 +38,16 @@ BOARDS = {
     # default 1.25 MB app slots: it uses the core's min_spiffs layout (two
     # 1.875 MB slots; NVS, otadata and app0 stay where they were).
     "mini": "esp32:esp32:esp32c3:CDCOnBoot=cdc,FlashMode=dio,PartitionScheme=min_spiffs",
+    "obsidian": "esp32:esp32:esp32c3:CDCOnBoot=cdc,FlashMode=dio,PartitionScheme=min_spiffs",
 }
-CHIP_IDS = {"big": 0x0000, "mini": 0x0005}
-SLOT_BYTES = {"big": 0x140000, "mini": 0x1E0000}
+BUILD_PROPERTIES = {
+    "obsidian": ["compiler.c.extra_flags=-DARBOR_BOARD_OBSIDIAN=1",
+                 "compiler.cpp.extra_flags=-DARBOR_BOARD_OBSIDIAN=1"],
+}
+CHIP_IDS = {"big": 0x0000, "mini": 0x0005, "obsidian": 0x0005}
+SLOT_BYTES = {"big": 0x140000, "mini": 0x1E0000, "obsidian": 0x1E0000}
+# Mini and obsidian share a chip id; only the obsidian image carries this.
+BOARD_MARKER = b"ARBOR-IMAGE-BOARD:obsidian"
 
 
 def version() -> str:
@@ -84,11 +99,16 @@ def main(argv: list[str]) -> int:
     sums = []
     for board in boards:
         out = ROOT / "build" / board
-        subprocess.run([cli, "compile", "--fqbn", BOARDS[board], "--warnings", "all",
+        properties = [arg for prop in BUILD_PROPERTIES.get(board, []) for arg in ("--build-property", prop)]
+        subprocess.run([cli, "compile", "--fqbn", BOARDS[board], "--warnings", "all", *properties,
                         "--output-dir", str(out), str(ROOT)], check=True)
         app = (out / "arbor_reader.ino.bin").read_bytes()
         if app[0] != 0xE9 or (app[12] | app[13] << 8) != CHIP_IDS[board]:
             raise SystemExit(f"{board}: built image has the wrong chip id")
+        if board == "obsidian" and BOARD_MARKER + b"\0" not in app:
+            raise SystemExit(f"{board}: built image has no {BOARD_MARKER.decode()} marker")
+        if board != "obsidian" and BOARD_MARKER in app:
+            raise SystemExit(f"{board}: built image carries the obsidian board marker")
         if len(app) > SLOT_BYTES[board]:
             raise SystemExit(f"{board}: {len(app)} bytes does not fit the {SLOT_BYTES[board]}-byte OTA slot")
         files = {
