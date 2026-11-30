@@ -91,6 +91,8 @@ flowchart LR
 | | Case | 3D-printed, version 13, in [`hardware/case/orange-pi/`](../hardware/case/README.md#orange-pi-gateway-orange-pi) |
 | | Screen and keyboard, for the first start | Any HDMI screen with a standard HDMI cable (the board has a full-size HDMI port, so no micro-HDMI adapter), and a USB keyboard |
 
+<img src="assets/hardware/parts/orange-pi-4-pro-ports.jpg" width="560" alt="Orange Pi 4 Pro ports and connectors">
+
 ### Cards
 
 Any ISO 14443A card or tag works: the cards and fobs that come with the PN532, MIFARE Classic cards, and NTAG or Ultralight stickers. The reader only reads the card's ID and never writes to it.
@@ -385,6 +387,12 @@ Obsidian is the team's own reader circuit board: one assembled board in place of
 - a RUN/SVC slide switch.
 
 It runs the same reader firmware, built for this board, and connects to the Pi like the ESP32 reader. §6 to §8 apply to it as written. §9 marks the rows that apply to only one kind of reader.
+
+<img src="assets/hardware/obsidian/obsidian-top.png" width="620" alt="Obsidian v0.5.5, top view">
+
+From the top: the LED bar runs from D19 at the left to D10 next to the USB-C port. SW1 (RESET) and SW2 (BOOT) sit just right of the bar, the buzzer (BZ1) is at the top right, and the RUN/SVC switch is on the right edge. The antenna fills the bottom left, and the labelled test pads (VSYS, VBUS, SDA, SCL, BOOT, RST) are on the right.
+
+<img src="assets/hardware/obsidian/obsidian-angled.png" width="560" alt="Obsidian v0.5.5, angled view">
 
 Everything needed to order it is in [`hardware/obsidian/v0.5.5-order-package/`](../hardware/obsidian/v0.5.5-order-package/):
 
