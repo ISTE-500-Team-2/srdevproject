@@ -11,9 +11,9 @@ the studio’s domain, a sponsor-owned hosting account and someone authorized to
 approve member data and business policies. Work through one numbered section at a
 time. Do not invite members until the launch checklist passes.
 
-This guide adds a **new, standalone installation**. The team’s RIT/RLES server
-remains separate. Nothing here transfers existing records or changes the live
-site automatically. The guide and templates require a real server rehearsal
+This guide sets up a **new, standalone installation** with a fresh database. The
+team's RIT server only ever held test and demonstration data, so nothing is moved
+from it. The guide and templates require a real server rehearsal
 before being treated as a completed production handoff.
 
 ## 1. Choose your route
@@ -27,7 +27,6 @@ before being treated as a completed production handoff.
   Ubuntu VM with a stable public IPv4 address, can use the same steps beginning at
   section 3. The provider must allow inbound 80/443 and outbound HTTPS/email API
   traffic. Static-site-only hosting cannot run this database-backed application.
-- **Keep using RLES:** stop here and use the [team access guide](rles-team-quick-start.md).
   Coordinate a supported long-term owner before the school environment ends.
 
 A reasonable **starting size**, not a load-tested capacity guarantee, is 2 CPUs,
@@ -222,15 +221,17 @@ bash docs/hosting/arbor.sh initialize-new
 
 Read the message, then type `CREATE NEW DATABASE` only if this is the intended empty
 installation. The helper refuses a database with public tables. It applies the
-base schema and versioned migrations, but **does not load sample users or business
-records**. The base DDL contains destructive statements; never run it directly over
+base schema and versioned migrations. It loads **no member accounts**, but the
+migrations do add starting plans and prices, studios, equipment, the terms of
+service, certifications, class templates, and roles and permissions. Review all of
+them before launch (see the [Database Overview](SPONSOR-DATABASE-OVERVIEW.md)). The base DDL contains destructive statements; never run it directly over
 an existing database.
 
-### Path B — move or recover existing records
+### Path B — recover this installation from a backup
 
-**Do not initialize a new schema first.** Have the current authorized operator
-provide a verified PostgreSQL 16 custom-format backup and the matching release
-and migration history. Inventory any separately stored files/integration keys too;
+**Do not initialize a new schema first.** Use a verified PostgreSQL 16
+custom-format backup of this installation (from `arbor.sh backup`) and the
+matching release and migration history. Inventory any separately stored files/integration keys too;
 a database archive is not a backup of every external system.
 
 Transfer the archive privately into `.sponsor-backups/` on the new server. Set its
@@ -242,7 +243,7 @@ bash docs/hosting/arbor.sh restore-new .sponsor-backups/verified-transfer.dump
 
 Type `RESTORE NEW DATABASE` only for the intended empty database. A failed restore
 may leave a partial schema: **do not rerun initialization or delete volumes**.
-Keep the source intact and ask the operator to investigate a fresh recovery target.
+Keep the backup file intact and investigate using a fresh, empty recovery target.
 
 Have the team verify member counts, memberships, policies, certifications and
 latest transactions against the source. If the reviewed release requires new
@@ -428,8 +429,7 @@ release and its database compatibility/rollback notes first.
 
 Never use `docker compose down -v`, delete database volumes, run demo seed scripts,
 or run the legacy create scripts as troubleshooting. Keep the previous image until
-acceptance. The current RLES GitHub release workflow is separate from this manual
-sponsor setup; configuring its secrets is not required by this guide.
+acceptance.
 
 ## 13. If something goes wrong
 
