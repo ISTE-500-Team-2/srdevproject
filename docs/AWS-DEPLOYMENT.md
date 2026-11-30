@@ -126,6 +126,7 @@ This section is for AI agents setting up or running ARBOR on AWS. The rules in [
 
 - Keys come from the person: either they run `AWS_PROFILE=arbor-agent npm run aws -- secret BREVO_API_KEY` in their own terminal and paste it at the hidden prompt, or they save it in a plain-text file and you run `npm run aws -- secret BREVO_API_KEY < file`. Never put a key on a command line, in the settings file, in the chat or in a commit. Offer to delete the key file afterwards.
 - Keep `DatabaseSetup` `new`. The RIT server only held demonstration data, so nothing is moved from it.
+- Once members have signed up, the database holds their names, email addresses, payments and signatures. When you query it (`sudo arbor psql`), report counts and record IDs, not member details, and don't paste its output into the chat, a commit or a support message. If someone needs a member's details, tell the person where to find them in ARBOR's own screens.
 
 ### Only with the person's explicit go-ahead
 
