@@ -6,7 +6,7 @@ The studio builds the big reader. The mini was a development board.
 
 | Board | Hardware | `board` id | FQBN |
 |---|---|---|---|
-| Big | ESP32-D0WD-V3 DevKitC + AITRIP PN532 V3 (ASIN `B09BTH8GGJ`) | `big` | `esp32:esp32:esp32` |
+| Big | ESP32 DEVKITV1 30-pin (ESP32-D0WD-V3) + AITRIP PN532 V3 (ASIN `B09BTH8GGJ`) | `big` | `esp32:esp32:esp32` |
 | Mini | ESP32-C3 SuperMini + PN532 V3 | `mini` | `esp32:esp32:esp32c3:CDCOnBoot=cdc,FlashMode=dio,PartitionScheme=min_spiffs` |
 
 The board is selected from the chip the sketch is compiled for (`board_profile.h`): pins, LED wiring and the default hostname follow automatically. The two chips use different CPU architectures, so each gets its own image; `tools/build.py` builds both, and OTA refuses an image built for the other chip.

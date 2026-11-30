@@ -298,7 +298,7 @@ Switch Stripe to **Test mode**. Under **Developers → Webhooks → Add endpoint
 
 The Orange Pi gateway and the readers move with a tool: [HARDWARE-GUIDE.md, Moving the readers and gateway to the studio](HARDWARE-GUIDE.md#moving-the-readers-and-gateway-to-the-studio). In short, on the Pi `move_gateway.py apply`, with `--to` set to the stack's **SiteUrl**, points every reader's controller at this site. Nothing needs saving here for the readers.
 
-The new database doesn't know the readers yet, so first create what they belong to: machines under **Equipment** in the staff workspace, rooms as in [§7](#7-the-studio-database) (the `Collaboratory` building is already there); then add each reader in the website (with its old ID and a reason), give the Pi its new secret with `move_gateway.py reader` (the hardware guide's step 4), finish the move, and only then enroll members' cards.
+The new database doesn't know the readers yet, so first create what they belong to: machines under **Equipment** in the staff workspace, rooms as in [§7](#7-the-studio-database) (the `Collaboratory` building is already there); then add each reader in the website (with its old ID and a reason), give the Pi its new secret with `move_gateway.py reader` (the hardware guide's step 5), finish the move, and only then enroll members' cards.
 
 ## 10. First administrator
 
@@ -411,7 +411,7 @@ Optional extras: Multi-AZ database (**DatabaseMultiAz**) about +$14; Route 53 ho
 | The site goes down right after a key was saved (the restart reports an error, or the "no healthy app server" alarm arrives) | The app won't start with a malformed key. The tool checks most keys before saving them, but not values edited by hand in **Secrets Manager**. `npm run aws -- server logs 50` names the key; save the right value again. To switch an integration off instead: for email, first set **EmailEnabled** `false` in a stack update, then clear the provider's key; for Stripe, clear `STRIPE_TEST_SECRET_KEY` first, then `STRIPE_STUDIO_WEBHOOK_SECRET`. The server retries every few seconds and picks it up; then `npm run aws -- status`. If the tool printed *Saved* and then said there's no healthy app server, the new value is already saved: wait a few minutes for the app to retry or for AWS to start a replacement server, then check `status` again; if it stays down, look at the app logs and the stack's **Events** |
 | SendGrid webhook 401 | Verification key in `SENDGRID_WEBHOOK_PUBLIC_KEY` doesn't match the one SendGrid shows |
 | Stripe webhook 400 `INVALID_SIGNATURE` | `whsec_` from a different endpoint |
-| Readers stopped after the move | The Pi still points at the RIT server, or the readers weren't added again on the new site ([HARDWARE-GUIDE.md](HARDWARE-GUIDE.md#moving-the-readers-and-gateway-to-the-studio), step 4) |
+| Readers stopped after the move | The Pi still points at the RIT server, or the readers weren't added again on the new site ([HARDWARE-GUIDE.md](HARDWARE-GUIDE.md#moving-the-readers-and-gateway-to-the-studio), step 5) |
 | CodeBuild fails at `VERSION.txt is missing` | Upload a package made by `scripts/package-source.sh`, not a GitHub download |
 
 More app-level troubleshooting: [BACKEND-GUIDE.md §15](BACKEND-GUIDE.md#15-troubleshooting).

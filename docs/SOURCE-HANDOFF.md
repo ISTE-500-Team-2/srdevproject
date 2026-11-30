@@ -28,7 +28,7 @@ The same commit is on GitHub at https://github.com/ISTE-500-Team-2/srdevproject.
 | `docs/hosting/` | Single-server alternative: Docker Compose, Caddy, `arbor.sh` helper | [SPONSOR-HANDOFF.md](SPONSOR-HANDOFF.md) |
 | `deploy/` | RIT server release tooling; `deploy/reader/` is the Orange Pi gateway code | [BACKEND-GUIDE.md §13](BACKEND-GUIDE.md#13-production-deployment-rles-server) |
 | `firmware/arbor_reader/` | Reader firmware 1.9.1 with prebuilt images in `dist/1.9.1/` | [HARDWARE-GUIDE.md](HARDWARE-GUIDE.md) |
-| `hardware/orange-pi-image/` | Earlier Orange Pi image build and kiosk (not what the current Pi runs) | [HARDWARE-GUIDE.md §6](HARDWARE-GUIDE.md#6-orange-pi-gateway) |
+| `hardware/orange-pi-image/` | Earlier Orange Pi image build and kiosk. The Pi in service wasn't built from it | — |
 | `docs/` | All documentation, acceptance records, printable guides in `docs/print/` | — |
 | `.github/workflows/` | Automated tests that run on every change | [BACKEND-GUIDE.md §9](BACKEND-GUIDE.md#9-testing-and-ci) |
 
