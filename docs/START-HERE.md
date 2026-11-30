@@ -40,5 +40,7 @@ Then open **http://localhost:8081** on that Mac. If the MVC session's forwarding
 - [Primary workflow verification](PRIMARY-VERIFICATION.md)
 - [Detailed team handoff](TEAM-HANDOFF.md)
 - [Requirements and testing evidence](REQUIREMENTS-TRACEABILITY.md)
+- [Database overview for the studio](SPONSOR-DATABASE-OVERVIEW.md) ([PDF](print/ARBOR-Database-Overview.pdf), [Word](print/ARBOR-Database-Overview.docx))
+- [Database guide for engineers](ENGINEER-DATABASE-OVERVIEW.md) ([PDF](print/ARBOR-Engineer-Database-Overview.pdf), [Word](print/ARBOR-Engineer-Database-Overview.docx))
 
 The current team database, the original React-only branch and the rollback VM are preserved. This package includes the MVC foundation, primary membership/staff-access workflows and the equipment-reservation slice. It is not completion of every secondary feature or sponsor approval of the operating rules.
