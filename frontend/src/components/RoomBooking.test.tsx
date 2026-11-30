@@ -23,6 +23,7 @@ beforeEach(()=>{
 afterEach(()=>{cleanup();vi.clearAllMocks();});
 async function mount(){await act(async()=>{render(<MemoryRouter><RoomBooking onBooked={booked}/></MemoryRouter>);});}
 const tomorrow=()=>{const d=new Date();d.setDate(d.getDate()+1);return d;};
+// The calendar opens on the current month, so on a month's last day tomorrow is a page ahead.
 async function chooseTomorrowAt2(){
  clickCalendarDay(screen,calendarDayName(tomorrow()));
  fireEvent.change(screen.getByLabelText('Start time'),{target:{value:'14:00'}});

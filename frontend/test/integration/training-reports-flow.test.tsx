@@ -193,7 +193,7 @@ test("staff card assignment, revocation and timed override UI save audited recor
   );
   await user.click(await screen.findByRole("option", { name: /Jordan Demo/ }));
   void member;
-  await user.click(await screen.findByRole("button", { name: "Enter a card ID manually" }));
+  await user.click(await screen.findByRole("button", { name: /Type the card ID instead/ }));
   await user.type(screen.getByLabelText("NFC card ID"), "04:A1:B2:C3:D4:E5:F6");
   await user.type(screen.getByLabelText("Card label"), "UI test card");
   await user.type(
