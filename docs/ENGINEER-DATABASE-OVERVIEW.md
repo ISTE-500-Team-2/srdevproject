@@ -2,17 +2,17 @@
 
 **Team Arbor · Database maintainer and engineer guide**
 
-The database is a record system that manages The Collaboratory's member site and staff workspace. This engineer's edition is for the team and focuses on database structure, integrity, maintenance, and recovery. It is separate from the plain-language Database Overview for Steph.
+The database is a record system that manages The Collaboratory's member site and staff workspace. This engineer's edition is for the team and focuses on database structure, integrity, maintenance, and recovery. It is separate from the plain-language Database Overview for the studio (`docs/SPONSOR-DATABASE-OVERVIEW.md`).
 
-Source references: `main` at `e03fce49` (original engineer review); AWS handoff `handoff-01-6ac8ba61` (For the team).
-
-Revised November 29, 2026. AWS commands and the selected release must be checked against the deployment guide before launch.
+Checked against `main` on November 30, 2026, which has 79 migration files. Recheck the selected release before launch.
 
 ## Backbone of the database
 
 The database uses PostgreSQL 16, which connects member accounts to memberships, payments, reservations, training, waivers, and activity. The backend checks the member's records when a user books equipment or requests access. Authenticated reader requests also go through the application and use the same database connection pool.
 
-The studio's hosting configuration uses Amazon RDS for PostgreSQL on AWS. The database is on a private network and is not directly accessible from the internet. Its storage is encrypted, and the application uses an encrypted database connection that verifies the server. The web application uses HTTPS to secure communication between users and the application. Database credentials are stored in AWS Secrets Manager, and automated backups are maintained separately from the running database.
+The hosting template in this repository (`docs/hosting/compose.yml`) runs everything on one server with Docker Compose. PostgreSQL runs on a private container network and stores its data in a persistent Docker volume; its port is not published to the internet. Caddy serves the site over HTTPS and forwards requests to the application. Private settings and keys are kept in `.sponsor-secrets/` on the server, and manual database archives are written to `.sponsor-backups/`.
+
+The studio plans to host on AWS. The AWS setup is not in this repository yet, so this guide describes the template above. Update the hosting, operating, and recovery sections when the AWS setup is added.
 
 ## What staff can do with these records
 
@@ -48,9 +48,9 @@ One account can have many memberships, payments, reservations, signatures, and v
 
 **Transactions and retries.** Related writes can commit together or roll back together. For example, membership issuance can save the entitlement, payment, and audit entry as one operation. Request identifiers and stored payment-provider event identifiers help prevent duplicate processing in the workflows that use them. Revision fields detect stale edits in supported workflows.
 
-**Account access.** The application checks account authentication, permissions, and record ownership. Role assignments are retrieved from the database, and permissions come from the user's roles. New passwords are stored using bcrypt hashing, and database workflows use parameterized queries. The AWS database is not publicly accessible, and the database engineer must protect the configuration, secrets, and backups.
+**Account access.** The application checks account authentication, permissions, and record ownership. Role assignments are retrieved from the database, and permissions come from the user's roles. New passwords are stored using bcrypt hashing, and database workflows use parameterized queries. The database is not reachable from the internet, and the database engineer must protect the server, secret files, and backups.
 
-**History.** Business actions produce audit entries. The database captures change metadata on covered tables and rejects ordinary updates and deletions of audit entries. However, the application connects as the database owner on AWS, so its database account has enough privileges to modify these protections. The audit triggers protect against ordinary writes and mistakes, not against someone with control of that account or the server. Signatures and policy versions are retained separately; a signature alone does not guarantee an earlier signing-time document can be reconstructed if no copy was stored.
+**History.** Business actions produce audit entries. The database captures change metadata on covered tables and rejects ordinary updates and deletions of audit entries. However, in the hosting template the application connects as `arbor`, the account the PostgreSQL container creates as its superuser, so it has enough privileges to modify these protections. The audit triggers protect against ordinary writes and mistakes, not against someone with control of that account or the server. Signatures and policy versions are retained separately; a signature alone does not guarantee an earlier signing-time document can be reconstructed if no copy was stored.
 
 **Truncation.** Almost every application table refuses `TRUNCATE`, not just audit tables. Database engineers must use `DELETE` for permitted cleanup, respecting foreign keys and audit protections. Audit entries remain protected from ordinary deletion.
 
@@ -58,13 +58,22 @@ One account can have many memberships, payments, reservations, signatures, and v
 
 ## Operating the database
 
-This guide covers database responsibilities for the studio's AWS installation. For the complete AWS setup, deployment, backup, recovery, and update procedures, use `docs/AWS-DEPLOYMENT.md` in the reviewed handoff. Record the environment, account, region, responsible engineer, support contact, and release commit. Keep credentials and member data out of support messages.
+This section covers database responsibilities for the hosting template. The complete setup, backup, recovery, and update procedures are in `docs/SPONSOR-HANDOFF.md`; run every command below from the repository root on the server. Record the server, responsible engineer, support contact, and release commit. Keep credentials and member data out of support messages.
 
 ### Start a new installation
 
 The studio is starting with a fresh database. The previous RIT servers held only test and demonstration data, so there are no existing member records to transfer.
 
-Follow AWS-DEPLOYMENT §7 for installation. The base schema and migrations establish the database without sample member accounts. The legacy schema script contains destructive statements; do not run it directly against existing data.
+Follow SPONSOR-HANDOFF §6, Path A:
+
+```sh
+bash docs/hosting/arbor.sh check
+bash docs/hosting/arbor.sh build
+bash docs/hosting/arbor.sh start-db
+bash docs/hosting/arbor.sh initialize-new
+```
+
+`initialize-new` asks you to type `CREATE NEW DATABASE` and refuses a database that already has tables. It applies the base schema and every migration without sample member accounts. The base schema script contains destructive statements; never run it directly against existing data.
 
 A fresh installation includes the following starting business data:
 
@@ -75,47 +84,55 @@ A fresh installation includes the following starting business data:
 
 The studio must review all starting records, prices, terms, roles, and training requirements before launch. Equipment waivers are not supplied, and there are no rooms initially. The database engineer must add the required rooms before they can be booked or used for classes. Studio rates are pre-filled ($350, $750, $1,200). An administrator confirms the rate and sets a cancellation policy to open each studio. Adding or renaming studios requires a database change.
 
-Follow AWS-DEPLOYMENT §16 for launch checks. Verify the database is healthy and that the member and staff workflows use the expected records before inviting users.
+Follow SPONSOR-HANDOFF §10 for launch checks. Verify the database is healthy and that the member and staff workflows use the expected records before inviting users.
 
 ### Approve the first administrator
 
-Follow AWS-DEPLOYMENT §10 for first-administrator setup. The AWS command referenced there is:
+Follow SPONSOR-HANDOFF §8. The person registers and confirms their email first, then:
 
 ```sh
-npm run aws -- server promote-owner <email>
+bash docs/hosting/arbor.sh promote-owner <email>
 ```
 
-No typed approval phrase is required. Verify the intended account before promotion. This bootstrap is only for a new database without an active administrator; later role changes belong in the application.
+Type `APPROVE FIRST ADMIN` when asked. The helper only promotes an active, confirmed account. Verify the intended account before promotion. This bootstrap is only for a new database without an active administrator; later role changes belong in the application, and a restored database keeps its existing administrators.
 
 ## Recovery and updates
 
 ### Back up and rehearse recovery
 
-For backup and restoration procedures, follow the AWS deployment guide, including AWS-DEPLOYMENT §12 for recovery. Amazon RDS maintains daily backups and supports point-in-time recovery within the available 14-day retention window. The deployment workflow also takes snapshots before database changes.
+Follow SPONSOR-HANDOFF §11.
 
-Manual snapshots and snapshots taken before database replacement or removal remain until deleted. By default, backups stay in the same AWS account and region. Protect access to them because they contain member data. Decide whether additional copies in a separate AWS account or region are needed.
+```sh
+bash docs/hosting/arbor.sh backup
+```
 
-Assign a database engineer to monitor backups, agree on retention and acceptable data-loss and recovery-time targets, and practice restores. Keep the source package for each release whose backups are retained, and record the matching release with each manual snapshot.
+This writes a custom-format `pg_dump` archive to `.sponsor-backups/` and checks that PostgreSQL can read it. It does not test a restore, and the template does not schedule backups: assign someone to run or automate them on the agreed schedule. Copy each archive to a private, encrypted, off-server location, because the Docker volume does not survive losing the server. Protect access to archives because they contain member data. Also keep private copies of the environment file, the secret files, and the release commit.
 
-A restore creates a new database; writes made after the selected recovery point will not be present. Rehearse using a compatible release in an isolated environment with email and hardware integrations disabled. Never rehearse by overwriting the only working database.
+Agree retention and acceptable data-loss and recovery-time targets with the studio, and practice restores. Keep the source for each release whose backups are retained, and record the matching release with each archive.
 
-Check member records, memberships, recent transactions, permissions, waivers and signed-copy retrieval, and migration history. Record the snapshot or recovery point, release, latest recovered transaction, engineer, date, and outcome.
+A restore loads an archive into a new, empty database; writes made after the archive was taken will not be present. Rehearse on a separate server with an empty database and with email and hardware integrations disabled:
+
+```sh
+bash docs/hosting/arbor.sh restore-new .sponsor-backups/<archive>.dump
+```
+
+Type `RESTORE NEW DATABASE` when asked. If a restore fails, do not rerun initialization or delete volumes. Never rehearse by overwriting the only working database.
+
+Check member records, memberships, recent transactions, permissions, waivers and signed-copy retrieval, and migration history. Record the archive, release, latest recovered transaction, engineer, date, and outcome.
 
 ### Apply a reviewed update
 
-Follow AWS-DEPLOYMENT §11 for the reviewed update and release rollback procedures. AWS updates do not take the site down; if an update fails, it rolls back automatically and the old server keeps running. To undo a release, use the rollback workflow in §11 rather than restoring a database backup.
-
-The release rollback command referenced in §11 is:
+Follow SPONSOR-HANDOFF §12. Before an update, take a backup, copy it off-server, and confirm a known-good restore exists. Then build the reviewed release and, if it adds migrations:
 
 ```sh
-npm run aws -- rollback <tag>
+bash docs/hosting/arbor.sh migrate
 ```
 
-Before an update, review database compatibility and confirm a known-good restore exists. An older release must support the current schema. Do not edit an already applied migration. Verify the migration result, application health, and representative database workflows after the update.
+`migrate` takes a backup first and asks you to type `APPLY REVIEWED MIGRATIONS`. Then run `restart` and verify the application. An older release is only safe to go back to if it supports the current schema; restoring an archive instead loses writes made after it. Do not edit an already applied migration. Never use `docker compose down -v`, delete database volumes, or run demo seed or legacy create scripts as troubleshooting. Verify the migration result, application health, and representative database workflows after the update.
 
 The migration runner applies pending numbered SQL files in filename order, checks stored SHA-256 checksums, and commits those changes and their history together. Migration numbers are not unique: 14 numbers are used more than once, including four files beginning with `010_`. It then completes online changes outside that transaction while holding the same advisory lock. If the online phase fails, the numbered changes remain committed; a retry checks the history and attempts online work again. Migration-history rows alone do not prove the entire update finished.
 
-For routine care, check backup status, restore rehearsals, RDS storage capacity, HTTPS, email delivery, and service health. Redact member information before sharing logs.
+For routine care, check backups, restore rehearsals, disk space (`df -h`), HTTPS, email delivery, and service health (`arbor.sh status` and `arbor.sh logs`). Redact member information before sharing logs.
 
 ## Acceptance and code reference
 
@@ -124,11 +141,10 @@ Before operational acceptance, identify the responsible engineers; approve membe
 ### Dated verification evidence
 
 - September 8, 2026: Software verification covered membership transactions, duplicate requests, stale edits, conflicting reservations, waiver versions, repeated migration runs, and data persistence after restart.
-- October 16, 2026: A local archive-restore check recovered migration history and audit records. There were 19 migrations at that time; the November 29 handoff records 79.
-- November 11, 2026: A local load test on `testingBranch` used 500 synthetic members and 45,414 requests, mostly card-reader access decisions. The handoff reports no errors or incorrect access decisions and 390 passing backend integration tests. These results are evidence for that test environment, not for AWS or physical readers.
-- November 28, 2026: The AWS handoff reports a test deployment in a real AWS account, including creation of a new database, a snapshot and restore, and verification that earlier records were intact and later records were absent. The test resources were then removed.
+- October 16, 2026: A local archive-restore check recovered migration history and audit records. There were 19 migrations at that time; `main` has 79 as of November 30.
+- November 11, 2026: A local load test on `testingBranch` used 500 synthetic members and 45,414 requests, mostly card-reader access decisions. The handoff reports no errors or incorrect access decisions and 390 passing backend integration tests. These results are evidence for that test environment, not for the studio's server or physical readers.
 
-No live studio database was inspected for this guide. Recheck the selected release and installation before launch. The AWS handoff reports a snapshot restore taking about 20 minutes in testing; point-in-time recovery was not tested. Agree on recovery targets with the studio rather than treating the test duration as a guarantee.
+No live studio database was inspected for this guide. Recheck the selected release and installation before launch, and agree on recovery targets with the studio.
 
 ### Where maintainers can look
 
@@ -139,22 +155,12 @@ No live studio database was inspected for this guide. Recheck the selected relea
 | `backend/src/db.ts` | Database access and transactions. |
 | `backend/src/scripts/migrate.ts` and `online-migrations.ts` | Migration history, locking, and online migration work. |
 | `docs/rbac.md` and `backend/src/passwords.ts` | Permissions and password hashing. |
-| `docs/AWS-DEPLOYMENT.md` | AWS setup (§7), first administrator (§10), updates (§11), recovery (§12), and launch checks (§16). |
-| `deploy/aws/arbor.yaml` and `deploy/aws/host/arbor` | AWS infrastructure and deployment workflow. |
+| `docs/SPONSOR-HANDOFF.md` | Setup (§6), first administrator (§8), launch checks (§10), backups and recovery (§11), and updates (§12). |
+| `docs/hosting/compose.yml` and `docs/hosting/arbor.sh` | Hosting template and its database helper commands. |
 | `docs/PRIMARY-VERIFICATION.md`, `docs/hosting/VALIDATION.md`, and `docs/reviews/load-testing-2026-11-11/` | Dated project verification and test evidence. |
-
-## Appendix: Single-server alternative (not the studio's setup)
-
-ARBOR can also run on a single server using Docker Compose. This alternative is not the studio's AWS installation and should not be used to operate its RDS database.
-
-In the single-server setup, PostgreSQL uses a private Docker network and a persistent Docker volume. The volume retains data when containers are replaced but does not replace a backup. Secrets are stored in `.sponsor-secrets/`, and manual database archives are stored in `.sponsor-backups/`. The helper and complete instructions are in `docs/hosting/arbor.sh`, `docs/hosting/compose.yml`, and `docs/SPONSOR-HANDOFF.md`.
-
-The single-server helper uses typed confirmations for initializing an empty database (`CREATE NEW DATABASE`), restoring an archive into an empty database (`RESTORE NEW DATABASE`), applying reviewed migrations (`APPLY REVIEWED MIGRATIONS`), and promoting the first administrator (`APPROVE FIRST ADMIN`). Follow the matching release's single-server guide for the full procedures. Do not use these commands or storage paths for AWS.
 
 ## Maintaining this guide
 
-Maintain this separate engineer's edition for the team. Its source is `docs/ENGINEER-DATABASE-OVERVIEW.md`. The sponsor overview source is `docs/SPONSOR-DATABASE-OVERVIEW.md`; keep the two guides separate.
-
-Keep the plain-language overview separate from this engineer guide and from `docs/AWS-DEPLOYMENT.md`, which is the AWS setup and operations guide.
+Its source is `docs/ENGINEER-DATABASE-OVERVIEW.md`, printed as `docs/print/ARBOR-Engineer-Database-Overview.pdf` and `.docx`. The plain-language overview for the studio is `docs/SPONSOR-DATABASE-OVERVIEW.md`, printed as `docs/print/ARBOR-Database-Overview.pdf` and `.docx`. Keep the two guides separate. After editing either source, rebuild the printed copies with `bash docs/print/build-database-overviews.sh`.
 
 Update the engineer guide when the schema, database responsibilities, release limits, or verification evidence changes. Keep dated project checks distinct from acceptance of the studio's actual installation.
