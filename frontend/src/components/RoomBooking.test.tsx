@@ -5,6 +5,7 @@ import {afterEach,beforeEach,expect,test,vi} from 'vitest';
 import {RoomBooking,type BookableRoom} from './RoomBooking';
 import {api,ApiError} from '../lib/api';
 import {mockApi} from '../testing/apiMock';
+import {calendarDayName,clickCalendarDay} from '../testing/calendar';
 const auth=vi.hoisted(()=>({user:{id:1,roles:['member']}}));
 vi.mock('../context/AuthContext',()=>({useAuth:()=>auth}));
 vi.mock('../lib/api',async original=>({...await original<typeof import('../lib/api')>(),api:vi.fn()}));
@@ -23,7 +24,7 @@ afterEach(()=>{cleanup();vi.clearAllMocks();});
 async function mount(){await act(async()=>{render(<MemoryRouter><RoomBooking onBooked={booked}/></MemoryRouter>);});}
 const tomorrow=()=>{const d=new Date();d.setDate(d.getDate()+1);return d;};
 async function chooseTomorrowAt2(){
- fireEvent.click(screen.getByRole('button',{name:tomorrow().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'})}));
+ clickCalendarDay(screen,calendarDayName(tomorrow()));
  fireEvent.change(screen.getByLabelText('Start time'),{target:{value:'14:00'}});
 }
 const posts=()=>vi.mocked(api).mock.calls.filter(([p,o])=>p==='/reservations'&&o?.method==='POST');

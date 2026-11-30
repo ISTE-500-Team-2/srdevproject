@@ -7,6 +7,7 @@ import {api,ApiError} from '../lib/api';
 import type {EquipmentPrice,LiveEquipment,Reservation} from '../lib/contracts';
 import {mockApi,mockApiOnce} from '../testing/apiMock';
 import {liveEquipment,reservation} from '../testing/fixtures';
+import {calendarDayName,clickCalendarDay} from '../testing/calendar';
 const auth=vi.hoisted(()=>({user:{id:1,roles:['member'],membership:'Monthly'}}));
 vi.mock('../context/AuthContext',()=>({useAuth:()=>auth}));
 vi.mock('../lib/api',async original=>({...await original<typeof import('../lib/api')>(),api:vi.fn()}));
@@ -37,7 +38,7 @@ const tomorrow=()=>{const d=new Date();d.setDate(d.getDate()+1);return `${d.getF
 const startValue=()=>(document.querySelector('input[name="start"]') as HTMLInputElement).value;
 const pickTime=(minutes:number)=>fireEvent.change(screen.getByLabelText('Start time'),{target:{value:`${String(Math.floor(minutes/60)).padStart(2,"0")}:${String(minutes%60).padStart(2,"0")}`}});
 async function open(){await act(async()=>{fireEvent.click(screen.getByRole('button',{name:/^3D Printer/}));});
- fireEvent.click(screen.getByRole('button',{name:new Date(tomorrow()+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})}));
+ clickCalendarDay(screen,calendarDayName(new Date(tomorrow()+'T12:00Z'),'UTC'));
  pickTime(14*60);
 }
 /** Every request a test does not route fails loudly instead of receiving a made-up reply. */
@@ -283,7 +284,7 @@ test('groups named printers while preserving per-machine prices, access and book
  expect(phoebe.closest('label')!.textContent).toContain('Training and waiver required');
  fireEvent.click(phoebe);
  expect((phoebe as HTMLInputElement).checked).toBe(true);
- fireEvent.click(screen.getByRole('button',{name:new Date(tomorrow()+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})}));
+ clickCalendarDay(screen,calendarDayName(new Date(tomorrow()+'T12:00Z'),'UTC'));
  pickTime(14*60);
  await act(async()=>{fireEvent.submit(screen.getByRole('button',{name:/confirm reservation/i}).closest('form')!);});
  expect(submits()).toHaveLength(0);

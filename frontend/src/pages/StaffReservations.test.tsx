@@ -437,8 +437,9 @@ test("another page of the list keeps this one on screen, out of reach, while the
   next.focus();
   fireEvent.click(next);
   await waitFor(() => expect(listCalls()).toContain("/admin/reservations?offset=50&when=upcoming&userId=12"));
+  // The request starts before React commits the waiting state; under load that render can come later.
+  await waitFor(() => expect(document.querySelector(".kept-results")!.hasAttribute("inert")).toBe(true));
   const results = document.querySelector(".kept-results")!;
-  expect(results.hasAttribute("inert")).toBe(true);
   expect(results.textContent).toContain("Laser cutter");
   expect(screen.queryByText("Loading records…")).toBeNull();
   expect(document.activeElement).toBe(next);
