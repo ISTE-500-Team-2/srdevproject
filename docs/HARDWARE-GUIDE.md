@@ -404,6 +404,8 @@ Everything needed to order it is in [`hardware/obsidian/v0.5.5-order-package/`](
 | `3-renders/`, `4-3D-model/` | Pictures of the board and a STEP model for designing a case |
 | `5-other-manufacturers/` | Parts list, placement file and assembly drawing for any other assembler |
 
+To change the board, use the editable KiCad 10 design in [`hardware/obsidian/v0.5.5-design/`](../hardware/obsidian/v0.5.5-design/). Its README says which file to open.
+
 ### What you need
 
 - A USB-C charger, or a computer USB-C port or powered USB-C hub, that offers **1.5 A or more**.

@@ -10,6 +10,7 @@ ARBOR is your studio's member website and staff workspace. Members see your memb
 | **2 Setting Up ARBOR on AWS** | Whoever sets up the website | Putting ARBOR on your own Amazon Web Services account, releasing updates, backups and recovery |
 | **3 ARBOR Database Overview** | You and whoever runs the website | What information ARBOR keeps and how it's protected |
 | **4 ARBOR Hardware Guide** | Whoever sets up the card readers | Setting up the gateway and the reader we give you, adding more readers, and fixing reader problems |
+| **5 Obsidian Board** (folder) | Whoever orders Obsidian boards | Our own reader circuit board: ordering instructions, design report, schematic, assembly drawing and a picture of the board. The hardware guide, section 10, explains how to order and set it up |
 | **{{package}}** | Whoever sets up the website and card readers | The complete ARBOR source code, version **{{version}}**, including the card reader software |
 
 Your technical contact can check the source code file arrived undamaged with this checksum:
@@ -95,7 +96,7 @@ Either way, you own every account, and nobody needs your own passwords. Document
 
 Card readers are optional. Staff can always check members in at the desk (see *At the front desk*), so you can open without them and add them whenever you like.
 
-A member taps their card on a reader, and it lights up to say whether they're allowed in. Readers talk to the website through a gateway, a small Orange Pi computer that stays on all the time. We give you one finished reader and the gateway. Your technical contact sets up the gateway, then adds the reader, by following document 4, the hardware guide (sections 6 and 7). For more readers, they buy the parts (section 2) and build them the same way. An AI coding agent can do most of the computer work, with someone on hand to plug things in and use your router's settings. A reader can be built on an ESP32 board, or on the Obsidian board, a circuit board we designed for ARBOR (section 10 of the same guide).
+A member taps their card on a reader, and it lights up to say whether they're allowed in. Readers talk to the website through a gateway, a small Orange Pi computer that stays on all the time. We give you one finished reader and the gateway. Your technical contact sets up the gateway, then adds the reader, by following document 4, the hardware guide (sections 6 and 7). For more readers, they buy the parts (section 2) and build them the same way. An AI coding agent can do most of the computer work, with someone on hand to plug things in and use your router's settings. A reader can be built on an ESP32 board, or on the Obsidian board, a circuit board we designed for ARBOR (section 10 of the same guide; its documents are in folder 5).
 
 Decide where each reader goes. A reader can check members in at the entrance, or sit at one machine, room or rented studio. At a machine or room, it shows green only for a member with a booking there at that time; at a studio, only for the member with a current paid rental of it. You choose where when the reader is added in the website. Then have these ready:
 

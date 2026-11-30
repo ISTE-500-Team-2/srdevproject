@@ -1,0 +1,919 @@
+(kicad_sch
+  (version 20260306)
+  (generator "eeschema")
+  (generator_version "10.0")
+  (uuid "c19f84e3-1111-52a6-8b83-a6ce3dacd17e")
+  (paper "A3")
+  (title_block
+    (title "OBSIDIAN NFC reader, main board: overview")
+    (date "2026-11-15")
+    (rev "0.5.5")
+    (company "OBSIDIAN NFC reader")
+    (comment 1 "Schematic redrawn for readability; netlist identical to the released v0.5.5 design")
+    (comment 2 "Board file SHA-256 14f56455...e8bb19 (full hash in the design report)"))
+  (lib_symbols
+    (symbol "OBSIDIAN:PWR_FLAG"
+      (power global)
+      (pin_numbers
+        (hide yes))
+      (pin_names
+        (offset 0)
+        (hide yes))
+      (exclude_from_sim no)
+      (in_bom yes)
+      (on_board yes)
+      (in_pos_files yes)
+      (duplicate_pin_numbers_are_jumpers no)
+      (property "Reference" "#FLG"
+        (at 0 1.905 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (hide yes)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (property "Value" "PWR_FLAG"
+        (at 0 3.81 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (property "Footprint" ""
+        (at 0 0 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (hide yes)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (property "Datasheet" ""
+        (at 0 0 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (hide yes)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (property "Description" "Special symbol for telling ERC where power comes from"
+        (at 0 0 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (hide yes)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (property "ki_keywords" "flag power"
+        (at 0 0 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (hide yes)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (symbol "PWR_FLAG_0_0"
+        (pin power_out line
+          (at 0 0 90)
+          (length 0)
+          (name ""
+            (effects
+              (font
+                (size 1.27 1.27))))
+          (number "1"
+            (effects
+              (font
+                (size 1.27 1.27))))))
+      (symbol "PWR_FLAG_0_1"
+        (polyline
+          (pts
+            (xy 0 0)
+            (xy 0 1.27)
+            (xy -1.016 1.905)
+            (xy 0 2.54)
+            (xy 1.016 1.905)
+            (xy 0 1.27))
+          (stroke
+            (width 0)
+            (type default))
+          (fill
+            (type none))))
+      (embedded_fonts no)))
+  (sheet
+    (at 20.32 39.37)
+    (size 90.17 31.75)
+    (exclude_from_sim no)
+    (in_bom yes)
+    (on_board yes)
+    (dnp no)
+    (fields_autoplaced yes)
+    (stroke
+      (width 0.254)
+      (type solid))
+    (fill
+      (color 0 0 0 0))
+    (uuid "5a89e123-5073-5496-a373-7ff57042eaf2")
+    (property "Sheetname" "usb-power"
+      (at 20.32 38.608 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.8 1.8)
+          (bold yes))
+        (justify left bottom)))
+    (property "Sheetfile" "usb-power.kicad_sch"
+      (at 20.32 71.882 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (justify left top)))
+    (instances
+      (project "obsidian"
+        (path "/c19f84e3-1111-52a6-8b83-a6ce3dacd17e"
+          (page "2")))))
+  (sheet
+    (at 134.62 39.37)
+    (size 100.33 31.75)
+    (exclude_from_sim no)
+    (in_bom yes)
+    (on_board yes)
+    (dnp no)
+    (fields_autoplaced yes)
+    (stroke
+      (width 0.254)
+      (type solid))
+    (fill
+      (color 0 0 0 0))
+    (uuid "6ff3b27e-c0f0-5b1d-bdb0-f011e05faf32")
+    (property "Sheetname" "esp32-leds"
+      (at 134.62 38.608 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.8 1.8)
+          (bold yes))
+        (justify left bottom)))
+    (property "Sheetfile" "esp32-leds.kicad_sch"
+      (at 134.62 71.882 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (justify left top)))
+    (instances
+      (project "obsidian"
+        (path "/c19f84e3-1111-52a6-8b83-a6ce3dacd17e"
+          (page "3")))))
+  (sheet
+    (at 134.62 97.79)
+    (size 100.33 26.67)
+    (exclude_from_sim no)
+    (in_bom yes)
+    (on_board yes)
+    (dnp no)
+    (fields_autoplaced yes)
+    (stroke
+      (width 0.254)
+      (type solid))
+    (fill
+      (color 0 0 0 0))
+    (uuid "8ac64929-6afd-58ec-92d5-553055177bba")
+    (property "Sheetname" "pn7160"
+      (at 134.62 97.028 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.8 1.8)
+          (bold yes))
+        (justify left bottom)))
+    (property "Sheetfile" "pn7160.kicad_sch"
+      (at 134.62 125.222 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (justify left top)))
+    (instances
+      (project "obsidian"
+        (path "/c19f84e3-1111-52a6-8b83-a6ce3dacd17e"
+          (page "4")))))
+  (sheet
+    (at 134.62 152.4)
+    (size 100.33 26.67)
+    (exclude_from_sim no)
+    (in_bom yes)
+    (on_board yes)
+    (dnp no)
+    (fields_autoplaced yes)
+    (stroke
+      (width 0.254)
+      (type solid))
+    (fill
+      (color 0 0 0 0))
+    (uuid "d05d4249-e1e1-5fb0-b08f-6b56a4d72666")
+    (property "Sheetname" "nfc-rf"
+      (at 134.62 151.638 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.8 1.8)
+          (bold yes))
+        (justify left bottom)))
+    (property "Sheetfile" "nfc-rf.kicad_sch"
+      (at 134.62 179.832 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (justify left top)))
+    (instances
+      (project "obsidian"
+        (path "/c19f84e3-1111-52a6-8b83-a6ce3dacd17e"
+          (page "5")))))
+  (text "OBSIDIAN NFC reader, main board v0.5.5"
+    (exclude_from_sim no)
+    (at 15.24 12.7 0)
+    (effects
+      (font
+        (size 3 3)
+        (bold yes))
+      (justify left top))
+    (uuid "402c984b-8531-5b9f-a0cb-8428929365ce"))
+  (text "Schematic overview. Sheets 2 to 5 hold the circuits; global labels and power symbols join nets across sheets, and every net name matches the PCB."
+    (exclude_from_sim no)
+    (at 15.24 19.05 0)
+    (effects
+      (font
+        (size 1.5 1.5))
+      (justify left top))
+    (uuid "e351cb1e-e3c0-5bc2-bc9a-21cfeace1900"))
+  (text "Page 2"
+    (exclude_from_sim no)
+    (at 96.52 41.91 0)
+    (effects
+      (font
+        (size 1.5 1.5)
+        (bold yes))
+      (justify left top))
+    (uuid "d9e87d3c-2e3b-56f1-aea3-0b5a6c90e752"))
+  (text "USB-C input, ESD and CC detection (U6, U7)\nInput current limiter BQ24074 (U3), no battery\nVSYS 4.4 V (4.3 to 4.5 V)\n3V3 buck-boost TPS63031 (U4), delayed enable\nSOURCE_QUALIFIED: source advertises 1.5 A or more"
+    (exclude_from_sim no)
+    (at 22.86 44.45 0)
+    (effects
+      (font
+        (size 1.5 1.5))
+      (justify left top))
+    (uuid "418b17c9-c77b-5666-8884-769a45b20555"))
+  (text "Page 3"
+    (exclude_from_sim no)
+    (at 220.98 41.91 0)
+    (effects
+      (font
+        (size 1.5 1.5)
+        (bold yes))
+      (justify left top))
+    (uuid "ff8e2ac9-6a6b-5ade-9d1e-6343199aff33"))
+  (text "ESP32-C3-MINI-1 (U1), USB, BOOT and RESET\nBoot gate: U12 supervisor, U8 AND gate, SW3 RUN / SVC\nLight bar D10 to D19 (WS2812B) with U13 buffer\nBuzzer BZ1: Q4 tone switch, Q5 enable on ESP_EN\nQwiic J5 behind load switch U14; UART header J4"
+    (exclude_from_sim no)
+    (at 137.16 44.45 0)
+    (effects
+      (font
+        (size 1.5 1.5))
+      (justify left top))
+    (uuid "881bde4a-c3d9-5fca-a26a-60e4784d628f"))
+  (text "Page 4"
+    (exclude_from_sim no)
+    (at 220.98 100.33 0)
+    (effects
+      (font
+        (size 1.5 1.5)
+        (bold yes))
+      (justify left top))
+    (uuid "b359ca44-b0ff-5309-a375-37530032657f"))
+  (text "NFC controller PN7160 (U2), configuration CFG2\nVDD_UP on NFC_VBAT through FB1; TXLDO 3.3 V\n27.12 MHz crystal Y1 with 13 pF load capacitors\nI2C, IRQ and VEN to the ESP32"
+    (exclude_from_sim no)
+    (at 137.16 102.87 0)
+    (effects
+      (font
+        (size 1.5 1.5))
+      (justify left top))
+    (uuid "990292f7-cf2e-5bb1-951d-7c6cbaefe3d4"))
+  (text "Page 5"
+    (exclude_from_sim no)
+    (at 220.98 154.94 0)
+    (effects
+      (font
+        (size 1.5 1.5)
+        (bold yes))
+      (justify left top))
+    (uuid "e6a04004-8ae0-5709-9142-7a73af67e4eb"))
+  (text "Asymmetric matching network, two legs\nEMC low-pass, series C1, shunt C2 with 13 pF trim, RQ\nReceive taps to RXP / RXN\n3-turn PCB coil ANT1, 546.8 nH modelled"
+    (exclude_from_sim no)
+    (at 137.16 157.48 0)
+    (effects
+      (font
+        (size 1.5 1.5))
+      (justify left top))
+    (uuid "2ef4d6a4-ac52-51d7-889e-84907d0ca530"))
+  (polyline
+    (pts
+      (xy 110.49 52.07)
+      (xy 134.62 52.07))
+    (stroke
+      (width 0.25)
+      (type solid))
+    (uuid "8171a7c7-f7fc-56e5-a646-8a82530cdb26"))
+  (polyline
+    (pts
+      (xy 132.62 51.07)
+      (xy 134.62 52.07)
+      (xy 132.62 53.07))
+    (stroke
+      (width 0.25)
+      (type solid))
+    (uuid "6ae20015-5bfd-5a19-a5c5-3ca004a0064d"))
+  (text "VSYS, 3V3"
+    (exclude_from_sim no)
+    (at 111.76 48.26 0)
+    (effects
+      (font
+        (size 1.1 1.1)
+        (italic yes))
+      (justify left top))
+    (uuid "c04620d9-e26e-57a4-b91c-a57e9702a2fc"))
+  (polyline
+    (pts
+      (xy 110.49 64.77)
+      (xy 134.62 64.77))
+    (stroke
+      (width 0.25)
+      (type solid))
+    (uuid "327c6f1b-ff82-53c2-9c80-acd92df3b992"))
+  (polyline
+    (pts
+      (xy 132.62 63.77)
+      (xy 134.62 64.77)
+      (xy 132.62 65.77))
+    (stroke
+      (width 0.25)
+      (type solid))
+    (uuid "7772f2bc-b67e-57eb-a974-65b6fd61a04f"))
+  (text "SOURCE_QUALIFIED\nUSB_LIMITED\nUSB D+ / D-"
+    (exclude_from_sim no)
+    (at 111.76 66.04 0)
+    (effects
+      (font
+        (size 1.1 1.1)
+        (italic yes))
+      (justify left top))
+    (uuid "10789735-22bc-55e5-b9c5-59c37a443dc6"))
+  (polyline
+    (pts
+      (xy 66.04 71.12)
+      (xy 66.04 110.49)
+      (xy 134.62 110.49))
+    (stroke
+      (width 0.25)
+      (type solid))
+    (uuid "43614f3e-94f2-50a4-accb-c11d2fd18db9"))
+  (polyline
+    (pts
+      (xy 132.62 109.49)
+      (xy 134.62 110.49)
+      (xy 132.62 111.49))
+    (stroke
+      (width 0.25)
+      (type solid))
+    (uuid "928eb715-f1c8-57e1-8024-11f9bae31bb3"))
+  (text "VSYS, 3V3"
+    (exclude_from_sim no)
+    (at 67.31 105.41 0)
+    (effects
+      (font
+        (size 1.1 1.1)
+        (italic yes))
+      (justify left top))
+    (uuid "c135ab93-af5a-5a70-b202-a6cc45bdc18a"))
+  (polyline
+    (pts
+      (xy 176.53 71.12)
+      (xy 176.53 97.79))
+    (stroke
+      (width 0.25)
+      (type solid))
+    (uuid "0bfc3686-b455-589d-a240-ee87f863de81"))
+  (polyline
+    (pts
+      (xy 175.53 95.79)
+      (xy 176.53 97.79)
+      (xy 177.53 95.79))
+    (stroke
+      (width 0.25)
+      (type solid))
+    (uuid "a2cfdeb7-ebb7-5cb1-989e-565584aa7b67"))
+  (polyline
+    (pts
+      (xy 175.53 73.12)
+      (xy 176.53 71.12)
+      (xy 177.53 73.12))
+    (stroke
+      (width 0.25)
+      (type solid))
+    (uuid "338715fd-185c-53f0-8a7f-a518cc3ef593"))
+  (text "NFC_SDA / NFC_SCL\nNFC_IRQ, NFC_VEN"
+    (exclude_from_sim no)
+    (at 177.8 74.93 0)
+    (effects
+      (font
+        (size 1.1 1.1)
+        (italic yes))
+      (justify left top))
+    (uuid "ceb8216d-3cb1-5aa8-9002-d7189315bc41"))
+  (polyline
+    (pts
+      (xy 176.53 124.46)
+      (xy 176.53 152.4))
+    (stroke
+      (width 0.25)
+      (type solid))
+    (uuid "09beef12-3eed-5b9b-9ef6-19af8b8c0d5f"))
+  (polyline
+    (pts
+      (xy 175.53 150.4)
+      (xy 176.53 152.4)
+      (xy 177.53 150.4))
+    (stroke
+      (width 0.25)
+      (type solid))
+    (uuid "ccd3fc80-6415-500c-8396-308384424390"))
+  (polyline
+    (pts
+      (xy 175.53 126.46)
+      (xy 176.53 124.46)
+      (xy 177.53 126.46))
+    (stroke
+      (width 0.25)
+      (type solid))
+    (uuid "afbfe356-0df2-54c7-aaa6-a0f5fdd2137a"))
+  (text "NFC_TX1 / NFC_TX2\nNFC_RXP / NFC_RXN, NFC_VMID"
+    (exclude_from_sim no)
+    (at 177.8 128.27 0)
+    (effects
+      (font
+        (size 1.1 1.1)
+        (italic yes))
+      (justify left top))
+    (uuid "57728ab2-b4a2-58de-8b93-d20f2c2af772"))
+  (rectangle
+    (start 243.84 26.67)
+    (end 406.4 75.16)
+    (stroke
+      (width 0.2)
+      (type dash)
+      (color 120 120 120 1))
+    (fill
+      (type none))
+    (uuid "1f5f4a32-5263-5f07-9940-0e27d0d74f2c"))
+  (text "Power tree"
+    (exclude_from_sim no)
+    (at 245.11 27.94 0)
+    (effects
+      (font
+        (size 2 2)
+        (bold yes))
+      (justify left top))
+    (uuid "0773e94a-0e0e-5f41-810e-c3abcc042fea"))
+  (text "J1 USB-C VBUS, 5 V. RUN needs a source that advertises 1.5 A or more.\nU3 BQ24074 input limit until SOURCE_QUALIFIED (USB100)\nU3 BQ24074 input limit after SOURCE_QUALIFIED: ILIM = KILIM / R6, R6 = 1.30 kΩ 1 %\nVSYS 4.4 V (4.3 to 4.5 V). Peak loads:\n      Light bar D10 to D19\n      Buzzer BZ1 through R44\n      NFC_VBAT through FB1 (PN7160 VDD_UP and TXLDO)\n      U4 TPS63031 input\n            3V3 worst case, against the 800 mA rating\n                  ESP32-C3 Wi-Fi transmit\n                  Qwiic allowance\n                  Logic and pull-ups\n                  QWIIC_3V3 through U14 TPS2553 (R55 120 kΩ), current limit\nSum of the VSYS peaks\nFirmware peak budget (90 % of 1142 mA): rule B1 and LED caps of 20 / 27 / 30 channels\nService mode (SW3 in SVC, default USB port); rule B2 forbids the buzzer"
+    (exclude_from_sim no)
+    (at 246.38 33.02 0)
+    (effects
+      (font
+        (size 1.5 1.5))
+      (justify left top))
+    (uuid "74e75ad1-39db-59d3-b1e4-4c2b225dd631"))
+  (text "\n90 to 100 mA\n1142 / 1238 / 1336 mA\n\n424 mA\n195.7 mA\n290 mA\n441.2 mA\n459.6 mA\n350 mA\n100 mA\n4.6 mA\n195 / 223 / 255 mA\n1351 mA\n1028 mA\n57.0 of 90 mA"
+    (exclude_from_sim no)
+    (at 403.86 33.02 0)
+    (effects
+      (font
+        (size 1.5 1.5))
+      (justify right top))
+    (uuid "f669e692-d254-54e0-be55-c58547cf74fb"))
+  (rectangle
+    (start 243.84 78.74)
+    (end 406.4 128.5)
+    (stroke
+      (width 0.2)
+      (type dash)
+      (color 120 120 120 1))
+    (fill
+      (type none))
+    (uuid "a2503ba1-af6e-5358-96fa-a6102c816175"))
+  (text "ESP32-C3-MINI-1 (U1) pin use"
+    (exclude_from_sim no)
+    (at 245.11 80.01 0)
+    (effects
+      (font
+        (size 2 2)
+        (bold yes))
+      (justify left top))
+    (uuid "47469f1a-855b-5921-823b-46f1afee70eb"))
+  (text "Pin"
+    (exclude_from_sim no)
+    (at 246.38 85.09 0)
+    (effects
+      (font
+        (size 1.5 1.5)
+        (bold yes))
+      (justify left top))
+    (uuid "88e44334-f0d7-51c8-a78f-2d41b03b9efd"))
+  (text "Net"
+    (exclude_from_sim no)
+    (at 278.13 85.09 0)
+    (effects
+      (font
+        (size 1.5 1.5)
+        (bold yes))
+      (justify left top))
+    (uuid "f7ed495c-9a83-55ff-99bc-1ebef09f5fb9"))
+  (text "Use"
+    (exclude_from_sim no)
+    (at 318.77 85.09 0)
+    (effects
+      (font
+        (size 1.5 1.5)
+        (bold yes))
+      (justify left top))
+    (uuid "db30bbea-9076-59f9-9fc7-efee74b90177"))
+  (text "GPIO0\nGPIO1\nGPIO2\nGPIO3\nGPIO4\nGPIO5\nGPIO6\nGPIO7\nGPIO8\nGPIO9\nGPIO10\nGPIO18 / 19\nGPIO20 (RXD0)\nGPIO21 (TXD0)\nEN"
+    (exclude_from_sim no)
+    (at 246.38 88.9 0)
+    (effects
+      (font
+        (size 1.5 1.5))
+      (justify left top))
+    (uuid "9fb0eefb-a8a6-5305-8808-c347447b36ef"))
+  (text "VSYS_SENSE\nLED_DATA\nBOOT_IO2\nI2C_SDA\nNFC_SDA\nNFC_SCL\nUSB_LIMITED\nNFC_VEN\nBOOT_IO8\nBOOT_IO9\nI2C_SCL\nMCU_USB_DM / DP\nMCU_NFC_IRQ\nUART_TX\nESP_EN"
+    (exclude_from_sim no)
+    (at 278.13 88.9 0)
+    (effects
+      (font
+        (size 1.5 1.5))
+      (justify left top))
+    (uuid "390c7e37-d75e-5e73-a441-4fa6865df962"))
+  (text "VSYS through R10 / R11, ADC reading x 3.2\nlight bar data, buffered by U13 to VSYS levels\nstrapping pin, pull-up only (spare)\nQwiic SDA, software I2C\nPN7160 I2C data\nPN7160 I2C clock\nhigh while the input limit is USB100\nPN7160 enable\nstrapping pin; buzzer tone, active low\nstrapping pin; BOOT button SW2\nQwiic SCL, software I2C\nnative USB through R3 / R4\nPN7160 IRQ\nUART recovery header J4 (not fitted)\nboot gate output, U8"
+    (exclude_from_sim no)
+    (at 318.77 88.9 0)
+    (effects
+      (font
+        (size 1.5 1.5))
+      (justify left top))
+    (uuid "ccfed01f-0502-5f36-b51a-ff2335e29f78"))
+  (polyline
+    (pts
+      (xy 246.38 88.01)
+      (xy 403.86 88.01))
+    (stroke
+      (width 0.15)
+      (type solid))
+    (uuid "db31452b-eb4c-571a-9548-835fcac63b93"))
+  (rectangle
+    (start 243.84 130.81)
+    (end 406.4 154.55)
+    (stroke
+      (width 0.2)
+      (type dash)
+      (color 120 120 120 1))
+    (fill
+      (type none))
+    (uuid "e399f169-04dd-5402-b493-5dcdf73a1108"))
+  (text "Boot gate and general notes"
+    (exclude_from_sim no)
+    (at 245.11 132.08 0)
+    (effects
+      (font
+        (size 2 2)
+        (bold yes))
+      (justify left top))
+    (uuid "a933b5bc-0b4e-5878-9c0c-bbc2f530a676"))
+  (text "ESP_EN = ESP_RESET_RC AND POWER_PERMIT (U8). POWER_PERMIT = SOURCE_QUALIFIED with SW3 in RUN,\n3V3 with SW3 in SVC; R30 pulls it low between positions, so moving SW3 resets the ESP32.\nU12 holds ESP_RESET_RC low until 3V3 has been valid for 200 ms; ESP_EN rises about 263 ms after plug-in.\n\nNot fitted: C7, J4, R28. TP1 to TP20 are bare test pads. ANT1 is the PCB coil.\nAll parts are on the top side. Values include the rating where it matters (330pF C0G 50V 1%)."
+    (exclude_from_sim no)
+    (at 246.38 137.16 0)
+    (effects
+      (font
+        (size 1.5 1.5))
+      (justify left top))
+    (uuid "1953dd46-b898-59f5-9659-efb542d3c397"))
+  (rectangle
+    (start 15.24 189.23)
+    (end 233.68 215.445)
+    (stroke
+      (width 0.2)
+      (type dash)
+      (color 120 120 120 1))
+    (fill
+      (type none))
+    (uuid "a798e447-b71c-5f9f-87a8-1369226d73b4"))
+  (text "Changes in v0.5.5"
+    (exclude_from_sim no)
+    (at 16.51 190.5 0)
+    (effects
+      (font
+        (size 2 2)
+        (bold yes))
+      (justify left top))
+    (uuid "357cb366-cca0-55e7-a2ce-88f2433f9d72"))
+  (text "Buzzer moved from 3V3 to VSYS through R44 (1.0 Ω); Q5 enables it only while ESP_EN is high.\nR45 68k to 22k (R45·C45 = 2.2 ms); D6 moved across the buzzer coil.\nQwiic port J5 powered through load switch U14, enabled by SOURCE_QUALIFIED.\nVSYS monitor R10 / R11 / C8 on GPIO0.\nC3 and C4 reduced to 10 µF (VSYS bulk 36.3 µF effective, inside the BQ24074 4.7 to 47 µF window).\nNFC trim capacitors C34 / C35 set to 13 pF for the 546.8 nH coil.\nHeaders J2 / J3 removed; BQ24074 CE and TS tied off."
+    (exclude_from_sim no)
+    (at 20.32 195.58 0)
+    (effects
+      (font
+        (size 1.5 1.5))
+      (justify left top))
+    (uuid "37928d8d-d4c2-5b21-af46-bfa3055621a0"))
+  (rectangle
+    (start 15.24 222.25)
+    (end 120.65 245.11)
+    (stroke
+      (width 0.2)
+      (type dash)
+      (color 120 120 120 1))
+    (fill
+      (type none))
+    (uuid "405cc357-4d03-5d10-baf2-38d87d5a0154"))
+  (text "ERC power flags"
+    (exclude_from_sim no)
+    (at 16.51 223.52 0)
+    (effects
+      (font
+        (size 2 2)
+        (bold yes))
+      (justify left top))
+    (uuid "66cb6803-181d-5540-8be1-8e73e1fe9700"))
+  (global_label "VBUS"
+    (shape passive)
+    (at 27.94 232.41 180)
+    (fields_autoplaced yes)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify right))
+    (uuid "7adc053c-72a7-5d01-b1d1-c049fd3eae89")
+    (property "Intersheetrefs" "${INTERSHEET_REFS}"
+      (at 27.94 232.41 0)
+      (hide yes)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))))
+  (wire
+    (pts
+      (xy 27.94 232.41)
+      (xy 38.1 232.41))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "ce6860b8-2160-57a1-95db-dd02031e09de"))
+  (symbol
+    (lib_id "OBSIDIAN:PWR_FLAG")
+    (at 38.1 232.41 0)
+    (unit 1)
+    (body_style 1)
+    (exclude_from_sim no)
+    (in_bom yes)
+    (on_board yes)
+    (in_pos_files yes)
+    (dnp no)
+    (uuid "c4931385-a27d-5492-9192-e1fd2bbc437d")
+    (property "Reference" "#FLGROO001"
+      (at 38.1 232.41 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "Value" "PWR_FLAG"
+      (at 38.1 228.6 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1 1))))
+    (property "Footprint" ""
+      (at 38.1 232.41 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "Datasheet" ""
+      (at 38.1 232.41 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "Description" ""
+      (at 38.1 232.41 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (pin "1"
+      (uuid "257d6d20-8b0d-5cca-9e65-555ecab08de4"))
+    (instances
+      (project "obsidian"
+        (path "/c19f84e3-1111-52a6-8b83-a6ce3dacd17e"
+          (reference "#FLGROO001")
+          (unit 1)))))
+  (global_label "NFC_VBAT"
+    (shape passive)
+    (at 58.42 232.41 180)
+    (fields_autoplaced yes)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify right))
+    (uuid "602fe9a9-7f6e-5a18-8397-1cd9a461ccf9")
+    (property "Intersheetrefs" "${INTERSHEET_REFS}"
+      (at 58.42 232.41 0)
+      (hide yes)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))))
+  (wire
+    (pts
+      (xy 58.42 232.41)
+      (xy 68.58 232.41))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "782a4cfa-6bb4-5d8c-944a-6063ed7b7b4a"))
+  (symbol
+    (lib_id "OBSIDIAN:PWR_FLAG")
+    (at 68.58 232.41 0)
+    (unit 1)
+    (body_style 1)
+    (exclude_from_sim no)
+    (in_bom yes)
+    (on_board yes)
+    (in_pos_files yes)
+    (dnp no)
+    (uuid "3089f2f8-f974-5ee3-917f-37ff4ce79f6e")
+    (property "Reference" "#FLGROO002"
+      (at 68.58 232.41 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "Value" "PWR_FLAG"
+      (at 68.58 228.6 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1 1))))
+    (property "Footprint" ""
+      (at 68.58 232.41 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "Datasheet" ""
+      (at 68.58 232.41 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "Description" ""
+      (at 68.58 232.41 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (pin "1"
+      (uuid "b2f4030d-646b-59ee-bab2-f77b01de598c"))
+    (instances
+      (project "obsidian"
+        (path "/c19f84e3-1111-52a6-8b83-a6ce3dacd17e"
+          (reference "#FLGROO002")
+          (unit 1)))))
+  (global_label "GND"
+    (shape passive)
+    (at 88.9 232.41 180)
+    (fields_autoplaced yes)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify right))
+    (uuid "c96a984e-abf4-535d-9e5c-60284149a0d0")
+    (property "Intersheetrefs" "${INTERSHEET_REFS}"
+      (at 88.9 232.41 0)
+      (hide yes)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))))
+  (wire
+    (pts
+      (xy 88.9 232.41)
+      (xy 99.06 232.41))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "3f45fe34-b1e2-5f94-a614-197178a35075"))
+  (symbol
+    (lib_id "OBSIDIAN:PWR_FLAG")
+    (at 99.06 232.41 0)
+    (unit 1)
+    (body_style 1)
+    (exclude_from_sim no)
+    (in_bom yes)
+    (on_board yes)
+    (in_pos_files yes)
+    (dnp no)
+    (uuid "872d09f4-298b-55ef-aaca-37c90fac4d61")
+    (property "Reference" "#FLGROO003"
+      (at 99.06 232.41 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "Value" "PWR_FLAG"
+      (at 99.06 228.6 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1 1))))
+    (property "Footprint" ""
+      (at 99.06 232.41 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "Datasheet" ""
+      (at 99.06 232.41 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "Description" ""
+      (at 99.06 232.41 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (pin "1"
+      (uuid "b802767e-17f6-5955-976f-5201913eb6f5"))
+    (instances
+      (project "obsidian"
+        (path "/c19f84e3-1111-52a6-8b83-a6ce3dacd17e"
+          (reference "#FLGROO003")
+          (unit 1)))))
+  (text "Fed only by passive pins (connector, ferrite), so ERC needs a PWR_FLAG."
+    (exclude_from_sim no)
+    (at 17.78 238.76 0)
+    (effects
+      (font
+        (size 1.27 1.27)
+        (italic yes))
+      (justify left top))
+    (uuid "a9b7edbd-4b29-58af-99f4-6467b8007c19"))
+  (sheet_instances
+    (path "/"
+      (page "1")))
+  (embedded_fonts no))

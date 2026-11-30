@@ -1,0 +1,4 @@
+(fp_lib_table
+  (lib (name "Fieldnote") (type "KiCad") (uri "${KIPRJMOD}/../../board/Fieldnote.pretty") (options "") (descr "Local project footprints"))
+  (lib (name "OBSIDIAN_Art") (type "KiCad") (uri "${KIPRJMOD}/../../board/OBSIDIAN_Art.pretty") (options "") (descr "OBSIDIAN silkscreen art (bear, title block and revision block)"))
+)

@@ -32,7 +32,7 @@ To build a package from any commit, run `scripts/package-source.sh <label> <comm
 | `docs/hosting/` | Single-server alternative: Docker Compose, Caddy, `arbor.sh` helper | [SPONSOR-HANDOFF.md](SPONSOR-HANDOFF.md) |
 | `deploy/` | RIT server release tooling; `deploy/reader/` is the Orange Pi gateway code | [BACKEND-GUIDE.md §13](BACKEND-GUIDE.md#13-the-teams-rit-server-rles) |
 | `firmware/arbor_reader/` | Reader firmware 1.9.1. `dist/1.9.1/` holds prebuilt images for the big reader (ESP32 + PN532), the Obsidian board and the development-only mini reader | [HARDWARE-GUIDE.md](HARDWARE-GUIDE.md) |
-| `hardware/obsidian/` | Obsidian reader board order package for JLCPCB: order instructions, manufacturing files, documentation, renders and 3D model | [HARDWARE-GUIDE.md §10](HARDWARE-GUIDE.md#10-obsidian-board) |
+| `hardware/obsidian/` | Obsidian reader board: the order package for JLCPCB (order instructions, manufacturing files, documentation, renders, 3D model) and the editable KiCad 10 design | [HARDWARE-GUIDE.md §10](HARDWARE-GUIDE.md#10-obsidian-board) |
 | `hardware/case/` | 3D-printable cases for the reader and the Orange Pi (`.stl` and `.3mf`) | [hardware/case/README.md](../hardware/case/README.md) |
 | `hardware/orange-pi-image/` | Earlier Orange Pi image build and kiosk, kept from development | — |
 | `scripts/` | `npm run dev`, `npm run verify` and `package-source.sh` | [GET-STARTED.md](GET-STARTED.md) |

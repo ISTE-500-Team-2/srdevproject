@@ -32,6 +32,8 @@ GUIDES = {
     'SOURCE-HANDOFF.md': ('ARBOR-Source-Handoff', 'ARBOR Source Handoff'),
     'AWS-DEPLOYMENT.md': ('ARBOR-AWS-Deployment', 'ARBOR on AWS'),
     'SPONSOR-DATABASE-OVERVIEW.md': ('ARBOR-Database-Overview', 'ARBOR Database Overview'),
+    'ENGINEER-DATABASE-OVERVIEW.md': ('ARBOR-Engineer-Database-Overview', 'ARBOR Database Guide for Engineers'),
+    'DEPLOYMENT-PLAN.md': ('ARBOR-Deployment-Plan', 'ARBOR Deployment Plan'),
 }
 # The studio's folder, in reading order: (source under docs/, file name, title).
 STUDIO = [
@@ -40,6 +42,15 @@ STUDIO = [
     ('SPONSOR-DATABASE-OVERVIEW.md', '3 ARBOR Database Overview', 'ARBOR Database Overview'),
     ('HARDWARE-GUIDE.md', '4 ARBOR Hardware Guide', 'ARBOR Hardware Guide'),
 ]
+# The Obsidian board's documents, copied as they are into the studio's folder.
+BOARD_DOCS = ROOT / 'hardware' / 'obsidian' / 'v0.5.5-order-package'
+BOARD = ('5 Obsidian Board', [
+    '00-ORDER-INSTRUCTIONS-OBSIDIAN-v0.5.5.pdf',
+    '2-documentation/OBSIDIAN-v0.5.5-design-report.pdf',
+    '2-documentation/OBSIDIAN-v0.5.5-schematic.pdf',
+    '5-other-manufacturers/OBSIDIAN-v0.5.5-assembly-drawing.pdf',
+    '3-renders/OBSIDIAN-v0.5.5-top.png',
+])
 # Header lines the cover page replaces in the studio edition.
 META = re.compile(r'^\*\*(For|Prepared by|Prepared for|Template|Describes|Date|Status|Package):\*\*.*$')
 MERMAID = re.compile(r'```mermaid\n(.*?)```', re.S)
@@ -166,6 +177,10 @@ def main():
         for name, stem, title in STUDIO:
             studio = {'tokens': tokens, 'title': title}
             render(prepare(name, work, studio), title, out_dir, stem, work, studio)
+        board = out_dir / BOARD[0]
+        board.mkdir()
+        for doc in BOARD[1]:
+            shutil.copy2(BOARD_DOCS / doc, board / Path(doc).name)
         shutil.copy2(args.studio, out_dir / args.studio.name)
         print(out_dir)
 

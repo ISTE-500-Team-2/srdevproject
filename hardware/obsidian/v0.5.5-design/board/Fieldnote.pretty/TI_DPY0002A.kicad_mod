@@ -1,0 +1,122 @@
+(footprint "TI_DPY0002A"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(descr "TI DPY0002A X1SON-2 1.0 x 0.6 mm, 0.65 mm terminal pitch; land pattern per TI 4224561/C (pads 0.3 x 0.5, 0.7 mm pitch). Pin 1 I/O, pin 2 GND.")
+	(tags "X1SON DPY TPD1E05U06")
+	(property "Reference" "REF**"
+		(at 0 -1 0)
+		(layer "F.SilkS")
+		(uuid "a006bd20-4f86-4a40-9882-de89e328333b")
+		(effects
+			(font
+				(size 0.8 0.8)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "TI_DPY0002A"
+		(at 0 1 0)
+		(layer "F.Fab")
+		(uuid "7525c29d-ca21-45f2-b38b-e63da2044180")
+		(effects
+			(font
+				(size 0.5 0.5)
+				(thickness 0.08)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "b29d33f7-2ee8-4d89-88fa-392407f9af1f")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "d7f7b295-e4be-447e-94f2-9fbb87eb6525")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(attr smd)
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start -0.78 -0.3)
+		(end -0.78 0.3)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "f202a395-9501-4954-ba67-679919ca2ec7")
+	)
+	(fp_rect
+		(start -0.68 -0.43)
+		(end 0.68 0.43)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.CrtYd")
+		(uuid "899e1c61-019b-4429-befc-1398fce0b765")
+	)
+	(fp_line
+		(start -0.35 -0.3)
+		(end -0.35 0.3)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "b4051c80-fc4f-4814-b351-7caf3ff90d04")
+	)
+	(fp_rect
+		(start -0.5 -0.3)
+		(end 0.5 0.3)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.Fab")
+		(uuid "f9b67630-4056-4624-9fc2-cb65bd364be7")
+	)
+	(pad "1" smd roundrect
+		(at -0.35 0)
+		(size 0.3 0.5)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.166667)
+		(uuid "ace3afba-0262-4d5b-89c9-40dcad51fbe1")
+	)
+	(pad "2" smd roundrect
+		(at 0.35 0)
+		(size 0.3 0.5)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.166667)
+		(uuid "31d6c29c-f478-4eee-827b-a11ce793da3a")
+	)
+	(embedded_fonts no)
+	(model "${KIPRJMOD}/3dmodels/TI_DPY0002A_X1SON-2_1.0x0.6mm.step"
+		(offset
+			(xyz 0 0 0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+)
