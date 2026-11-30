@@ -8,6 +8,8 @@ We designed ARBOR to run on AWS as one CloudFormation stack. During the project 
 
 We recommend letting an AI coding agent do the setup ([§2](#2-set-up-with-an-ai-agent-recommended)). The manual steps are in §4–§10 if you'd rather do it by hand.
 
+Other guides named here are in the source package's `docs` folder.
+
 ## Contents
 
 1. [What gets built](#1-what-gets-built)
@@ -34,7 +36,7 @@ flowchart TB
     User[Browser] -->|HTTPS| CF[CloudFront]
     Reader[Orange Pi reader gateway] -->|HTTPS| CF
     Stripe -->|webhook| CF
-    Email[Brevo or SendGrid] -->|webhook| CF
+    Email[Brevo] -->|webhook| CF
     CF -->|website files| S3[(S3 site bucket)]
     CF -->|/api/*| ALB[Application Load Balancer<br/>internal, private subnets]
     ALB --> EC2[EC2 app server<br/>Node/Express in Docker]
@@ -52,7 +54,7 @@ flowchart TB
 | PostgreSQL on RDS in a private subnet | RDS PostgreSQL 16, encrypted, in two private subnets with no internet route, reachable only from the app server, daily backups kept 14 days |
 | VPC, security groups, HTTPS, encrypted storage | Own VPC; security groups allow only CloudFront → load balancer → app → database; HTTPS at CloudFront (TLS 1.2+); encrypted RDS, EBS, S3 and secrets; verified TLS from the app to the database |
 | bcrypt + JWT | Unchanged in the app. The JWT signing key is generated into Secrets Manager |
-| Stripe, email (Brevo or SendGrid), ESP32/NFC → Orange Pi gateway | Keys in Secrets Manager; webhooks and the gateway reach the API through CloudFront |
+| Email (Brevo), ESP32/NFC → Orange Pi gateway, Stripe (left off in this version) | Keys in Secrets Manager; webhooks and the gateway reach the API through CloudFront |
 
 Also created: an ECR image repository, a CodeBuild project that builds each release from the source package, CloudWatch log groups, and (optional) email alarms.
 
@@ -68,9 +70,9 @@ Use an AI coding agent such as Claude Code, Codex or Cursor. The whole setup is 
 |---|---|---|
 | Before | Open the studio's AWS account on the paid plan, turn on two-step sign-in (MFA) for the account owner's login (the root user), and set a budget alert ([§4](#4-before-you-start)). Allow a day or two in case AWS has to unlock a new account | 20 min |
 | Before | Give the agent limited access (below) | 10 min |
-| Before | Answer the agent's setup questions: contact and sender addresses, the email service (Brevo or SendGrid), and the web address | 5 min |
+| Before | Answer the agent's setup questions: contact and sender addresses, the sender name, and the web address | 5 min |
 | With your own domain | Add the DNS records the agent gives you at your domain provider (not needed when the domain's DNS is in Route 53) | 10 min |
-| After the site is up | Open an email account (Brevo's free plan is enough) and verify the sender; open a Stripe account if you want to try test payments ([§9](#9-email-payments-and-readers)). To hand a key over, run `AWS_PROFILE=arbor-agent npm run aws -- secret BREVO_API_KEY` (`SENDGRID_API_KEY` if you chose SendGrid) yourself in a terminal in the package folder and paste it when asked (it isn't shown; in Windows PowerShell, first `$env:AWS_PROFILE='arbor-agent'`), or save it in a plain-text file with nothing else in it. Never paste keys into the chat. | 30 min |
+| After the site is up | Open a Brevo account (the free plan is enough) and verify the sender ([§9](#9-email-payments-and-readers)). To hand a key over, run `AWS_PROFILE=arbor-agent npm run aws -- secret BREVO_API_KEY` yourself in a terminal in the package folder and paste it when asked (it isn't shown; in Windows PowerShell, first `$env:AWS_PROFILE='arbor-agent'`), or save it in a plain-text file with nothing else in it. Never paste keys into the chat. | 30 min |
 | After the site is up | Sign up on the site as the owner; the agent then makes that account the administrator ([§10](#10-first-administrator)) | 5 min |
 | After the site is up | Add the studio's rooms in a Session Manager shell on the app server ([§1](#1-what-gets-built)), with the commands in [§7](#7-the-studio-database); the agent can't open a database shell. Until then rooms can't be booked or classes scheduled | 10 min |
 | After the first deploy | If you gave an alert address, click **Confirm subscription** in the email from AWS Notifications within 48 hours; no alarms arrive until you do. If it was missed: **SNS → Subscriptions**, select the address → **Request confirmation**, or if it's gone, **SNS → Topics**, the `arbor-AlertTopic-…` topic → **Create subscription**, protocol **Email** | 1 min |
@@ -88,7 +90,7 @@ With this access the agent can create and update the ARBOR stack, build releases
 
 These limits catch mistakes, but they don't make the agent harmless: anyone who can deploy ARBOR can change what ARBOR does, so look over any change an agent proposes to `deploy/aws/` before it's deployed. If you'd rather give the agent administrator access, use a separate AWS account that holds only ARBOR (AWS Organizations), so nothing else is within reach.
 
-When setup is done, delete the access key (**IAM → Users → arbor-agent → Security credentials**). Make a new one the next time you want the agent's help. That takes an administrator sign-in: the technical contact's own if the studio kept it, otherwise the owner makes a new one (§4). The monthly update, `status`, `server logs` and the reader move's gateway-key step all need a key.
+When setup is done, delete the access key (**IAM → Users → arbor-agent → Security credentials**). Make a new one the next time you want the agent's help. That takes an administrator sign-in: the technical contact's own if the studio kept it, otherwise the owner makes a new one (§4). The monthly update, `status` and `server logs` all need a key. Setting up card readers doesn't.
 
 Also keep `.local/aws/settings.json` from the agent's folder somewhere safe (it holds no secrets): it records the site's settings. Before the next update, from a new folder or another computer, copy it into `.local/aws/` there. If it's lost, `npm run aws -- settings` rebuilds it from the running site.
 
@@ -126,7 +128,7 @@ This section is for AI agents setting up or running ARBOR on AWS. The rules in [
 
 - Keys come from the person: either they run `AWS_PROFILE=arbor-agent npm run aws -- secret BREVO_API_KEY` in their own terminal and paste it at the hidden prompt, or they save it in a plain-text file and you run `npm run aws -- secret BREVO_API_KEY < file`. Never put a key on a command line, in the settings file, in the chat or in a commit. Offer to delete the key file afterwards.
 - Keep `DatabaseSetup` `new`. The RIT server only held demonstration data, so nothing is moved from it.
-- Once members have signed up, the database holds their names, email addresses, payments and signatures. When you query it (`sudo arbor psql`), report counts and record IDs, not member details, and don't paste its output into the chat, a commit or a support message. If someone needs a member's details, tell the person where to find them in ARBOR's own screens.
+- If you have administrator access and query the database (`sudo arbor psql` in a Session Manager shell; the limited `arbor-agent` access can't open it), remember that once members have signed up it holds their names, email addresses, payments and signatures. Report counts and record IDs, not member details, and don't paste its output into the chat, a commit or a support message. If someone needs a member's details, tell the person where to find them in ARBOR's own screens.
 
 ### Only with the person's explicit go-ahead
 
@@ -134,7 +136,7 @@ This section is for AI agents setting up or running ARBOR on AWS. The rules in [
 - Setting `DeletionProtection` to `"false"`, or `card-key --replace-running` (it restarts the app so the new key takes effect). Restoring a backup ([§12](#12-backups-and-recovery)) is a console step for the person; the tool doesn't do it.
 - Anything that raises the monthly cost: a bigger `InstanceType` or `DatabaseInstanceClass`, `DatabaseMultiAz`, or new AWS resources.
 - Deploying changes to `deploy/aws/arbor.yaml` or `agent-access.yaml`. Show the person the change first.
-- Live payments. This release accepts Stripe test keys only.
+- Stripe. Card payments aren't part of this version, so leave the Stripe keys out of the studio's site ([§9](#stripe-for-a-developer-adding-card-payments-later)).
 
 ### Running the site
 
@@ -150,7 +152,7 @@ This section is for AI agents setting up or running ARBOR on AWS. The rules in [
 
 ### Reporting back
 
-Give the site address, the release tag, the commands you ran, and what the person still has to do. Don't say email works until the person has received a real sign-up email, or that payments work until a Stripe test payment shows up in Stripe.
+Give the site address, the release tag, the commands you ran, and what the person still has to do. Don't say email works until the person has received a real sign-up email.
 
 ## 4. Before you start
 
@@ -162,8 +164,7 @@ Sections 4–10 are the manual route. `npm run aws -- deploy` ([§2](#2-set-up-w
 | Region **us-east-1 (N. Virginia)** | Needed for an automatic certificate on your own domain. Other regions work with the CloudFront address or a certificate made separately in us-east-1. Some accounts only allow certain regions: AWS's multi-account sign-up and many company accounts lock them, and every other region then fails with "explicit deny in a service control policy". Use the region the console shows for that account |
 | The source package | The `.zip` file from the team whose name starts with `arbor-source` (see [SOURCE-HANDOFF.md](SOURCE-HANDOFF.md)) |
 | Optional: your own web address | A subdomain of the studio's website works well. Easiest if its DNS is in Route 53; otherwise you add two CNAME records (one to verify the certificate, one to point the address at CloudFront). Leave the verification record in place for good: AWS uses it to renew the certificate every year |
-| A Brevo or SendGrid account | Sign-up confirmation email needs one ([section 9](#9-email-payments-and-readers)). Brevo's free plan is enough for the studio |
-| Optional: Stripe test keys | Payments are test mode only in this release |
+| A Brevo account | Sign-up confirmation email needs one ([section 9](#9-email-payments-and-readers)). Brevo's free plan is enough for the studio |
 
 Set an AWS budget alert first (**Billing → Budgets**, for example $75 a month), so AWS warns you when spending passes that amount.
 
@@ -173,7 +174,7 @@ Set an AWS budget alert first (**Billing → Budgets**, for example $75 a month)
 2. Stack name: `arbor` (lowercase; it prefixes every resource).
 3. Parameters:
    - **ImageTag:** leave blank.
-   - **Studio settings:** your time zone, contact email and phone, and sender details. Use a typographic apostrophe (’), not a straight one ('), in names and addresses. Replace the default sender and reply-to addresses with the studio's own; someone at the studio has to be able to read that mailbox, because the email service sends its confirmation there. Keep **EmailEnabled** `false` for now.
+   - **Studio settings:** your time zone, contact email and phone, and sender details. Use a typographic apostrophe (’), not a straight one ('), in names and addresses. Replace the default sender and reply-to addresses with the studio's own; someone at the studio has to be able to read that mailbox, because the email service sends its confirmation there. Keep **EmailEnabled** `false` until email is set up in §9.
    - **Sizing and safety:** **CloudFrontPrefixList** is required: in a second tab open **VPC → Managed prefix lists**, search for `com.amazonaws.global.cloudfront.origin-facing`, and copy its **Prefix list ID** (`pl-…`). It lets CloudFront's requests through to the load balancer. The other defaults are fine. Keep **DeletionProtection** `true`. Add an **AlertEmail** to receive alarms; AWS emails that address once, and no alarms arrive until someone clicks its confirmation link within 48 hours (if it was missed, see the §2 table, *After the first deploy*).
    - Web address fields can wait until the second pass.
 4. Acknowledge that the stack creates IAM roles, then **Submit**.
@@ -189,8 +190,10 @@ If this package was built here before (for example after a rollback or a failed 
 3. When it succeeds, the end of the build log shows:
 
    ```
-   BUILT IMAGE TAG: handoff-01-ddd01988  (use it as the stack's ImageTag)
+   BUILT IMAGE TAG: handoff-01-COMMIT  (use it as the stack's ImageTag)
    ```
+
+   `COMMIT` is the first eight characters of the commit in the package's `VERSION.txt`. Below, `handoff-01-COMMIT` means the tag of the release you're working with.
 
 The build makes the server image (pushed to ECR) and uploads the website to the site bucket. It uses the exact versions pinned in the source.
 
@@ -217,7 +220,7 @@ sudo arbor psql -c "UPDATE app_studio SET active = false, revision = revision + 
 
 A new studio then needs its rate and policy set under **Studios** like the others.
 
-To correct a member's date of birth (the staff workspace can only add a missing one, and a wrong one switches the under-18 rules on or off), with the member's sign-in email and the right date:
+Every member gives a date of birth at sign-up, and after that neither they nor staff can change it in ARBOR. If one was entered wrongly (it switches the under-18 rules on or off), correct it with the member's sign-in email and the right date:
 
 ```sh
 sudo arbor psql -c "UPDATE \"user\" SET dob = DATE '1990-05-14', revision = revision + 1 WHERE lower(email) = lower('member@example.com');"
@@ -236,7 +239,7 @@ The template can also load a database dump instead (`DatabaseSetup` `restore` wi
    - **Web address (optional):**
      - Domain with DNS in Route 53 (stack in us-east-1): **DomainName** + **HostedZoneId** of the public hosted zone that already serves the domain. The certificate and DNS record are created for you.
      - Domain elsewhere: request a certificate for it in **ACM in us-east-1**, validate it with the CNAME ACM gives you, then set **DomainName** + **CertificateArn**. After the update, add a CNAME from your domain to the `CloudFrontDomain` output. On a site that's already running, add the CNAME first (the `CloudFrontDomain` output is already there) and do the update in a short quiet window: from the moment it finishes, sign-in works only at the new address.
-     - No domain yet: leave all three blank and use the `xxxx.cloudfront.net` address. You can add a domain later; every site URL in Stripe, the email service's webhook and the Orange Pi gateway ([§9](#card-readers)) must then be updated. The old `cloudfront.net` address still opens the pages afterwards, but signing in, booking and every other change are refused there, so tell members and staff the new address and test a sign-in and a booking on the new **SiteUrl**. Links already emailed for a sign-up confirmation, an email change or a password reset still point to the old address, so members with one of those unfinished start it again at the new address.
+     - No domain yet: leave all three blank and use the `xxxx.cloudfront.net` address. You can add a domain later; the site URL in the email service's webhook and in each reader's controller config on the Orange Pi gateway ([§9](#card-readers)) must then be updated. The old `cloudfront.net` address still opens the pages afterwards, but signing in, booking and every other change are refused there, so tell members and staff the new address and test a sign-in and a booking on the new **SiteUrl**. Links already emailed for a sign-up confirmation, an email change or a password reset still point to the old address, so members with one of those unfinished start it again at the new address.
 3. Submit. 15–20 minutes: CloudFront takes the longest.
 
 When the stack reaches `UPDATE_COMPLETE`, the server has set up the database, checked that every migration is applied, started the app and passed its health check. If any of that fails, CloudFormation rolls the update back on its own. **Outputs → SiteUrl** is your site.
@@ -256,21 +259,13 @@ With the tool, save each key from a file and it restarts the app for you: `npm r
 | `STRIPE_TEST_SECRET_KEY` | `sk_test_...` or `rk_test_...` (live keys are refused) |
 | `STRIPE_STUDIO_WEBHOOK_SECRET` | `whsec_...` from the Stripe webhook endpoint |
 
-### Choose an email service (required for sign-up)
+### Email service (required for sign-up)
 
-New members confirm their email address before they can sign in, so the site needs one of these. **EmailProvider** is `brevo` unless you change it to `sendgrid`.
-
-| | Brevo | SendGrid |
-|---|---|---|
-| Cost | Free plan, 300 emails a day | Free 60-day trial (100 a day), then from about $20 a month |
-| Used by | The RIT site since September | The team's original plan |
-| Delivery reports | Webhook with a token you make | Signed webhook |
-
-Check each service's current prices before choosing. The studio's volume (sign-up confirmations, password resets, reminders) fits comfortably in Brevo's free plan.
+New members confirm their email address before they can sign in, so the site needs email. The studio uses **Brevo** (**EmailProvider** `brevo`, the default). Its free plan, 300 emails a day, comfortably covers the studio's sign-up confirmations, password resets and reminders, and the RIT site used it from September. ARBOR also works with SendGrid; its steps are kept below for a developer who switches.
 
 ### Brevo
 
-1. Sign up at brevo.com. Under **Senders, Domains & Dedicated IPs → Senders**, add the address in **EmailFrom** and confirm the email Brevo sends to it. For the studio's real launch, also authenticate the studio's domain there (**Domains**), so mail isn't marked as spam.
+1. Sign up at brevo.com. Under **Senders, Domains & Dedicated IPs → Senders**, add the address in **EmailFrom** and confirm the email Brevo sends to it. For the studio's real launch, also authenticate the studio's domain there (**Domains**): add the DNS records Brevo lists at the domain provider, so mail isn't marked as spam.
 2. **Settings → Security → Authorized IPs → Deactivate blocking.** Brevo otherwise refuses requests from server addresses it hasn't seen, and the app server's address changes with every update. (Brevo notes this lowers the protection of a leaked key; keep the key only in AWS.)
 3. **SMTP & API → API Keys → Generate a new API key.** Save it in a file and run `npm run aws -- secret BREVO_API_KEY < file` (in Windows PowerShell, run `npm run aws -- secret BREVO_API_KEY` and paste the key at the hidden prompt), or put it in `BREVO_API_KEY` by hand.
 4. Make a token: `openssl rand -hex 32 > brevo-webhook-token.txt`, then `npm run aws -- secret BREVO_WEBHOOK_TOKEN < brevo-webhook-token.txt`. (In Windows PowerShell, which has neither `openssl` nor `< file`: make the token with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`, then run `npm run aws -- secret BREVO_WEBHOOK_TOKEN` and paste it at the hidden prompt. By hand, add any random value of 32 or more characters as `BREVO_WEBHOOK_TOKEN` in the `IntegrationsSecret`.)
@@ -279,7 +274,7 @@ Check each service's current prices before choosing. The studio's volume (sign-u
 
 To check, sign up with a real address. The confirmation should arrive, and Brevo's **Transactional → Logs** should show it as delivered.
 
-### SendGrid
+### SendGrid (if a developer switches)
 
 1. **Settings → Sender Authentication → Authenticate Your Domain** for the domain in **EmailFrom**, and add the DNS records it lists. (A single verified sender works for testing.)
 2. **Settings → API Keys → Create** with **Restricted Access → Mail Send** only. Put it in `SENDGRID_API_KEY`.
@@ -288,17 +283,19 @@ To check, sign up with a real address. The confirmation should arrive, and Brevo
 
 To check, sign up with a real address. The confirmation should arrive, and SendGrid's activity feed should show it as delivered.
 
-### Stripe (test mode)
+### Stripe (for a developer adding card payments later)
 
-Only on a test site. On the studio's real site, leave both Stripe keys out: with test keys anyone could pay with a test card and get a real membership. Real payments are taken outside ARBOR and recorded by staff.
+Card payments aren't part of this version: members pay at the front desk and staff record it in ARBOR. Leave both Stripe keys out of the studio's site. The online checkout accepts only Stripe test keys, and with test keys anyone could "pay" with a test card number and get a real membership. Taking real card payments needs a software change to accept live keys, then testing real charges. These steps are for a developer doing that work, on a test site.
 
 Switch Stripe to **Test mode**. Under **Developers → Webhooks → Add endpoint**, set the URL to the site address followed by `/api/webhooks/stripe-studios`, and select the events `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`, `invoice.upcoming`, `refund.created`, `refund.updated` and `refund.failed`. The test key is the **Secret key** (`sk_test_…`) under **Developers → API keys**, not the publishable `pk_test_` key. Save the endpoint's signing secret as `STRIPE_STUDIO_WEBHOOK_SECRET` and the test key as `STRIPE_TEST_SECRET_KEY`. The app won't start with the key but no signing secret: by hand, add both to the `IntegrationsSecret` before running `sudo arbor restart`; with the tool, `npm run aws -- secret` waits to restart until both are saved. After §10, to test: set up a studio with a rate and an approved policy, have a test member with an active monthly membership book it, and pay with Stripe's test card `4242 4242 4242 4242` (any future date and any CVC). Stripe should show the payment and a successful webhook delivery, and ARBOR the booking as paid.
 
 ### Card readers
 
-The Orange Pi gateway and the readers move with a tool: [HARDWARE-GUIDE.md, Moving the readers and gateway to the studio](HARDWARE-GUIDE.md#moving-the-readers-and-gateway-to-the-studio). In short, on the Pi `move_gateway.py apply`, with `--to` set to the stack's **SiteUrl**, points every reader's controller at this site. Nothing needs saving here for the readers.
+Card readers are optional and are set up after the site is running: the Orange Pi gateway as in [HARDWARE-GUIDE.md §6](HARDWARE-GUIDE.md#6-orange-pi-gateway), then each reader as in [§7](HARDWARE-GUIDE.md#7-adding-a-reader). Each reader's controller config on the Pi uses the stack's **SiteUrl** as `backend_url`. Nothing needs saving here for the readers.
 
-The new database doesn't know the readers yet, so first create what they belong to: machines under **Equipment** in the staff workspace, rooms as in [§7](#7-the-studio-database) (the `Collaboratory` building is already there); then add each reader in the website (with its old ID and a reason), give the Pi its new secret with `move_gateway.py reader` (the hardware guide's step 5), finish the move, and only then enroll members' cards.
+Before adding a reader, create what it belongs to: machines under **Equipment** in the staff workspace, rooms as in [§7](#7-the-studio-database) (the `Collaboratory` building is already there). Enroll members' cards once a reader works.
+
+**If the site address changes** (a domain added later, or a new CloudFront address after [Bringing a removed site back](#bringing-a-removed-site-back)), edit `backend_url` in each reader's controller config on the Pi and restart that reader's `arbor-*` service ([HARDWARE-GUIDE.md §6](HARDWARE-GUIDE.md#6-orange-pi-gateway)).
 
 ## 10. First administrator
 
@@ -317,13 +314,13 @@ It refuses if the account isn't confirmed or an administrator already exists.
 
 A new release arrives as a new source package from whoever maintains the code ([SOURCE-HANDOFF.md](SOURCE-HANDOFF.md) explains how to make one with `scripts/package-source.sh`).
 
-**With the tool (or an agent):** put the new package where the old one was and run `npm run aws -- deploy`. It builds the release, checks for database changes, takes a snapshot and applies them if there are any, then rolls the new release out. Note the running release first (`npm run aws -- status`); `npm run aws -- rollback` with that tag goes back to it, for example `npm run aws -- rollback handoff-01-1f55ffd3`. Without a tag it picks the release built before the current one, which may not be the one that was running. After a rollback, move the newer package out of both the project folder and the folder above it, and keep the older one (or always give the older package's path after `deploy`): `deploy` always installs the newest package it finds, including on the monthly patch run. Keep the previous package until a new release has proved itself.
+**With the tool (or an agent):** put the new package where the old one was and run `npm run aws -- deploy`. It builds the release, checks for database changes, takes a snapshot and applies them if there are any, then rolls the new release out. Note the running release first (`npm run aws -- status`); `npm run aws -- rollback` with that tag goes back to it, for example `npm run aws -- rollback handoff-01-COMMIT`. Without a tag it picks the release built before the current one, which may not be the one that was running. After a rollback, move the newer package out of both the project folder and the folder above it, and keep the older one (or always give the older package's path after `deploy`): `deploy` always installs the newest package it finds, including on the monthly patch run. Keep the previous package until a new release has proved itself.
 
 **By hand:**
 
 1. If the new package changes `deploy/aws/arbor.yaml`, first update the stack with **Replace existing template** (upload the new file), keeping every parameter as it is. The build uses the stack's own build steps, so this must come first. The tool does this for you.
 2. Upload the new package as `source/arbor-source.zip`, start the build, and note the new tag from the end of its log.
-3. **If the release adds migrations** (new files in `database/migrations/`), apply them first: in a Session Manager shell, run `sudo arbor migrate` with the new tag, for example `sudo arbor migrate handoff-01-1f55ffd3`. It takes an RDS snapshot, waits for it, then applies the migrations using the new release. The running site keeps working: migrations are written to work with the previous release.
+3. **If the release adds migrations** (new files in `database/migrations/`), apply them first: in a Session Manager shell, run `sudo arbor migrate` with the new tag, for example `sudo arbor migrate handoff-01-COMMIT`. It takes an RDS snapshot, waits for it, then applies the migrations using the new release. The running site keeps working: migrations are written to work with the previous release.
 4. **Update the stack** with the new **ImageTag**. A new server starts, and it replaces the old one only after it passes its checks. If you forgot step 3, the new server refuses to start, the update rolls back, and the old server keeps running.
 
 **Rolling back an app release:** update the stack with the previous ImageTag. Leave migrations in place; the older release runs on the newer schema. Don't restore a database backup to undo an app release.
@@ -367,7 +364,7 @@ From a Session Manager shell on the app server, or from your computer with `npm 
 | `sudo arbor logs 200` | The service's start and stop messages. For the app's own output (errors, email, payments), use `npm run aws -- server logs` from your computer, or CloudWatch |
 | `sudo arbor restart` | Re-reads secrets and restarts the app |
 | `sudo arbor backup` | Manual database snapshot |
-| `sudo arbor migrate handoff-01-1f55ffd3` | Snapshot, then apply that release's migrations |
+| `sudo arbor migrate handoff-01-COMMIT` | Snapshot, then apply that release's migrations |
 | `sudo arbor promote-owner owner@yourstudio.com` | First administrator |
 | `sudo arbor psql` | Database shell (careful). Type a query and press Enter; `\q` leaves |
 
@@ -388,7 +385,7 @@ Approximate monthly cost in us-east-1 at on-demand prices, with light traffic. C
 | CloudFront, S3, ECR, Secrets Manager, CloudWatch | $5 |
 | **Total** | **about $55** |
 
-Optional extras: Multi-AZ database (**DatabaseMultiAz**) about +$14; Route 53 hosted zone $0.50; each build a few cents. Snapshots taken before updates, by hand or when the stack is removed are billed by size (about $0.10 per GB a month for the 20 GB database) until you delete them. The design avoids a NAT gateway (about $33/month) by giving the app server a public address with no open inbound ports.
+Optional extras: Multi-AZ database (**DatabaseMultiAz**) about +$14; Route 53 hosted zone $0.50; each build a few cents. Snapshots taken before updates, by hand or when the stack is removed are kept until you delete them, and RDS bills each by the data it stores (about $0.095 per GB a month): up to about $2 a month each for the 20 GB database. Backup storage up to the database's own size is free while the database exists, so a few snapshots of a running site often cost nothing; after the database is deleted, every snapshot is billed. The design avoids a NAT gateway (about $33/month) by giving the app server a public address with no open inbound ports.
 
 **The database version has an end date.** AWS supports PostgreSQL 16 on RDS until February 28, 2029. After that it keeps running, but AWS adds Extended Support charges automatically, at about $0.10 per vCPU-hour in the first years (about $146 a month for the default 2-vCPU database, twice that with the standby copy). Before then, have a developer move the template to a newer PostgreSQL version and test the upgrade on a copy.
 
@@ -411,7 +408,7 @@ Optional extras: Multi-AZ database (**DatabaseMultiAz**) about +$14; Route 53 ho
 | The site goes down right after a key was saved (the restart reports an error, or the "no healthy app server" alarm arrives) | The app won't start with a malformed key. The tool checks most keys before saving them, but not values edited by hand in **Secrets Manager**. `npm run aws -- server logs 50` names the key; save the right value again. To switch an integration off instead: for email, first set **EmailEnabled** `false` in a stack update, then clear the provider's key; for Stripe, clear `STRIPE_TEST_SECRET_KEY` first, then `STRIPE_STUDIO_WEBHOOK_SECRET`. The server retries every few seconds and picks it up; then `npm run aws -- status`. If the tool printed *Saved* and then said there's no healthy app server, the new value is already saved: wait a few minutes for the app to retry or for AWS to start a replacement server, then check `status` again; if it stays down, look at the app logs and the stack's **Events** |
 | SendGrid webhook 401 | Verification key in `SENDGRID_WEBHOOK_PUBLIC_KEY` doesn't match the one SendGrid shows |
 | Stripe webhook 400 `INVALID_SIGNATURE` | `whsec_` from a different endpoint |
-| Readers stopped after the move | The Pi still points at the RIT server, or the readers weren't added again on the new site ([HARDWARE-GUIDE.md](HARDWARE-GUIDE.md#moving-the-readers-and-gateway-to-the-studio), step 5) |
+| A reader blinks yellow or refuses every card | `backend_url` in its controller config isn't the current **SiteUrl**, or the reader isn't added and switched on in the website ([HARDWARE-GUIDE.md §9](HARDWARE-GUIDE.md#9-troubleshooting)) |
 | CodeBuild fails at `VERSION.txt is missing` | Upload a package made by `scripts/package-source.sh`, not a GitHub download |
 
 More app-level troubleshooting: [BACKEND-GUIDE.md §15](BACKEND-GUIDE.md#15-troubleshooting).
@@ -421,10 +418,10 @@ More app-level troubleshooting: [BACKEND-GUIDE.md §15](BACKEND-GUIDE.md#15-trou
 On November 28, 2026 we ran the whole setup in a real AWS account, using an agent with the limited access in §2, in US East (Ohio): first setup, a release update, a backup restore, a rollback, signed reader and gateway messages from the Orange Pi, and removing everything. The problems that run turned up are fixed in this version. Before the studio's real launch:
 
 1. Do one complete test setup, with an agent or by hand, using the CloudFront address or a test domain, and a fresh database with test addresses the studio controls.
-2. Sign up with a real email address and confirm the email arrives. If you want to try payments, make one Stripe test payment here, on the test site. Leave the Stripe keys off the real site: with test keys anyone could "pay" with a test card and get a real membership. Real payments are taken outside ARBOR and recorded at the front desk.
-3. Take a backup and practice restoring it ([§12](#12-backups-and-recovery)); note who did it, when, and what was checked.
+2. Sign up with a real email address and confirm the email arrives.
+3. Take a backup and practice restoring it ([§12](#12-backups-and-recovery)). Then practice going back to a chosen minute: make a test booking, note the time, cancel it a few minutes later, and once the database's **Latest restorable time** in RDS is past the cancellation, restore to the noted minute with **Restore to point in time** ([§12](#restore-the-database), step 1). The booking should be back. For each practice restore, note who did it, when, and what was checked.
 4. Delete the test stack (below), then set up the real one. If you reuse the settings file, update the web address and any other final settings.
-5. **On the real site,** before inviting members: save a copy of the card key (**Secrets Manager →** `arbor/access-card-hash-key` **→ Retrieve secret value**) in the studio's private recovery files, apart from the database backups (no backup or snapshot includes it); check the owner can sign in; try a new sign-up through the final address, confirm the new alarm subscription, and leave Stripe keys out. Then delete the `arbor-agent` access key (§2; after the reader move if that comes next) and any administrator sign-in the studio isn't keeping for its technical contact.
+5. **On the real site,** before inviting members: save a copy of the card key (**Secrets Manager →** `arbor/access-card-hash-key` **→ Retrieve secret value**) in the studio's private recovery files, apart from the database backups (no backup or snapshot includes it); check the owner can sign in; try a new sign-up through the final address, confirm the new alarm subscription, and leave Stripe keys out. Then delete the `arbor-agent` access key (§2) and any administrator sign-in the studio isn't keeping for its technical contact.
 
 ### Removing everything
 
@@ -436,7 +433,7 @@ Deleting a stack is permanent and only a person with administrator access can do
 4. **Delete the stack:** **CloudFormation → arbor → Delete**. About 15 minutes. If it ends in `DELETE_FAILED`, the **Events** tab names what's left; fix that (usually step 3) and delete again.
 5. **Delete the snapshots** you no longer need under **RDS → Snapshots**: the final one (`arbor-snapshot-database-…`), manual ones (`arbor-manual-…`) and pre-update ones (`arbor-pre-migrate-…`), plus the snapshot CloudFormation made of the replaced database during a practice restore. Each is billed monthly while it's kept.
 6. **Remove the agent's access** (if you made it, and you're not setting up the real site next with the same access): **IAM → Users → arbor-agent → Security credentials** → delete its access keys; **Permissions** → remove the `arbor-agent` policy; delete the user. Then **CloudFormation → arbor-agent-access → Delete** (it must come after the `arbor` stack, which uses its role).
-7. **Clean up outside AWS:** remove what was made only for this setup: its CNAME records at your DNS provider, its Brevo or SendGrid webhook and its Stripe endpoint. When removing a test setup before the real one, keep shared records such as the email domain's authentication (DKIM, SPF) and anything the real site uses. If you copied snapshots to another region or account, delete those too.
+7. **Clean up outside AWS:** remove what was made only for this setup: its CNAME records at your DNS provider, its Brevo webhook and any Stripe endpoint. When removing a test setup before the real one, keep shared records such as the email domain's authentication (DKIM, SPF) and anything the real site uses. If you copied snapshots to another region or account, delete those too.
 8. **Check** the next day under **Billing → Bills** that no ARBOR charges continue. A certificate you made by hand in ACM can stay (it's free) or be deleted.
 
 ### Bringing a removed site back
@@ -446,4 +443,4 @@ If the real stack was deleted (by mistake, or to stop the costs) and you kept th
 1. If `arbor-agent-access` was removed too, create it, the `arbor-agent` user and the profile again (§2). Move the old settings file aside, run `AWS_PROFILE=arbor-agent npm run aws -- settings`, and copy your previous site choices into the new file, keeping its new role and boundary values. Then set ARBOR up again as a new site (§2, or §5–§8) with **DatabaseSetup** `new` and **EmailEnabled** `false`, using the source package of the release that was running.
 2. Restore the final snapshot over it as in [§12](#restore-the-database).
 3. Put the saved card key back: `AWS_PROFILE=arbor-agent npm run aws -- card-key --replace-running < card-key.txt` (by hand: edit `arbor/access-card-hash-key` in Secrets Manager, then `sudo arbor restart`).
-4. Save the email keys again (§9), review the waiting emails ([§12](#emails-waiting-to-go-out)) before turning email on, and unless you use your own domain, update the site address in the email webhook and on the gateway with `move_gateway.py apply --to` the new **SiteUrl** (the AWS address changes). Everyone signs in again once.
+4. Save the email keys again (§9), review the waiting emails ([§12](#emails-waiting-to-go-out)) before turning email on, and unless you use your own domain, update the site address in the email webhook and in each reader's controller config on the gateway (`backend_url`, then restart its service; [HARDWARE-GUIDE.md §6](HARDWARE-GUIDE.md#6-orange-pi-gateway)) to the new **SiteUrl** (the AWS address changes). Everyone signs in again once.

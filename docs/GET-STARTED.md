@@ -3,7 +3,7 @@
 **For:** anyone opening this project for the first time, and the AI coding agents they work with  
 **Prepared by:** Team ARBOR · RIT Senior Development Project
 
-ARBOR is The Collaboratory's member website and staff workspace: memberships, reservations, waivers, classes, payments and NFC door readers. This page gets you from a fresh copy of the code to a running site and a passing test run, then points you to the right guide.
+ARBOR is The Collaboratory's member website and staff workspace: memberships, reservations, waivers, classes, payments and NFC card readers.
 
 ## Contents
 
@@ -41,14 +41,12 @@ You don't need any passwords, keys or server access for §2–§4. Everything ru
 
 With [nvm](https://github.com/nvm-sh/nvm), run `nvm install && nvm use` in the project folder; `.nvmrc` picks the right Node. On Windows, use WSL 2 for the test command in §4; `npm run dev` also works in PowerShell.
 
-Get the code:
+Get the code: unzip the source package and `cd` into it. `VERSION.txt` names the commit it was built from. With access to the team's GitHub repository, ISTE-500-Team-2, you can clone it instead:
 
 ```sh
 git clone https://github.com/ISTE-500-Team-2/srdevproject.git
 cd srdevproject
 ```
-
-Or unzip the source package and `cd` into it.
 
 ## 3. Run the site on your computer
 
@@ -70,7 +68,7 @@ Real email is off in this mode. To try sign-up with real email, see [LOCAL-DEVEL
 npm run verify
 ```
 
-This runs the same checks GitHub runs on every pull request: builds, type checks, unit tests, the deployment-script tests, and the integration tests against a throwaway PostgreSQL database that it starts and removes. It prints one line per check and a summary. Full output for each check is in `.local/verify/`. It takes about 3 minutes on a fast computer and longer on a laptop, plus a few minutes the first time while packages install.
+This runs the same checks GitHub runs on pull requests that change app, database or deploy code: builds, type checks, unit tests, the deployment-script tests, and the integration tests against a throwaway PostgreSQL database that it starts and removes. It prints one line per check and a summary. Full output for each check is in `.local/verify/`. It takes about 3 minutes on a fast computer and longer on a laptop, plus a few minutes the first time while packages install.
 
 | Command | Use it when | Needs Docker |
 |---|---|---|
@@ -79,6 +77,8 @@ This runs the same checks GitHub runs on every pull request: builds, type checks
 | `npm run verify -- --full` | You changed `deploy/`, `Dockerfile` or the AWS stack | Yes |
 
 `--full` adds the Orange Pi gateway tests, a Docker image build with a sign-in test, and lint checks for the AWS template and server tool. GitHub also runs a few hosting rehearsals that only work on its own machines; those run automatically on the pull request.
+
+Run one `npm run verify` at a time on a computer, even from different copies of the project: every run uses the same test database container, `arbor-verify-db`, and the run that started it removes it when it finishes, even if another run is still using it.
 
 ## 5. Find your way around
 
@@ -98,9 +98,9 @@ This runs the same checks GitHub runs on every pull request: builds, type checks
 
 ## 6. Working with an AI agent
 
-**We recommend using an AI coding agent for both development and setup.** The project is built so an agent (Claude Code, Codex, Cursor, GitHub Copilot and similar) can do the work end to end and stop only where a person is needed:
+**We recommend an AI coding agent for both development and setup**, such as Claude Code, Codex, Cursor or GitHub Copilot. It stops where a person is needed:
 
-- **Code:** it sets itself up, runs the site, tests its changes and reports back. You need Node and Docker installed and Docker running. It needs no keys or accounts.
+- **Code:** it sets itself up, runs the site, tests its changes and reports back. You need Node, Python 3 and Docker installed and Docker running. It needs no keys or accounts.
 - **Hosting on AWS:** it sets up the whole site with `npm run aws`, releases updates and runs the server. You give it limited AWS access and answer a few questions. See [AWS-DEPLOYMENT.md §2](AWS-DEPLOYMENT.md#2-set-up-with-an-ai-agent-recommended).
 - **Card readers:** with a reader plugged into the computer, it can flash the firmware and walk you through the rest. See [HARDWARE-GUIDE.md](HARDWARE-GUIDE.md#setting-up-with-an-ai-agent).
 
@@ -121,9 +121,9 @@ This section is written for AI coding agents. Follow it exactly.
 ### Set up
 
 1. Check tools: `node -v` must be 24.22.1 or newer and below 25; `docker info` must succeed. If Node is wrong and nvm is available, run `nvm install && nvm use`. If Docker isn't running, tell the user; you can still use `npm run verify -- --quick`.
-2. Pick a name for your own sample database, such as `agent-` plus a short form of your branch name (lowercase letters, digits and dashes only, at most 31 characters, no slashes), and put `ARBOR_DEV_DB=<that name>` in front of every `npm run dev` and `npm run dev:stop`, as the commands below do. Without it, every copy of the project on the computer shares one database, and your new migrations reach the one people use. Only one copy's site can run at a time, because they all use ports 8080 and 5173.
-3. Run `npm run verify` once before changing anything, so you know which failures (if any) were already there. It always uses its own throwaway database, so it's safe in any copy. Don't run two at once on one computer, even from different copies: they share the test database container `arbor-verify-db`, and the first to finish removes it.
-4. If the copy isn't on a branch (`git status` says "Not currently on any branch"), create one before you commit: `git switch -c <short-name>`.
+2. Pick a name for your own sample database, such as `agent-` plus a short form of your branch name (lowercase letters, digits and dashes only, starting with a letter or digit, at most 31 characters), and put `ARBOR_DEV_DB=<that name>` in front of every `npm run dev` and `npm run dev:stop`, as the commands below do. Without it, every copy of the project on the computer shares one database, and your new migrations reach the one people use. Only one copy's site can run at a time, because they all use ports 8080 and 5173.
+3. Run `npm run verify` once before changing anything, so you know which failures (if any) were already there. It always uses its own throwaway database, so it's safe in any copy. Don't run two at once on one computer, even from different copies: they share the test database container `arbor-verify-db`, and the run that started it removes it when it finishes.
+4. A copy from the source zip has no `.git` folder. Make it a git repository: `git init && git add -A && git commit -m "Source package"`. If the copy isn't on a branch (`git status` says "Not currently on any branch"), create one before you commit: `git switch -c <short-name>`.
 
 Don't run `npm ci` or `npm install` yourself unless a check tells you to. `npm run dev` and `npm run verify` install packages when the lockfiles change.
 
@@ -190,7 +190,7 @@ Add or update tests with every behavior change:
 - **Never commit secrets.** `.env.local` and `.local/` are ignored by git; keep keys there. Nothing in development needs a real key.
 - **Don't switch payments to live mode.** Stripe is test-mode only, on purpose.
 - Pass the transaction client through to models and email queueing, so related changes commit together. [CODE-GUIDE.md](CODE-GUIDE.md#constraints-to-preserve) lists the other rules the code depends on.
-- Work on a branch, never directly on `main`. Pull requests must pass the `verify` check on GitHub.
+- Work on a branch, never directly on `main` (a copy from the source zip needs `git init` first, as in Set up step 4). Pull requests that change app, database or deploy code must pass the `verify` check on GitHub.
 - Report honestly. Say which checks you ran and paste the summary from `npm run verify`. If you couldn't run something (no Docker, or it needs hardware, real email, real payments or an AWS account), say so instead of claiming it works. For readers, name the step you actually saw: the card was read, the gateway answered, or the API allowed it. Each one is separate, and none proves the next.
 
 ### Where to read more
@@ -208,9 +208,10 @@ Add or update tests with every behavior change:
 | Problem | Fix |
 |---|---|
 | `Port 8080 is already in use` (or 5173) | An earlier `npm run dev` is still running, in this copy of the project or another one. Stop it there with Ctrl+C or `npm run dev:stop`, then try again. An agent should ask before stopping a site it didn't start |
-| `Docker is not running` | Start Docker Desktop and wait until `docker info` works |
+| `npm run verify` says `Docker is not running`, or `npm run dev` prints Docker's own error (such as `Cannot connect to the Docker daemon`) followed by `Setup stopped: docker exited with code 1` | Start Docker (Docker Desktop, or the Docker service on Linux) and wait until `docker info` works |
 | `Install Node 24.22.1 or newer` | Run `nvm install && nvm use`, or install Node 24 LTS |
 | Test database won't start on port 25436 | Something else uses that port. Run with `ARBOR_TEST_DB_PORT=25499 npm run verify` |
+| `ECONNREFUSED 127.0.0.1:25436` partway through `npm run verify` | Another `npm run verify` on this computer started the shared test database, finished and removed it. Wait until `docker ps` no longer lists `arbor-verify-db`, then run it again |
 | Packages look broken after switching branches | Delete `.local/backend-dependencies` and `.local/frontend-dependencies`, then rerun; packages reinstall |
 | Demo buttons missing | You're in email mode (`npm run dev:email`). Use `npm run dev` |
 | `npm run dev` stops with `Migration checksum mismatch` | Another copy or branch applied a different version of that migration to the shared sample database. Use your own: `ARBOR_DEV_DB=<short-name> npm run dev` |

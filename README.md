@@ -1,10 +1,10 @@
-<p align="center"><img src="docs/assets/arbor-banner.svg" alt="ARBOR: a home for your creative community. The Collaboratory, White Hall, Maryland." width="100%"></p>
+<p align="center"><img src="docs/assets/arbor-banner.svg" alt="ARBOR" width="100%"></p>
 
-ARBOR is The Collaboratory's member site and staff workspace. Members buy
-memberships, book equipment and sign waivers. Staff run the studio from a
+ARBOR is The Collaboratory's member site and staff workspace. Members see
+their memberships, book equipment and sign waivers. Staff run the studio from a
 workspace with per-role permissions, and every staff change is logged.
 
-<p align="center"><a href="docs/AWS-DEPLOYMENT.md"><img src="docs/assets/route-studio.svg" alt="Run the studio" width="32%"></a> <a href="#run-the-demo"><img src="docs/assets/route-demo.svg" alt="Run the demo" width="32%"></a> <a href="docs/rles-team-quick-start.md"><img src="docs/assets/route-rit-site.svg" alt="Use the RIT site" width="32%"></a></p>
+<p align="center"><a href="docs/AWS-DEPLOYMENT.md"><img src="docs/assets/route-studio.svg" alt="Run the studio" width="32%"></a> <a href="#run-the-demo"><img src="docs/assets/route-demo.svg" alt="Run the demo" width="32%"></a></p>
 
 [Get Started](docs/GET-STARTED.md) shows how to set up, run and test ARBOR. We
 recommend working with an AI coding agent; the project,
@@ -12,15 +12,15 @@ the [AWS setup](docs/AWS-DEPLOYMENT.md#2-set-up-with-an-ai-agent-recommended) an
 [reader setup](docs/HARDWARE-GUIDE.md#setting-up-with-an-ai-agent) have
 instructions written for agents ([AGENTS.md](AGENTS.md)).
 
-The studio's site is meant to run on AWS ([AWS deployment](docs/AWS-DEPLOYMENT.md));
-nothing is running there yet. Developers can [run the demo](#run-the-demo) in one
-command. Team members reach the shared RIT deployment through
+The [AWS deployment guide](docs/AWS-DEPLOYMENT.md) sets up the studio's site.
+Developers can [run the demo](#run-the-demo) in one command. Until December 12,
+2026, team members reach the team's RIT site through
 [RLES](docs/rles-team-quick-start.md).
 
 ## Run the demo
 
-Install **Node.js 24.22.1+ (24.x)** and Docker Desktop with Compose, start Docker,
-then run this from the repository root:
+Install **Node.js 24.22.1+ (24.x)** and Docker (Docker Desktop, or Docker Engine
+with Compose v2 on Linux), start Docker, then run this from the repository root:
 
 ```sh
 npm run dev
@@ -49,13 +49,12 @@ To send real confirmation email, configure the
 
 ## Before you invite members
 
-A few launch steps are still open. Check them against the
-[launch checklist](docs/AWS-DEPLOYMENT.md#16-before-launch).
+Work through the [launch checklist](docs/AWS-DEPLOYMENT.md#16-before-launch), including:
 
 | Area | Status | What that means |
 | --- | --- | --- |
 | Card payments | **Test mode only** | This release rejects live Stripe keys; live payments need a code change |
-| Door and reader access | **Needs a site test** | The readers only light LEDs. No door or machine hardware is connected, and they haven't been tested at the studio |
+| Reader access | **Test on site** | Readers show allowed or refused on their LEDs or light bar. Once a reader is set up, tap an allowed card on it |
 | Email, DNS and recovery | **Verify per install** | Confirm email delivery (sign-up and password reset depend on it), real DNS and a data restore on your server |
 | Policies and prices | **Studio approval** | The studio reviews the starting plans, prices and waivers before members see them |
 
@@ -79,14 +78,14 @@ flowchart LR
 | Hosting | One CloudFormation stack ([deploy/aws](deploy/aws/)), set up and updated with `npm run aws` |
 | Integrations | Brevo or SendGrid email, Stripe (test mode), NFC readers through an Orange Pi gateway |
 
-During the project the site ran on a server at RIT ([RLES](docs/rles-team-quick-start.md)). A single-server setup with Docker Compose is kept as a cheaper alternative
+The team's own site runs on a server at RIT ([RLES](docs/rles-team-quick-start.md)) until December 12, 2026. A single-server setup with Docker Compose is kept as a cheaper alternative
 ([single-server guide](docs/SPONSOR-HANDOFF.md)).
 
 ## Documentation
 
 - [Get started](docs/GET-STARTED.md): set up, run, test (`npm run verify`), and instructions for AI agents
 - [AWS deployment](docs/AWS-DEPLOYMENT.md): the studio's hosting (S3 and CloudFront, EC2 behind a load balancer, RDS, one CloudFormation stack), set up with `npm run aws` or by hand
-- [Source handoff](docs/SOURCE-HANDOFF.md): package contents, moving off RIT's server, recovery, known limitations
+- [Source handoff](docs/SOURCE-HANDOFF.md): package contents, setting up on AWS, recovery, fixed behaviour
 - [Backend and server guide](docs/BACKEND-GUIDE.md): architecture, API, sign-in, configuration, testing, Stripe, PostgreSQL, production
 - [Hardware guide](docs/HARDWARE-GUIDE.md): parts, wiring, firmware, Orange Pi gateway, adding readers
 - [Database overview](docs/SPONSOR-DATABASE-OVERVIEW.md): what ARBOR stores, how records are protected, backups and pre-launch checks
@@ -99,8 +98,6 @@ During the project the site ran on a server at RIT ([RLES](docs/rles-team-quick-
 - [Team handoff](docs/TEAM-HANDOFF.md) walks through membership and access workflows.
 - [Email notifications](docs/EMAIL-NOTIFICATIONS.md) covers sender, worker and
   notification setup.
-- [Guided reader setup](docs/reader-guided-setup.md) connects a new reader from the
-  staff workspace.
 
 </details>
 
@@ -120,13 +117,15 @@ During the project the site ran on a server at RIT ([RLES](docs/rles-team-quick-
 - [Role-based access](docs/rbac.md): staff roles and permission rules
 - [Scheduling](docs/scheduling-pr26.md): reservation rules and upgrade compatibility
 - [Studio rentals](docs/studio-rentals.md): monthly studios and Stripe test mode
-- [LED relay prototype](docs/NFC-LED-PROTOTYPE.md): NFC reader states and prototype
-  limits
+- [Guided reader setup](docs/reader-guided-setup.md): USB setup of the development
+  mini reader from the staff workspace
 
 </details>
 
 <details>
-<summary><strong>Use the shared RIT site</strong></summary>
+<summary><strong>The team's RIT site (until December 12, 2026)</strong></summary>
+
+For the studio's site, see the [AWS deployment guide](docs/AWS-DEPLOYMENT.md).
 
 - [RLES access guide](docs/rles-team-quick-start.md): connect as a team member
 - [Automatic deployment](docs/AUTO-DEPLOYMENT.md): CI-gated deploys from `main`
@@ -147,11 +146,14 @@ During the project the site ran on a server at RIT ([RLES](docs/rles-team-quick-
 
 ## Working with the database
 
-Schema files live in `ddl/`. Incremental changes live in `database/migrations/`.
+`ddl/collaboratory-db-create.sql` is the base schema. A new database starts from
+it and then applies the migrations in `database/migrations/` in order; `npm run dev`
+(`backend/src/scripts/init-demo.ts`), the AWS server (`deploy/aws/host/arbor`) and
+the `Dockerfile` all use it. `ddl/collaboratory-insert.sql` is legacy sample data.
 
 > [!WARNING]
-> The legacy creation scripts **drop and recreate objects**, and the insert script
-> loads synthetic data. Never run them on shared or production records. To install
+> The `ddl/` scripts **drop and recreate objects**, and the insert script loads
+> synthetic data. Never run them on shared or production records. To install
 > or restore, follow the [AWS guide](docs/AWS-DEPLOYMENT.md#7-the-studio-database)
 > and its [backups and recovery](docs/AWS-DEPLOYMENT.md#12-backups-and-recovery) section
 > (or the [single-server guide](docs/SPONSOR-HANDOFF.md)).

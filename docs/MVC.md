@@ -66,6 +66,6 @@ Responses use `{ "data": ... }`, or `204` with no body. Errors use `{ "error": {
 - **Local development:** `npm run dev`. See [Get Started §3](GET-STARTED.md#3-run-the-site-on-your-computer) and [Run the app locally](LOCAL-DEVELOPMENT.md).
 - **Self-contained Docker demo:** `docker compose -f compose.mvc.yml up --build --wait`, then open http://localhost:8081. Its database is published on 127.0.0.1:25432 with trust authentication, so use it only with synthetic data. `docker compose -f compose.mvc.yml down` stops it and keeps its data and signing-key volumes.
 - **Tests:** `npm run verify`. See [Get Started §4](GET-STARTED.md#4-check-your-work). Integration suites create uniquely named `_mvc_test` databases and drop only those.
-- **Production:** [Backend guide §13](BACKEND-GUIDE.md#13-production-deployment-rles-server) covers the RLES server used during the project; [AWS deployment](AWS-DEPLOYMENT.md) covers the studio's own hosting.
+- **Production:** [Backend guide §13](BACKEND-GUIDE.md#13-the-teams-rit-server-rles) covers the RLES server used during the project; [AWS deployment](AWS-DEPLOYMENT.md) covers the studio's own hosting.
 
 Primary implementation references: [Express 5 routing](https://expressjs.com/en/guide/migrating-5/), [node-postgres transactions](https://node-postgres.com/features/transactions), [PostgreSQL range constraints](https://www.postgresql.org/docs/16/rangetypes.html).

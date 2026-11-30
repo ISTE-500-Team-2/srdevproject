@@ -201,7 +201,7 @@ This runs every check CI runs against a throwaway PostgreSQL database that it st
 - Obtain and verify sponsor-authorized policy text, plans/prices, staff permissions and operating rules. Configuration support is not sponsor sign-off.
 - Classes, studio rentals, Stripe payments, expiry reminder emails, the analytics dashboard, card readers, password recovery and production tooling were added after this handoff. The [Backend guide](BACKEND-GUIDE.md) describes them.
 - Stripe runs in test mode only. Moving to live payments is a code change ([Backend guide §11](BACKEND-GUIDE.md#11-stripe)).
-- Hosting for the studio is planned on AWS ([AWS deployment](AWS-DEPLOYMENT.md)); during the project the site ran on RIT's RLES server ([Backend guide §13](BACKEND-GUIDE.md#13-production-deployment-rles-server)).
+- Hosting for the studio is planned on AWS ([AWS deployment](AWS-DEPLOYMENT.md)); during the project the site ran on RIT's RLES server ([Backend guide §13](BACKEND-GUIDE.md#13-the-teams-rit-server-rles)).
 - [REQUIREMENTS-TRACEABILITY.md](REQUIREMENTS-TRACEABILITY.md) maps the supplied brief to evidence and gaps. It must be reconciled with the team's final feature list and assigned human owners before submission.
 - Gate Review evidence/slides do not replace the sponsor Quad Chart and sponsor presentation. No course submission, email or GitHub push is performed by this implementation.
 

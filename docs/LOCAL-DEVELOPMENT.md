@@ -52,7 +52,7 @@ Create your test account again in email mode. The key in `.env.local` is explici
 required; inherited shell API keys are not used. Sender defaults are in the example.
 
 Links in these emails point to localhost, so they only work on this computer. For
-other recipients, use a deployed site ([Backend guide §13](BACKEND-GUIDE.md#13-production-deployment-rles-server),
+other recipients, use a deployed site ([Backend guide §13](BACKEND-GUIDE.md#13-the-teams-rit-server-rles),
 [AWS deployment](AWS-DEPLOYMENT.md)). Provider acceptance is not proof of inbox
 delivery; check the Brevo or SendGrid logs when investigating.
 

@@ -1,4 +1,4 @@
-# Reader authorization and relay adapter
+# Reader authorization client
 
 Existing physical PN532 firmware and receipt receiver are preserved. This module adds the application-facing piece, not a claim of installed hardware.
 

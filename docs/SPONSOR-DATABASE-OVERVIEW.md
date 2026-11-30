@@ -18,7 +18,7 @@ The database also:
 
 ARBOR uses **PostgreSQL 16**. On AWS it runs as an Amazon RDS database with encrypted storage, on a private network with no route to the internet. Only ARBOR's own server can connect to it, and that connection is encrypted, and ARBOR confirms it has reached the real database. ARBOR can also run on a single server, but that setup isn't covered here.
 
-The card readers talk to the same ARBOR server as the website, so a tap is checked against the same records a staff member sees. How the physical readers behave at the studio still needs its own sign-off (see the hardware guide in the source code).
+The card reader talks to the same ARBOR server as the website, so a tap is checked against the same records a staff member sees. Once a reader is set up at the studio, sign it off there on its own (the hardware guide in the source code lists the checks).
 
 <!-- pagebreak -->
 
@@ -85,11 +85,11 @@ On AWS, the database is backed up automatically every day, and you can restore i
 
 A snapshot taken before a release changed the database can only be restored with that release, so keep the source package of every release whose backups you keep, and note the release with each manual snapshot. A restore builds a new database from a snapshot, and anything written after that snapshot is lost. Afterwards, check that members, memberships, payments, signatures (including opening a signed copy), permissions and the list of applied database updates all look right.
 
-Decide with whoever runs the website how much recent data you could afford to lose and how quickly the site has to be back after a failure. Those targets are yours to set. As set up, you can go back to any minute in the last 14 days. Restoring a saved backup took about 20 minutes in our test; going back to a chosen minute has extra steps, wasn't tested, and is best planned as an hour or more. Whoever runs the website does it in the AWS console. Decide too whether you want copies of backups in another AWS region or account (copies outside AWS need separate export work).
+Decide with whoever runs the website how much recent data you could afford to lose and how quickly the site has to be back after a failure. Those targets are yours to set. As set up, you can go back to any minute in the last 14 days. Restoring a saved backup took about 20 minutes in our test. Going back to a chosen minute adds a step first (AWS builds a temporary copy of the database at that minute and saves it as a snapshot), so plan an hour or more for it; whoever sets up the website practices both during the test setup. Whoever runs the website does it in the AWS console. Decide too whether you want copies of backups in another AWS region or account (copies outside AWS need separate export work).
 
 ### Starting the studio's database
 
-The RIT server only ever held our test and demonstration accounts, so nothing is copied from it. Your site starts with the new database described under *Database updates* above (document 2, section 7), and members sign up on it themselves.
+The RIT server only ever held our test and demonstration accounts, so nothing is copied from it. Your site starts with the new database described under *Database updates* above (*Setting Up ARBOR on AWS*, section 7), and members sign up on it themselves.
 
 ### Who does what
 
@@ -106,7 +106,7 @@ Someone at the studio, or someone you hire, needs to look after backups, keep an
 - **November 11:** a load test with 500 made-up members and 45,414 requests, mostly card-reader decisions, had no errors and no wrong access decisions, and all 390 backend integration tests passed. It ran on a 16-core computer.
 - **November 28:** we set ARBOR up in a real AWS account, created a new database, took a snapshot and restored it (records made after the snapshot were gone and earlier ones were intact), then deleted everything.
 
-Before launch, have whoever sets up the website do the test setup, the sign-up email check and the practice restore in **Setting Up ARBOR on AWS** (sections 12 and 16).
+Before launch, have whoever sets up the website do the test setup, the sign-up email check and the practice restores in **Setting Up ARBOR on AWS** (sections 12 and 16).
 
 ### Where the steps are
 
@@ -125,12 +125,12 @@ All of these are in **Setting Up ARBOR on AWS**:
 | Ownership | Who owns the hosting, and who may run it |
 | Policies | Membership terms, prices, permissions, waiver wording and training requirements. Waivers and certifications last 365 days; changing that needs a software change |
 | Backups | Who looks after them, how long they're kept, whether there are copies in another AWS region or account, and your recovery targets. Do one practice restore on AWS, and note who did it, when, from which snapshot and release, and what they checked |
-| Payments | Payments staff record in ARBOR are notes of money taken outside it. Stripe is in test mode in this release, so no real cards are charged |
+| Payments | Online card payments aren't part of this version; members pay at the front desk |
 | Reports | Run a few staff reports and check their totals against your own records |
 | Launch and rollback | Who runs the launch and when, who can call a rollback, and what would trigger one |
 | Staff training | Who trained staff, and who has practiced issuing memberships, recording payments, and checking waivers and training |
 | Support | Who handles updates, backups, restores and staff questions, and how to reach them. Confirm the next maintainer has the source code |
-| Sign-off | Check permissions, reports and everyday tasks. Sign off the card readers separately, at the studio |
+| Sign-off | Check permissions, reports and everyday tasks. Sign off the card reader separately, at the studio |
 
 ### Where to look in the source code
 
