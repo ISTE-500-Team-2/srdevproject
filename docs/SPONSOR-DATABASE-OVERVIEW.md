@@ -102,7 +102,7 @@ Someone at the studio, or someone you hire, needs to look after backups, keep an
 ### What we tested
 
 - **September 8:** we checked that a membership is issued in one step and a repeated request isn't counted twice, that outdated edits are refused and two people can't book the same slot, and that waiver versions are kept. We also checked that database updates can be run again safely and records survive a restart.
-- **October 16:** we restored a database backup into a separate, empty database and checked the update history and audit log came through. There were 19 database updates then; there are 79 now.
+- **October 16:** we restored a database backup into a separate, empty database and checked the update history and audit log came through. There were 19 database updates then; there are 80 now.
 - **November 11:** a load test with 500 made-up members and 45,414 requests, mostly card-reader decisions, had no errors and no wrong access decisions, and all 390 backend integration tests passed. It ran on a 16-core computer.
 - **November 28:** we set ARBOR up in a real AWS account, created a new database, took a snapshot and restored it (records made after the snapshot were gone and earlier ones were intact), then deleted everything.
 

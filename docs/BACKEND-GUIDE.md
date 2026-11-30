@@ -112,7 +112,7 @@ More than one app container can point at the same database, for example during a
 | `backend/src/scripts/` | `migrate`, `online-migrations`, `verify-migrations`, `seed-demo`, `init-demo`, `configure-mvp-catalog`, `backup-environment`, `environment-inventory` |
 | `backend/src/*.ts` (other) | Feature modules that each export their own router: `deviceAccess`, `readerSetup`, `readerHealth`, `readerManagement`, `accessCards`, `trainingClasses`, `classManagement`, `certifications`, `minorSupervision`, `serviceNotices`, `accountMode`, `equipmentManagement` (`readerRegistry` and `policyLifecycle` are helpers with no router) |
 | `backend/test/` | Unit and integration tests |
-| `database/migrations/` | Versioned SQL migrations (79 files) |
+| `database/migrations/` | Versioned SQL migrations (80 files) |
 | `ddl/` | Original schema and sample-data scripts (see [PostgreSQL](#10-postgresql)) |
 | `deploy/aws/` | The AWS setup: CloudFormation stack, `npm run aws` tool, server tool `host/arbor` |
 | `deploy/reader/` | Orange Pi tools from development: `move_gateway.py` (repoints an existing gateway's controllers at another site) and the USB setup gateway for the mini reader. The studio's gateway setup ([HARDWARE-GUIDE.md §6](HARDWARE-GUIDE.md#6-orange-pi-gateway)) uses neither |
@@ -465,7 +465,7 @@ node backend/dist/scripts/migrate.js             # from a built image
 node backend/dist/scripts/verify-migrations.js   # read-only: fails if any migration is pending
 ```
 
-- Files in `database/migrations/` (79) run in **alphabetical filename order**. Some numbers are reused: `010` four times; `035`, `038` and `044` three times; `015`, `016`, `020`, `027`, `030`, `031`, `032`, `033`, `057` and `059` twice. `008` and `025` are missing. **Name a new migration so it sorts after every existing file** (the latest is `062_purchase_roles.sql`).
+- Files in `database/migrations/` (80) run in **alphabetical filename order**. Some numbers are reused: `010` four times; `035`, `038` and `044` three times; `015`, `016`, `020`, `027`, `030`, `031`, `032`, `033`, `057` and `059` twice. `008` and `025` are missing. **Name a new migration so it sorts after every existing file** (the latest is `062_purchase_roles.sql`).
 - Each applied file's SHA-256 is recorded in `app_migration`. Editing an applied file stops the runner with `Migration checksum mismatch: <name>`. Restore the file and add a new migration instead.
 - All pending files run in one transaction under an advisory lock. From migration `045` on, a 250 ms lock timeout applies so a migration fails quickly instead of blocking the live site; if it fails with a lock timeout, retry when the site is quiet.
 - After the commit, a second phase builds some indexes with `CREATE INDEX CONCURRENTLY`. It is safe to re-run (`migrate.js --finish-online`).

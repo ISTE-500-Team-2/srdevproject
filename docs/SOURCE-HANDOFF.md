@@ -26,7 +26,7 @@ To build a package from any commit, run `scripts/package-source.sh <label> <comm
 |---|---|---|
 | `backend/` | Node/Express API, background jobs, tests | [BACKEND-GUIDE.md](BACKEND-GUIDE.md) |
 | `frontend/` | React website, tests | [frontend/README.md](../frontend/README.md) |
-| `database/migrations/` | 79 versioned schema changes | [SPONSOR-DATABASE-OVERVIEW.md](SPONSOR-DATABASE-OVERVIEW.md) |
+| `database/migrations/` | 80 versioned schema changes | [SPONSOR-DATABASE-OVERVIEW.md](SPONSOR-DATABASE-OVERVIEW.md) |
 | `ddl/` | Original base schema and sample data (destructive; new databases only) | [BACKEND-GUIDE.md §10](BACKEND-GUIDE.md#10-postgresql) |
 | `deploy/aws/` | AWS CloudFormation stack and server tool | [AWS-DEPLOYMENT.md](AWS-DEPLOYMENT.md) |
 | `docs/hosting/` | Single-server alternative: Docker Compose, Caddy, `arbor.sh` helper | [SPONSOR-HANDOFF.md](SPONSOR-HANDOFF.md) |
