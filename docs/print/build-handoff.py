@@ -38,6 +38,7 @@ STUDIO = [
     ('print/studio/START-HERE.md', '1 Start Here', 'ARBOR: Start Here'),
     ('AWS-DEPLOYMENT.md', '2 Setting Up ARBOR on AWS', 'Setting Up ARBOR on AWS'),
     ('SPONSOR-DATABASE-OVERVIEW.md', '3 ARBOR Database Overview', 'ARBOR Database Overview'),
+    ('HARDWARE-GUIDE.md', '4 ARBOR Hardware Guide', 'ARBOR Hardware Guide'),
 ]
 # Header lines the cover page replaces in the studio edition.
 META = re.compile(r'^\*\*(For|Prepared by|Prepared for|Template|Describes|Date|Status|Package):\*\*.*$')

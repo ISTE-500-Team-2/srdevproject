@@ -4,9 +4,9 @@
 **Prepared by:** Team ARBOR · RIT Senior Development Project  
 **Covers:** reader firmware 1.9.1 (`firmware/arbor_reader/`) and the reader controller (`firmware/arbor_reader/controller/`)
 
-This guide starts from nothing: buy the parts (§2), set up the Orange Pi gateway (§6), then build and add each reader (§3, §5, §7). Below, `https://SITE` is the studio's ARBOR website, the AWS stack's **SiteUrl** ([AWS-DEPLOYMENT.md](AWS-DEPLOYMENT.md)).
+This guide starts from nothing: buy the parts (§2), set up the Orange Pi gateway (§6), then build and add each reader (§3, §5, §7). Below, `https://SITE` is the studio's ARBOR website, the AWS stack's **SiteUrl** (see the AWS guide, [AWS-DEPLOYMENT.md](AWS-DEPLOYMENT.md)).
 
-How the website handles reader requests is in the [Backend Guide](BACKEND-GUIDE.md#6-readers-and-the-orange-pi-gateway).
+How the website handles reader requests is in the [Backend Guide](BACKEND-GUIDE.md#6-readers-and-the-orange-pi-gateway). Other guides named here are in the source package's `docs` folder.
 
 ## Contents
 
@@ -99,7 +99,7 @@ Any ISO 14443A card or tag works: the cards and fobs that come with the PN532, M
 
 ### What else you need
 
-- The AWS site running, with an administrator account ([AWS-DEPLOYMENT.md](AWS-DEPLOYMENT.md)).
+- The AWS site running, with an administrator account (the AWS guide, [AWS-DEPLOYMENT.md](AWS-DEPLOYMENT.md)).
 - A 2.4 GHz Wi-Fi network with a password and internet access. The Pi and the readers must be on it together and able to reach each other (no guest or device isolation).
 - The router's login, to give the Pi and each reader a fixed address.
 - A power outlet near each reader, and Ethernet (or good Wi-Fi) near the Pi.

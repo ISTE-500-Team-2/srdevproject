@@ -18,7 +18,7 @@ The database also:
 
 ARBOR uses **PostgreSQL 16**. On AWS it runs as an Amazon RDS database with encrypted storage, on a private network with no route to the internet. Only ARBOR's own server can connect to it, and that connection is encrypted, and ARBOR confirms it has reached the real database. ARBOR can also run on a single server, but that setup isn't covered here.
 
-The card reader talks to the same ARBOR server as the website, so a tap is checked against the same records a staff member sees. Once a reader is set up at the studio, sign it off there on its own (the hardware guide in the source code lists the checks).
+The card reader talks to the same ARBOR server as the website, so a tap is checked against the same records a staff member sees. Once a reader is set up at the studio, sign it off there on its own (section 8 of the hardware guide lists the checks).
 
 <!-- pagebreak -->
 
