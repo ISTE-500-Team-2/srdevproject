@@ -155,6 +155,6 @@ The single-server helper uses typed confirmations for initializing an empty data
 
 Maintain this separate engineer's edition for the team. Its source is `docs/ENGINEER-DATABASE-OVERVIEW.md`. The sponsor overview source is `docs/SPONSOR-DATABASE-OVERVIEW.md`; keep the two guides separate.
 
-The plain-language overview includes the PR #158 revision and its diagram, with co-author credit recorded in the commit. Keep that version separate from this engineer guide and from `docs/AWS-DEPLOYMENT.md`, which is the AWS setup and operations guide.
+Keep the plain-language overview separate from this engineer guide and from `docs/AWS-DEPLOYMENT.md`, which is the AWS setup and operations guide.
 
 Update the engineer guide when the schema, database responsibilities, release limits, or verification evidence changes. Keep dated project checks distinct from acceptance of the studio's actual installation.
