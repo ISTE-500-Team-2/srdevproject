@@ -49,7 +49,7 @@ The diagram is the studio's production setup on AWS (section 14).
 | Web framework | Express 5 |
 | Database driver | `pg` 8, one connection pool per process (`src/db.ts`) |
 | Sign-in tokens | `jose` (HS256 JWT) and `bcryptjs` (cost 12) |
-| Payments | `stripe` SDK, **test keys only** |
+| Payments | `stripe` SDK, test mode unless `STRIPE_MODE=live` |
 | Email | Brevo or SendGrid HTTP API, chosen by `EMAIL_PROVIDER` (`src/notifications/transport.ts`) |
 | Frontend | React 19 + Vite 8, built to `frontend/dist` and served by the same Express process |
 | Container | `Dockerfile`, image `node:24.22.1-bookworm-slim`, runs as user `node` on `0.0.0.0:8080` |
@@ -154,7 +154,7 @@ Everything is under `/api`. Reader, setup-gateway and webhook routes are mounted
 | `/admin/*` (plans, users, roles, entitlements, payments, reservations, audit, compliance, policies) | `routes.ts`, `StaffController.ts` | Staff workspace | Staff + permission |
 | `GET`, `POST /admin/users/:id/purchase` | `billing/staff.ts` | Offers for a member; staff start a plan or pass checkout for them | Staff + `entitlement:create`; staff accounts: admin |
 | `POST /admin/users/:id/memberships/:membershipId/stop-renewal` | `billing/staff.ts` | Stop a member's card renewal, also while their account is restricted | Staff + `entitlement:update`; staff accounts: admin |
-| `/admin/equipment*` | `equipmentManagement.ts` | Equipment management | Staff can read; adding, editing, removing and outages need the `equipment` create, update and delete permissions (Administrator) |
+| `/admin/equipment*` | `equipmentManagement.ts` | Equipment management | Staff can read; adding, editing, hiding from members, removing and outages need the `equipment` create, update and delete permissions (Administrator) |
 | `/admin/account-mode`, `/admin/account-mode/end` | `accountMode.ts` | Staff acting inside a member's account | Staff |
 | `/admin/reports`, `/admin/reports/export` | `reports.ts` | Reports | Staff (`audit:read`) |
 | `/admin/service-notices*` | `serviceNotices.ts` | Read: staff. Send/resolve: admin | Staff / admin |
@@ -494,7 +494,7 @@ node backend/dist/scripts/verify-migrations.js   # read-only: fails if any migra
 
 ## 11. Stripe
 
-**Stripe runs in test mode only in this release.** Live keys are refused three times over: at startup (`Studio checkout only accepts a Stripe test key`), in the client constructor, and on every Stripe object received (`livemode` → `LIVE_PAYMENT_FORBIDDEN`). Checkout only offers cards. Moving to live payments is a code change, not a configuration change.
+**Stripe runs in test mode unless `STRIPE_MODE=live`.** The mode decides which keys and objects are accepted: at startup (`Studio checkout only accepts a Stripe test key`, or in live mode `STRIPE_MODE=live only accepts a Stripe live key (sk_live_ or rk_live_)`), in the client constructor, and on every Stripe object received (a live object in test mode is `LIVE_PAYMENT_FORBIDDEN`, a test object in live mode `TEST_PAYMENT_FORBIDDEN`). Any other `STRIPE_MODE` value stops startup. Checkout only offers cards. Going live also needs approved live prices and a live-mode webhook ([stripe-requirements.md](stripe-requirements.md#test-and-live-mode)). The AWS tools pass only a test key and never set `STRIPE_MODE`.
 
 Stripe stays off on the studio's site: with test keys, anyone could pay with a test card and get a real membership ([AWS-DEPLOYMENT.md §16](AWS-DEPLOYMENT.md#16-before-launch)).
 
@@ -750,7 +750,9 @@ The studio's production site runs on AWS, following the team's original plan. St
 | `The database does not recognize APP_TIME_ZONE <zone>` / `APP_TIME_ZONE must be an IANA time zone name` | Use a zone like `America/New_York` |
 | `ARBOR_DB_POOL_MAX must be an integer from 1 to 30` | Fix the value |
 | `JWT_SECRET_FILE is required in production.` / `...at least 32 random bytes.` | Point `JWT_SECRET_FILE` at a readable key file of at least 32 bytes. On an existing site keep its key; a new one makes every current access token fail once before browsers renew it |
-| `Studio checkout only accepts a Stripe test key` | Only `sk_test_`/`rk_test_` keys work |
+| `Studio checkout only accepts a Stripe test key` | In test mode (the default) only `sk_test_`/`rk_test_` keys work |
+| `STRIPE_MODE=live only accepts a Stripe live key (sk_live_ or rk_live_)` | In live mode only `sk_live_`/`rk_live_` keys work |
+| `STRIPE_MODE must be "test" or "live" (leave it unset for test)` | Fix the value, or remove it for test mode |
 | `Stripe studio webhook secret and APP_ORIGIN required` | Set both whenever a Stripe key is set |
 | `BREVO_API_KEY is required when EMAIL_ENABLED=true` | Add the key or turn email off |
 | `SENDGRID_API_KEY is required when EMAIL_ENABLED=true and EMAIL_PROVIDER=sendgrid` | Add the key, or turn email off |

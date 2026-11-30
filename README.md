@@ -53,7 +53,7 @@ Work through the [launch checklist](docs/AWS-DEPLOYMENT.md#16-before-launch), in
 
 | Area | Status | What that means |
 | --- | --- | --- |
-| Card payments | **Test mode only** | This release rejects live Stripe keys; live payments need a code change |
+| Card payments | **Off for the studio** | The server runs Stripe in test mode unless `STRIPE_MODE=live` is set; the AWS tools pass only a test key, so live payments on AWS need a small change to `deploy/aws` |
 | Reader access | **Test on site** | Readers show allowed or refused on their LEDs or light bar. Once a reader is set up, tap an allowed card on it |
 | Email, DNS and recovery | **Verify per install** | Confirm email delivery (sign-up and password reset depend on it), real DNS and a data restore on your server |
 | Policies and prices | **Studio approval** | The studio reviews the starting plans, prices and waivers before members see them |

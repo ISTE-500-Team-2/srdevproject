@@ -188,7 +188,7 @@ Add or update tests with every behavior change:
 - **Keep the settled design:** PostgreSQL, JWT sign-in, and readers that reach the API only through the Orange Pi gateway. Don't replace any of these unless the project owner asks.
 - **Treat sample prices, waiver text and policies as placeholders.** The studio approves the real ones.
 - **Never commit secrets.** `.env.local` and `.local/` are ignored by git; keep keys there. Nothing in development needs a real key.
-- **Don't switch payments to live mode.** Stripe is test-mode only, on purpose.
+- **Don't switch payments to live mode** (`STRIPE_MODE=live`) unless the studio asks: it takes real card payments. Development uses test keys only.
 - Pass the transaction client through to models and email queueing, so related changes commit together. [CODE-GUIDE.md](CODE-GUIDE.md#constraints-to-preserve) lists the other rules the code depends on.
 - Work on a branch, never directly on `main` (a copy from the source zip needs `git init` first, as in Set up step 4). Pull requests that change app, database or deploy code must pass the `verify` check on GitHub.
 - Report honestly. Say which checks you ran and paste the summary from `npm run verify`. If you couldn't run something (no Docker, or it needs hardware, real email, real payments or an AWS account), say so instead of claiming it works. For readers, name the step you actually saw: the card was read, the gateway answered, or the API allowed it. Each one is separate, and none proves the next.

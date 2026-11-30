@@ -87,7 +87,7 @@ Nothing is copied from the RIT server, its database or its keys: the card key, t
 
 ### Payments and email
 
-- **Stripe is test mode only.** Live card payments need a code change and review. Payments taken at the front desk can be recorded, but a recorded payment is not proof a card was charged.
+- **Card payments are off for the studio.** The server can take live payments with `STRIPE_MODE=live` ([stripe-requirements.md](stripe-requirements.md#test-and-live-mode)), but the AWS tools pass only a test key and never set `STRIPE_MODE`, so live payments on AWS need a small change to `deploy/aws`, approved live prices and a test of real charges. Payments taken at the front desk can be recorded, but a recorded payment is not proof a card was charged.
 - **Sign-up needs working email.** Without email (Brevo or SendGrid) configured, new members can't confirm their accounts.
 
 ### Hosting and operations

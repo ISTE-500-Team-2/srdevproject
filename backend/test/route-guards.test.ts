@@ -35,6 +35,7 @@ const SELF_AUTHENTICATING_APP_ROUTES = [
   'POST /api/devices/setup/poll',
   'POST /api/webhooks/stripe-studios',
   'POST /api/webhooks/brevo',
+  'POST /api/webhooks/sendgrid',
 ];
 
 type Layer = {
