@@ -1,0 +1,12 @@
+diff --git a/include/linux/log2.h b/include/linux/log2.h
+--- a/include/linux/log2.h
++++ b/include/linux/log2.h
+@@ -23 +23 @@
+-extern __attribute__((const, noreturn))
++extern __attribute__((const))
+diff --git a/Makefile b/Makefile
+--- a/Makefile
++++ b/Makefile
+@@ -452 +452 @@
+-		   -Werror
++		   -Wno-error

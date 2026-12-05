@@ -16,7 +16,7 @@ import { AppError } from './domain.js';
 import { checkOrigin } from './middleware/auth.js';
 import { apiRoutes } from './routes.js';
 import { knownRoutesOnly } from './middleware/knownRoutes.js';
-import { brevoWebhook } from './notifications/webhook.js';
+import { brevoWebhook, sendgridWebhook } from './notifications/webhook.js';
 import { errorIdentifier } from './logSafety.js';
 
 // Token-bearing auth responses (BREACH), signed NFC reader traffic and provider
@@ -95,6 +95,10 @@ export function createApp(
   );
   // Provider callbacks authenticate with their own bearer token, not browser CSRF.
   app.post('/api/webhooks/brevo', brevoWebhook(pool, config.brevoWebhookToken));
+  // SendGrid signs the exact body bytes, so this one keeps them raw, whatever the content type.
+  // One request carries a whole batch of events, so it gets more room than Brevo's.
+  app.post('/api/webhooks/sendgrid', express.raw({ type: () => true, limit: '1mb' }),
+    sendgridWebhook(pool, config.sendgridWebhookPublicKey));
   const api = apiRoutes(pool, config, readers);
   const apiNotFound: RequestHandler = (_req, _res, next) =>
     next(new AppError(404, 'NOT_FOUND', 'API endpoint not found.'));

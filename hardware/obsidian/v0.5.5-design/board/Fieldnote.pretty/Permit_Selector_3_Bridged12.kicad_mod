@@ -1,0 +1,125 @@
+(footprint "Permit_Selector_3_Bridged12"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(descr "PCB-only mutually exclusive USB/SERVICE selector; cut bridge1-2 before solder2-3; neverboth")
+	(property "Reference" "REF**"
+		(at 0 -1 0)
+		(layer "F.SilkS")
+		(uuid "3cedf4fd-678c-411a-82b0-7051b57b7bba")
+		(effects
+			(font
+				(size 0.7 0.7)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "CUT_USB_BEFORE_SERVICE"
+		(at 0 1 0)
+		(layer "F.Fab")
+		(uuid "76190d79-322d-4dec-bc07-7d26120aeb34")
+		(effects
+			(font
+				(size 0.7 0.7)
+				(thickness 0.12)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "8fdba491-a080-4093-9dd1-87da210bc555")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "3fe38515-ea35-46f5-9989-8cbe49ca87b0")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(attr smd exclude_from_pos_files exclude_from_bom)
+	(net_tie_pad_groups "1,2")
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_poly
+		(pts
+			(xy -1.1 -0.1) (xy 0 -0.1) (xy 0 0.1) (xy -1.1 0.1)
+		)
+		(stroke
+			(width 0)
+			(type solid)
+		)
+		(fill yes)
+		(layer "F.Cu")
+		(uuid "42e656c1-bc7c-416f-8f27-df21a450213a")
+	)
+	(fp_line
+		(start -1.8 -0.65)
+		(end 1.8 -0.65)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "dfcb6012-eaa1-4861-8df5-e00d6be6ced4")
+	)
+	(fp_line
+		(start -1.8 0.65)
+		(end -1.8 -0.65)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "c00dafa5-a387-4b3d-ae3b-ad183baf0a66")
+	)
+	(fp_line
+		(start 1.8 -0.65)
+		(end 1.8 0.65)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "2e4210ac-805e-49db-b8e8-7a2cfe0fdff4")
+	)
+	(fp_line
+		(start 1.8 0.65)
+		(end -1.8 0.65)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "31d3ada4-6416-4308-9ed0-8b70f7cad16f")
+	)
+	(pad "1" smd rect
+		(at -1.1 0)
+		(size 0.8 0.8)
+		(layers "F.Cu" "F.Mask")
+		(uuid "4cbf7d9f-79b7-481d-852f-d7c93c2d6acd")
+	)
+	(pad "2" smd rect
+		(at 0 0)
+		(size 0.8 0.8)
+		(layers "F.Cu" "F.Mask")
+		(uuid "40c500ef-a4be-433d-8fe0-e2f79210e7f6")
+	)
+	(pad "3" smd rect
+		(at 1.1 0)
+		(size 0.8 0.8)
+		(layers "F.Cu" "F.Mask")
+		(uuid "09391616-13b5-4858-a683-0b7d7b648a10")
+	)
+	(embedded_fonts no)
+)

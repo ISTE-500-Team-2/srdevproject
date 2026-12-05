@@ -1,0 +1,6 @@
+diff --git a/scripts/main.sh b/scripts/main.sh
+--- a/scripts/main.sh
++++ b/scripts/main.sh
+@@ -535 +535 @@
+-	if [[ ${BOARDFAMILY} == "sun60iw2" && $RELEASE =~ bullseye ]]; then
++	if [[ ${BOARDFAMILY} == "sun60iw2" && $RELEASE =~ bullseye|bookworm ]]; then

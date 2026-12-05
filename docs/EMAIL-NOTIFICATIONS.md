@@ -103,6 +103,54 @@ expiry assignment left a week or less, are excluded. Opting out or changing
 a source after a missed deadline does not erase the miss. Pending/failed/uncertain late notices are
 not successes. Brevo acceptance does **not** prove inbox delivery. Delivery events are stored separately from acceptance. POST `/api/webhooks/brevo` requires the configured bearer token, validates events, deduplicates retries and retains callbacks that arrive before the send response. The `app_notification_delivery_status` view joins events to their outbox records. Unsubscribe callbacks disable all emails for the matched account; callback recipient addresses cannot change another account.
 
+## SendGrid
+
+`EMAIL_PROVIDER=sendgrid` sends through SendGrid's v3 Mail Send API instead of
+Brevo. Unset, or `brevo`, keeps Brevo with no other change. Outbox, retries,
+templates and opt-out work the same with either provider.
+
+```text
+EMAIL_ENABLED=true
+EMAIL_PROVIDER=sendgrid
+SENDGRID_API_KEY=<provided privately at runtime>
+SENDGRID_WEBHOOK_PUBLIC_KEY=<verification key from the signed Event Webhook>
+```
+
+Account setup:
+
+1. **Sender.** Under Sender Authentication, authenticate the sending domain and
+   add its DNS records. `EMAIL_FROM` must be on that domain or be a verified
+   single sender.
+2. **API key.** Create a Restricted Access API key with only **Mail Send**
+   turned on. Put it in `SENDGRID_API_KEY`. A 401 or 403 from SendGrid is logged as
+   the provider refusing the studio account; emails stay queued until it is fixed.
+3. **Event Webhook.** Add an Event Webhook with the Post URL
+   `https://<site>/api/webhooks/sendgrid`. Select Delivered, Bounced (includes
+   blocks), Dropped, Spam Reports, Unsubscribes and Group Unsubscribes. Turn on
+   **Signed Event Webhook** and copy its verification key into
+   `SENDGRID_WEBHOOK_PUBLIC_KEY`, then restart the app.
+
+SendGrid accepts a message with HTTP 202 and its ID in `X-Message-Id`; a 2xx
+without that header is recorded as `uncertain`, never resent. The webhook checks
+the ECDSA signature over the timestamp and raw body, and refuses requests more
+than 10 minutes old (401) or without a key configured (503). Events are matched to
+outbox rows by the part of `sg_message_id` before the first `.`, and stored in
+`app_brevo_delivery_event` under Brevo's names, so metrics and unsubscribe
+handling are shared:
+
+| SendGrid event | Stored as | Effect |
+|---|---|---|
+| `processed` | `request` | |
+| `delivered` | `delivered` | Counts as delivered |
+| `deferred` | `deferred` | |
+| `bounce` (type `bounce`) | `hard_bounce` | Counts as delivery failed |
+| `bounce` (type `blocked`) | `blocked` | Counts as delivery failed |
+| `dropped` | `blocked` | Counts as delivery failed |
+| `spamreport` | `spam` | |
+| `unsubscribe`, `group_unsubscribe` | `unsubscribed` | Turns off the member's notifications |
+| `open`, `click` | `opened`, `click` | |
+| anything else | ignored | |
+
 ## Coverage and boundaries for review
 
 Wired existing flows: account created, newly signed waiver with copy, equipment

@@ -1,0 +1,3625 @@
+(kicad_sch
+  (version 20260306)
+  (generator "eeschema")
+  (generator_version "10.0")
+  (uuid "e35dd17b-be79-5c50-91ba-342c15459898")
+  (paper "A3")
+  (title_block
+    (title "NFC matching network and antenna")
+    (date "2026-11-15")
+    (rev "0.5.5")
+    (company "OBSIDIAN NFC reader")
+    (comment 1 "TX1 and TX2 legs drawn mirrored about GND; netlist as released")
+    (comment 2 "Notes: v0.5.5 design report, NFC chapter and appendix E"))
+  (lib_symbols
+    (symbol "OBSIDIAN:C"
+      (pin_numbers
+        (hide yes))
+      (pin_names
+        (offset 0.254))
+      (exclude_from_sim no)
+      (in_bom yes)
+      (on_board yes)
+      (in_pos_files yes)
+      (duplicate_pin_numbers_are_jumpers no)
+      (property "Reference" "C"
+        (at 0.635 2.54 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (effects
+          (font
+            (size 1.27 1.27))
+          (justify left)))
+      (property "Value" "C"
+        (at 0.635 -2.54 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (effects
+          (font
+            (size 1.27 1.27))
+          (justify left)))
+      (property "Footprint" ""
+        (at 0.9652 -3.81 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (hide yes)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (property "Datasheet" ""
+        (at 0 0 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (hide yes)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (property "Description" "Unpolarized capacitor"
+        (at 0 0 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (hide yes)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (property "ki_keywords" "cap capacitor"
+        (at 0 0 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (hide yes)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (property "ki_fp_filters" "C_*"
+        (at 0 0 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (hide yes)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (symbol "C_0_1"
+        (polyline
+          (pts
+            (xy -2.032 0.762)
+            (xy 2.032 0.762))
+          (stroke
+            (width 0.508)
+            (type default))
+          (fill
+            (type none)))
+        (polyline
+          (pts
+            (xy -2.032 -0.762)
+            (xy 2.032 -0.762))
+          (stroke
+            (width 0.508)
+            (type default))
+          (fill
+            (type none))))
+      (symbol "C_1_1"
+        (pin passive line
+          (at 0 3.81 270)
+          (length 2.794)
+          (name ""
+            (effects
+              (font
+                (size 1.27 1.27))))
+          (number "1"
+            (effects
+              (font
+                (size 1.27 1.27)))))
+        (pin passive line
+          (at 0 -3.81 90)
+          (length 2.794)
+          (name ""
+            (effects
+              (font
+                (size 1.27 1.27))))
+          (number "2"
+            (effects
+              (font
+                (size 1.27 1.27))))))
+      (embedded_fonts no))
+    (symbol "OBSIDIAN:GND"
+      (power global)
+      (pin_numbers
+        (hide yes))
+      (pin_names
+        (offset 0)
+        (hide yes))
+      (exclude_from_sim no)
+      (in_bom yes)
+      (on_board yes)
+      (in_pos_files yes)
+      (duplicate_pin_numbers_are_jumpers no)
+      (property "Reference" "#PWR"
+        (at 0 -6.35 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (hide yes)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (property "Value" "GND"
+        (at 0 -3.81 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (property "Footprint" ""
+        (at 0 0 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (hide yes)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (property "Datasheet" ""
+        (at 0 0 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (hide yes)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (property "Description" "Power symbol creates a global label with name \"GND\" , ground"
+        (at 0 0 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (hide yes)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (property "ki_keywords" "global power"
+        (at 0 0 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (hide yes)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (symbol "GND_0_1"
+        (polyline
+          (pts
+            (xy 0 0)
+            (xy 0 -1.27)
+            (xy 1.27 -1.27)
+            (xy 0 -2.54)
+            (xy -1.27 -1.27)
+            (xy 0 -1.27))
+          (stroke
+            (width 0)
+            (type default))
+          (fill
+            (type none))))
+      (symbol "GND_1_1"
+        (pin power_in line
+          (at 0 0 270)
+          (length 0)
+          (name ""
+            (effects
+              (font
+                (size 1.27 1.27))))
+          (number "1"
+            (effects
+              (font
+                (size 1.27 1.27))))))
+      (embedded_fonts no))
+    (symbol "OBSIDIAN:L"
+      (pin_numbers
+        (hide yes))
+      (pin_names
+        (offset 1.016)
+        (hide yes))
+      (exclude_from_sim no)
+      (in_bom yes)
+      (on_board yes)
+      (in_pos_files yes)
+      (duplicate_pin_numbers_are_jumpers no)
+      (property "Reference" "L"
+        (at -1.27 0 90)
+        (show_name no)
+        (do_not_autoplace no)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (property "Value" "L"
+        (at 1.905 0 90)
+        (show_name no)
+        (do_not_autoplace no)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (property "Footprint" ""
+        (at 0 0 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (hide yes)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (property "Datasheet" ""
+        (at 0 0 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (hide yes)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (property "Description" "Inductor"
+        (at 0 0 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (hide yes)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (property "ki_keywords" "inductor choke coil reactor magnetic"
+        (at 0 0 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (hide yes)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (property "ki_fp_filters" "Choke_* *Coil* Inductor_* L_*"
+        (at 0 0 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (hide yes)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (symbol "L_0_1"
+        (arc
+          (start 0 2.54)
+          (mid 0.6323 1.905)
+          (end 0 1.27)
+          (stroke
+            (width 0)
+            (type default))
+          (fill
+            (type none)))
+        (arc
+          (start 0 1.27)
+          (mid 0.6323 0.635)
+          (end 0 0)
+          (stroke
+            (width 0)
+            (type default))
+          (fill
+            (type none)))
+        (arc
+          (start 0 0)
+          (mid 0.6323 -0.635)
+          (end 0 -1.27)
+          (stroke
+            (width 0)
+            (type default))
+          (fill
+            (type none)))
+        (arc
+          (start 0 -1.27)
+          (mid 0.6323 -1.905)
+          (end 0 -2.54)
+          (stroke
+            (width 0)
+            (type default))
+          (fill
+            (type none))))
+      (symbol "L_1_1"
+        (pin passive line
+          (at 0 3.81 270)
+          (length 1.27)
+          (name "1"
+            (effects
+              (font
+                (size 1.27 1.27))))
+          (number "1"
+            (effects
+              (font
+                (size 1.27 1.27)))))
+        (pin passive line
+          (at 0 -3.81 90)
+          (length 1.27)
+          (name "2"
+            (effects
+              (font
+                (size 1.27 1.27))))
+          (number "2"
+            (effects
+              (font
+                (size 1.27 1.27))))))
+      (embedded_fonts no))
+    (symbol "OBSIDIAN:PCB_Loop_3T"
+      (pin_names
+        (offset 0.254)
+        (hide yes))
+      (exclude_from_sim no)
+      (in_bom no)
+      (on_board yes)
+      (property "Reference" "ANT"
+        (at 10.16 1.27 0)
+        (effects
+          (font
+            (size 1.27 1.27))
+          (justify left)))
+      (property "Value" "PCB_Loop_3T"
+        (at 10.16 -1.27 0)
+        (effects
+          (font
+            (size 1.27 1.27))
+          (justify left)))
+      (property "Footprint" ""
+        (at 0 0 0)
+        (effects
+          (font
+            (size 1.27 1.27))
+          (hide yes)))
+      (property "Datasheet" ""
+        (at 0 0 0)
+        (effects
+          (font
+            (size 1.27 1.27))
+          (hide yes)))
+      (property "Description" "PCB loop antenna, 3 turns; pin 1 = A, pin 2 = B"
+        (at 0 0 0)
+        (effects
+          (font
+            (size 1.27 1.27))
+          (hide yes)))
+      (symbol "PCB_Loop_3T_0_1"
+        (arc
+          (start 0 5.715)
+          (mid 1.905 3.81)
+          (end 0 1.905)
+          (stroke
+            (width 0.254)
+            (type default))
+          (fill
+            (type none)))
+        (arc
+          (start 0 1.905)
+          (mid 1.905 0)
+          (end 0 -1.905)
+          (stroke
+            (width 0.254)
+            (type default))
+          (fill
+            (type none)))
+        (arc
+          (start 0 -1.905)
+          (mid 1.905 -3.81)
+          (end 0 -5.715)
+          (stroke
+            (width 0.254)
+            (type default))
+          (fill
+            (type none)))
+        (polyline
+          (pts
+            (xy 3.810 3.048)
+            (xy 9.906 3.048)
+            (xy 9.906 -3.048)
+            (xy 3.810 -3.048)
+            (xy 3.810 2.148)
+            (xy 9.006 2.148)
+            (xy 9.006 -2.148)
+            (xy 4.710 -2.148)
+            (xy 4.710 1.248)
+            (xy 8.106 1.248)
+            (xy 8.106 -1.248)
+            (xy 5.610 -1.248)
+            (xy 5.610 0.348))
+          (stroke
+            (width 0.152)
+            (type default))
+          (fill
+            (type none))))
+      (symbol "PCB_Loop_3T_1_1"
+        (pin passive line
+          (at 0 8.89 270)
+          (length 3.175)
+          (name "A"
+            (effects
+              (font
+                (size 1 1))))
+          (number "1"
+            (effects
+              (font
+                (size 1 1)))))
+        (pin passive line
+          (at 0 -8.89 90)
+          (length 3.175)
+          (name "B"
+            (effects
+              (font
+                (size 1 1))))
+          (number "2"
+            (effects
+              (font
+                (size 1 1)))))))
+    (symbol "OBSIDIAN:R"
+      (pin_numbers
+        (hide yes))
+      (pin_names
+        (offset 0))
+      (exclude_from_sim no)
+      (in_bom yes)
+      (on_board yes)
+      (in_pos_files yes)
+      (duplicate_pin_numbers_are_jumpers no)
+      (property "Reference" "R"
+        (at 2.032 0 90)
+        (show_name no)
+        (do_not_autoplace no)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (property "Value" "R"
+        (at 0 0 90)
+        (show_name no)
+        (do_not_autoplace no)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (property "Footprint" ""
+        (at -1.778 0 90)
+        (show_name no)
+        (do_not_autoplace no)
+        (hide yes)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (property "Datasheet" ""
+        (at 0 0 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (hide yes)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (property "Description" "Resistor"
+        (at 0 0 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (hide yes)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (property "ki_keywords" "R res resistor"
+        (at 0 0 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (hide yes)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (property "ki_fp_filters" "R_*"
+        (at 0 0 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (hide yes)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (symbol "R_0_1"
+        (rectangle
+          (start -1.016 -2.54)
+          (end 1.016 2.54)
+          (stroke
+            (width 0.254)
+            (type default))
+          (fill
+            (type none))))
+      (symbol "R_1_1"
+        (pin passive line
+          (at 0 3.81 270)
+          (length 1.27)
+          (name ""
+            (effects
+              (font
+                (size 1.27 1.27))))
+          (number "1"
+            (effects
+              (font
+                (size 1.27 1.27)))))
+        (pin passive line
+          (at 0 -3.81 90)
+          (length 1.27)
+          (name ""
+            (effects
+              (font
+                (size 1.27 1.27))))
+          (number "2"
+            (effects
+              (font
+                (size 1.27 1.27))))))
+      (embedded_fonts no))
+    (symbol "OBSIDIAN:TestPoint"
+      (pin_numbers
+        (hide yes))
+      (pin_names
+        (offset 0.762)
+        (hide yes))
+      (exclude_from_sim no)
+      (in_bom yes)
+      (on_board yes)
+      (in_pos_files yes)
+      (duplicate_pin_numbers_are_jumpers no)
+      (property "Reference" "TP"
+        (at 0 6.858 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (property "Value" "TestPoint"
+        (at 0 5.08 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (property "Footprint" ""
+        (at 5.08 0 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (hide yes)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (property "Datasheet" ""
+        (at 5.08 0 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (hide yes)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (property "Description" "test point"
+        (at 0 0 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (hide yes)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (property "ki_keywords" "test point tp"
+        (at 0 0 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (hide yes)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (property "ki_fp_filters" "Pin* Test*"
+        (at 0 0 0)
+        (show_name no)
+        (do_not_autoplace no)
+        (hide yes)
+        (effects
+          (font
+            (size 1.27 1.27))))
+      (symbol "TestPoint_0_1"
+        (circle
+          (center 0 3.302)
+          (radius 0.762)
+          (stroke
+            (width 0)
+            (type default))
+          (fill
+            (type none))))
+      (symbol "TestPoint_1_1"
+        (pin passive line
+          (at 0 0 90)
+          (length 2.54)
+          (name "1"
+            (effects
+              (font
+                (size 1.27 1.27))))
+          (number "1"
+            (effects
+              (font
+                (size 1.27 1.27))))))
+      (embedded_fonts no)))
+  (rectangle
+    (start 15.24 20.32)
+    (end 403.86 175.26)
+    (stroke
+      (width 0.2)
+      (type dash)
+      (color 120 120 120 1))
+    (fill
+      (type none))
+    (uuid "332d2a5d-cbb8-5c38-9e7c-ff1a68d0daff"))
+  (text "Asymmetric antenna match: TX1 leg mirrored over TX2 leg, receive taps, coil ANT1"
+    (exclude_from_sim no)
+    (at 16.51 21.59 0)
+    (effects
+      (font
+        (size 2 2)
+        (bold yes))
+      (justify left top))
+    (uuid "dc0355ea-60f9-5e1e-924b-b982a280f16d"))
+  (global_label "NFC_TX1"
+    (shape input)
+    (at 38.1 78.74 180)
+    (fields_autoplaced yes)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify right))
+    (uuid "873e4944-4ea7-5d3a-81ea-405cbeb8409c")
+    (property "Intersheetrefs" "${INTERSHEET_REFS}"
+      (at 38.1 78.74 0)
+      (hide yes)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))))
+  (text "U2 pin 21 (TX1)"
+    (exclude_from_sim no)
+    (at 21.59 74.803 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "40afe7cb-53f3-5e21-bfc7-4f0e9b69266a"))
+  (symbol
+    (lib_id "OBSIDIAN:L")
+    (at 68.58 78.74 90)
+    (unit 1)
+    (body_style 1)
+    (exclude_from_sim no)
+    (in_bom yes)
+    (on_board yes)
+    (in_pos_files yes)
+    (dnp no)
+    (uuid "e5ff9adf-bb39-5f64-b453-908e6f124b7c")
+    (property "Reference" "L1"
+      (at 68.58 74.93 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))))
+    (property "Value" "160nH 5%"
+      (at 68.58 82.55 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))))
+    (property "Footprint" "Fieldnote:L_0603"
+      (at 68.58 78.74 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "MPN" "LQW18CNR16J00D"
+      (at 68.58 78.74 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (pin "1"
+      (uuid "ad837ee4-00be-53e1-a52a-88c3ce16a6d3"))
+    (pin "2"
+      (uuid "9bbbf33d-4d50-5ac8-a201-6a991231cfd3"))
+    (instances
+      (project "obsidian"
+        (path "/c19f84e3-1111-52a6-8b83-a6ce3dacd17e/d05d4249-e1e1-5fb0-b08f-6b56a4d72666"
+          (reference "L1")
+          (unit 1)))))
+  (symbol
+    (lib_id "OBSIDIAN:C")
+    (at 152.4 78.74 90)
+    (unit 1)
+    (body_style 1)
+    (exclude_from_sim no)
+    (in_bom yes)
+    (on_board yes)
+    (in_pos_files yes)
+    (dnp no)
+    (uuid "72c1b053-a8ba-5876-9d31-bd384e2717e5")
+    (property "Reference" "C26"
+      (at 152.4 74.93 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))))
+    (property "Value" "120pF C0G 50V 1%"
+      (at 152.4 82.55 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))))
+    (property "Footprint" "Fieldnote:C_0603"
+      (at 152.4 78.74 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "MPN" "CC0603FRNPO9BN121"
+      (at 152.4 78.74 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (pin "1"
+      (uuid "9fa0d1f8-a00d-5695-9316-1fd90764d5e0"))
+    (pin "2"
+      (uuid "dd55a5bb-b1f7-54b1-9863-a80d2f2a8f65"))
+    (instances
+      (project "obsidian"
+        (path "/c19f84e3-1111-52a6-8b83-a6ce3dacd17e/d05d4249-e1e1-5fb0-b08f-6b56a4d72666"
+          (reference "C26")
+          (unit 1)))))
+  (symbol
+    (lib_id "OBSIDIAN:R")
+    (at 266.7 78.74 90)
+    (unit 1)
+    (body_style 1)
+    (exclude_from_sim no)
+    (in_bom yes)
+    (on_board yes)
+    (in_pos_files yes)
+    (dnp no)
+    (uuid "d7e8921e-6622-5411-add5-7108ee0239d9")
+    (property "Reference" "R22"
+      (at 266.7 74.93 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))))
+    (property "Value" "1.0R 1% 0.5W"
+      (at 266.7 82.55 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))))
+    (property "Footprint" "Fieldnote:R_0805"
+      (at 266.7 78.74 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "MPN" "CRCW08051R00FKEAHP"
+      (at 266.7 78.74 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (pin "1"
+      (uuid "c20b8ca9-16b6-5071-8913-236a0101213d"))
+    (pin "2"
+      (uuid "06829753-63a3-507a-b204-80458a12072b"))
+    (instances
+      (project "obsidian"
+        (path "/c19f84e3-1111-52a6-8b83-a6ce3dacd17e/d05d4249-e1e1-5fb0-b08f-6b56a4d72666"
+          (reference "R22")
+          (unit 1)))))
+  (wire
+    (pts
+      (xy 38.1 78.74)
+      (xy 64.77 78.74))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "acc7a6e5-ee40-5b89-a775-7a5abd69b5a3"))
+  (wire
+    (pts
+      (xy 72.39 78.74)
+      (xy 101.6 78.74))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "544e6ffe-2076-5fac-b57d-ee6c1ba79cb3"))
+  (wire
+    (pts
+      (xy 101.6 78.74)
+      (xy 119.38 78.74))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "a9392f66-e917-571d-aed1-04bab8f03889"))
+  (wire
+    (pts
+      (xy 119.38 78.74)
+      (xy 148.59 78.74))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "0c20788a-d85b-56b4-98fe-95726029242b"))
+  (symbol
+    (lib_id "OBSIDIAN:C")
+    (at 101.6 90.17 0)
+    (unit 1)
+    (body_style 1)
+    (exclude_from_sim no)
+    (in_bom yes)
+    (on_board yes)
+    (in_pos_files yes)
+    (dnp no)
+    (uuid "f75acef5-1f84-5932-a262-a128f584bbe0")
+    (property "Reference" "C24"
+      (at 104.632 89.17 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (justify left)))
+    (property "Value" "330pF C0G 50V 1%"
+      (at 104.632 91.17 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (justify left)))
+    (property "Footprint" "Fieldnote:C_0603"
+      (at 101.6 90.17 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "MPN" "CC0603FRNPO9BN331"
+      (at 101.6 90.17 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (pin "1"
+      (uuid "9afbdcbf-8fd9-5243-90b3-734e9ab51c86"))
+    (pin "2"
+      (uuid "9cf05e56-193f-5eeb-aa07-a26e7c992fd4"))
+    (instances
+      (project "obsidian"
+        (path "/c19f84e3-1111-52a6-8b83-a6ce3dacd17e/d05d4249-e1e1-5fb0-b08f-6b56a4d72666"
+          (reference "C24")
+          (unit 1)))))
+  (symbol
+    (lib_id "OBSIDIAN:C")
+    (at 182.88 90.17 0)
+    (unit 1)
+    (body_style 1)
+    (exclude_from_sim no)
+    (in_bom yes)
+    (on_board yes)
+    (in_pos_files yes)
+    (dnp no)
+    (uuid "c960a31e-9399-501a-9399-ecda8b2dc835")
+    (property "Reference" "C28"
+      (at 185.912 89.17 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (justify left)))
+    (property "Value" "330pF C0G 50V 1%"
+      (at 185.912 91.17 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (justify left)))
+    (property "Footprint" "Fieldnote:C_0603"
+      (at 182.88 90.17 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "MPN" "CC0603FRNPO9BN331"
+      (at 182.88 90.17 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (pin "1"
+      (uuid "b7bbb06a-deef-5238-b449-203539dcdc98"))
+    (pin "2"
+      (uuid "56744455-6a1c-5dd8-a704-de789d43047c"))
+    (instances
+      (project "obsidian"
+        (path "/c19f84e3-1111-52a6-8b83-a6ce3dacd17e/d05d4249-e1e1-5fb0-b08f-6b56a4d72666"
+          (reference "C28")
+          (unit 1)))))
+  (symbol
+    (lib_id "OBSIDIAN:C")
+    (at 223.52 90.17 0)
+    (unit 1)
+    (body_style 1)
+    (exclude_from_sim no)
+    (in_bom yes)
+    (on_board yes)
+    (in_pos_files yes)
+    (dnp no)
+    (uuid "cfeb2e78-1820-5f59-b7e5-e7ae43b7ff99")
+    (property "Reference" "C34"
+      (at 226.552 89.17 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (justify left)))
+    (property "Value" "13pF C0G 50V 1%"
+      (at 226.552 91.17 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (justify left)))
+    (property "Footprint" "Fieldnote:C_0603"
+      (at 223.52 90.17 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "MPN" "CC0603FRNPO9BN130"
+      (at 223.52 90.17 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (pin "1"
+      (uuid "4d778c21-8695-5076-9dbb-b276b7d7c595"))
+    (pin "2"
+      (uuid "808784e8-b6a2-5106-8a6b-720a2ffd5b21"))
+    (instances
+      (project "obsidian"
+        (path "/c19f84e3-1111-52a6-8b83-a6ce3dacd17e/d05d4249-e1e1-5fb0-b08f-6b56a4d72666"
+          (reference "C34")
+          (unit 1)))))
+  (wire
+    (pts
+      (xy 101.6 78.74)
+      (xy 101.6 86.36))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "b3dda826-1d78-53b0-ad2a-516fceefac66"))
+  (wire
+    (pts
+      (xy 101.6 93.98)
+      (xy 101.6 101.6))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "a653c42c-eb8c-5861-a30f-ce1a65763cf8"))
+  (wire
+    (pts
+      (xy 156.21 78.74)
+      (xy 162.56 78.74))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "5dcf8ede-a039-5913-97d0-e1bc9b6f6dc0"))
+  (wire
+    (pts
+      (xy 162.56 78.74)
+      (xy 182.88 78.74))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "9b92dde4-9324-5acf-b236-474ea761e35b"))
+  (wire
+    (pts
+      (xy 182.88 78.74)
+      (xy 223.52 78.74))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "189b20d8-edee-58c7-a2e0-55a0d2177924"))
+  (wire
+    (pts
+      (xy 223.52 78.74)
+      (xy 262.89 78.74))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "0b97be15-a8e3-5f29-ab3f-0db2a6803cea"))
+  (wire
+    (pts
+      (xy 182.88 78.74)
+      (xy 182.88 86.36))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "e89ac65f-6e44-5dcb-a71c-0f95653b2c3a"))
+  (wire
+    (pts
+      (xy 182.88 93.98)
+      (xy 182.88 101.6))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "4c40232a-9260-50a6-9d07-1e32d50a017c"))
+  (wire
+    (pts
+      (xy 223.52 78.74)
+      (xy 223.52 86.36))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "11b92ae7-c300-576f-a762-992fa5b33fbd"))
+  (wire
+    (pts
+      (xy 223.52 93.98)
+      (xy 223.52 101.6))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "5bc25e4c-eb30-533a-91a5-43f3eab5877f"))
+  (wire
+    (pts
+      (xy 162.56 78.74)
+      (xy 162.56 73.66))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "695a886a-cea2-5e23-b13b-eb077be6e6c9"))
+  (global_label "RF1_MATCH"
+    (shape passive)
+    (at 162.56 73.66 0)
+    (fields_autoplaced yes)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left))
+    (uuid "8b6992e6-d958-5cf4-a53d-7466bdc55c6f")
+    (property "Intersheetrefs" "${INTERSHEET_REFS}"
+      (at 162.56 73.66 0)
+      (hide yes)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))))
+  (wire
+    (pts
+      (xy 270.51 78.74)
+      (xy 294.64 78.74))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "ac137bd2-a7a5-5579-85ff-59774910b671"))
+  (wire
+    (pts
+      (xy 294.64 78.74)
+      (xy 320.04 78.74))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "c28ac2b8-4c1e-5582-8b29-09ef90290e46"))
+  (symbol
+    (lib_id "OBSIDIAN:TestPoint")
+    (at 294.64 74.93 0)
+    (unit 1)
+    (body_style 1)
+    (exclude_from_sim no)
+    (in_bom no)
+    (on_board yes)
+    (in_pos_files yes)
+    (dnp no)
+    (uuid "983fb6d8-e256-593f-af74-a998bb333eb8")
+    (property "Reference" "TP11"
+      (at 296.402 70.628 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (justify left)))
+    (property "Value" "ANT_A"
+      (at 296.402 72.628 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (justify left)))
+    (property "Footprint" "Fieldnote:TestPoint"
+      (at 294.64 74.93 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "MPN" ""
+      (at 294.64 74.93 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (pin "1"
+      (uuid "66b28775-7c56-53ce-bb09-f25597b7656e"))
+    (instances
+      (project "obsidian"
+        (path "/c19f84e3-1111-52a6-8b83-a6ce3dacd17e/d05d4249-e1e1-5fb0-b08f-6b56a4d72666"
+          (reference "TP11")
+          (unit 1)))))
+  (wire
+    (pts
+      (xy 294.64 78.74)
+      (xy 294.64 74.93))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "0774f374-29cf-57c8-8db5-5d02c71c2a8e"))
+  (wire
+    (pts
+      (xy 119.38 78.74)
+      (xy 119.38 73.66))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "f04df2a7-4908-58a9-bac3-22af20505697"))
+  (wire
+    (pts
+      (xy 119.38 73.66)
+      (xy 119.38 38.1))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "86919c3a-4142-5590-a4ac-b9b38f92a5a1"))
+  (global_label "RF1_FILTER"
+    (shape passive)
+    (at 119.38 73.66 0)
+    (fields_autoplaced yes)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left))
+    (uuid "0e4477be-5606-533c-92b5-3be4e4edf21d")
+    (property "Intersheetrefs" "${INTERSHEET_REFS}"
+      (at 119.38 73.66 0)
+      (hide yes)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))))
+  (symbol
+    (lib_id "OBSIDIAN:R")
+    (at 78.74 38.1 270)
+    (unit 1)
+    (body_style 1)
+    (exclude_from_sim no)
+    (in_bom yes)
+    (on_board yes)
+    (in_pos_files yes)
+    (dnp no)
+    (uuid "0a6dc7e9-bd10-5d90-8b9b-2e793cb35402")
+    (property "Reference" "R24"
+      (at 78.74 41.91 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))))
+    (property "Value" "2.2k 1%"
+      (at 78.74 43.942 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))))
+    (property "Footprint" "Fieldnote:R_0603"
+      (at 78.74 38.1 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "MPN" "RC0603FR-072K2L"
+      (at 78.74 38.1 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (pin "1"
+      (uuid "88a2905c-d9a6-54ac-9874-edb2c7ba17c6"))
+    (pin "2"
+      (uuid "1ad5adb2-ea61-55c8-be66-63ff355cef5c"))
+    (instances
+      (project "obsidian"
+        (path "/c19f84e3-1111-52a6-8b83-a6ce3dacd17e/d05d4249-e1e1-5fb0-b08f-6b56a4d72666"
+          (reference "R24")
+          (unit 1)))))
+  (wire
+    (pts
+      (xy 119.38 38.1)
+      (xy 82.55 38.1))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "d4c641d7-a838-561b-8cbe-94f8abff9d38"))
+  (symbol
+    (lib_id "OBSIDIAN:C")
+    (at 53.34 38.1 270)
+    (unit 1)
+    (body_style 1)
+    (exclude_from_sim no)
+    (in_bom yes)
+    (on_board yes)
+    (in_pos_files yes)
+    (dnp no)
+    (uuid "2461f679-a6da-5238-b7e9-25e38dbb4546")
+    (property "Reference" "C31"
+      (at 53.34 41.91 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))))
+    (property "Value" "1nF X7R 50V 5%"
+      (at 53.34 43.942 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))))
+    (property "Footprint" "Fieldnote:C_0603"
+      (at 53.34 38.1 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "MPN" "CC0603JRX7R9BB102"
+      (at 53.34 38.1 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (pin "1"
+      (uuid "8989bc1c-d530-51a2-9a18-c4f292824b1d"))
+    (pin "2"
+      (uuid "a79817ec-7f98-5bc2-a413-a8aad40bf3f8"))
+    (instances
+      (project "obsidian"
+        (path "/c19f84e3-1111-52a6-8b83-a6ce3dacd17e/d05d4249-e1e1-5fb0-b08f-6b56a4d72666"
+          (reference "C31")
+          (unit 1)))))
+  (wire
+    (pts
+      (xy 74.93 38.1)
+      (xy 60.96 38.1))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "c1c14a69-1b41-5635-8d06-d3deca62ecf6"))
+  (wire
+    (pts
+      (xy 60.96 38.1)
+      (xy 57.15 38.1))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "f8c61999-4768-54e1-8aac-fbe4453d04c2"))
+  (wire
+    (pts
+      (xy 60.96 38.1)
+      (xy 60.96 33.02))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "321521cf-a79e-576d-a245-0dc8eee808b0"))
+  (global_label "RF_RXP_COUPLED"
+    (shape passive)
+    (at 60.96 33.02 0)
+    (fields_autoplaced yes)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left))
+    (uuid "6c5b12f3-c9e1-5021-bb35-8e4ff871b4a4")
+    (property "Intersheetrefs" "${INTERSHEET_REFS}"
+      (at 60.96 33.02 0)
+      (hide yes)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))))
+  (wire
+    (pts
+      (xy 49.53 38.1)
+      (xy 38.1 38.1))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "0273f865-2720-5b9e-b336-604a6218af29"))
+  (global_label "NFC_RXP"
+    (shape output)
+    (at 38.1 38.1 180)
+    (fields_autoplaced yes)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify right))
+    (uuid "d8f38c9a-91a3-51e4-b8df-f2ea09d29a63")
+    (property "Intersheetrefs" "${INTERSHEET_REFS}"
+      (at 38.1 38.1 0)
+      (hide yes)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))))
+  (text "U2 pin 16 (RXP)"
+    (exclude_from_sim no)
+    (at 21.59 34.163 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "5a6e7acf-aaac-55b4-b354-dcab7c32c8bb"))
+  (global_label "NFC_TX2"
+    (shape input)
+    (at 38.1 124.46 180)
+    (fields_autoplaced yes)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify right))
+    (uuid "428ccae9-bf60-5c46-80be-6525f0e0b33f")
+    (property "Intersheetrefs" "${INTERSHEET_REFS}"
+      (at 38.1 124.46 0)
+      (hide yes)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))))
+  (text "U2 pin 19 (TX2)"
+    (exclude_from_sim no)
+    (at 21.59 127.127 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "b11afdf0-1d73-5d12-ba13-01ae41f0a632"))
+  (symbol
+    (lib_id "OBSIDIAN:L")
+    (at 68.58 124.46 90)
+    (unit 1)
+    (body_style 1)
+    (exclude_from_sim no)
+    (in_bom yes)
+    (on_board yes)
+    (in_pos_files yes)
+    (dnp no)
+    (uuid "fbbe5a2a-e5cb-5202-a187-1438cfee4caa")
+    (property "Reference" "L2"
+      (at 68.58 128.27 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))))
+    (property "Value" "160nH 5%"
+      (at 68.58 120.65 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))))
+    (property "Footprint" "Fieldnote:L_0603"
+      (at 68.58 124.46 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "MPN" "LQW18CNR16J00D"
+      (at 68.58 124.46 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (pin "1"
+      (uuid "be45b451-d23b-5372-adcf-f16a9b6e36bc"))
+    (pin "2"
+      (uuid "60847601-a392-59e7-b038-b681dbbf37ab"))
+    (instances
+      (project "obsidian"
+        (path "/c19f84e3-1111-52a6-8b83-a6ce3dacd17e/d05d4249-e1e1-5fb0-b08f-6b56a4d72666"
+          (reference "L2")
+          (unit 1)))))
+  (symbol
+    (lib_id "OBSIDIAN:C")
+    (at 152.4 124.46 90)
+    (unit 1)
+    (body_style 1)
+    (exclude_from_sim no)
+    (in_bom yes)
+    (on_board yes)
+    (in_pos_files yes)
+    (dnp no)
+    (uuid "87b74fb3-5c88-5f82-9195-dac427da348c")
+    (property "Reference" "C27"
+      (at 152.4 128.27 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))))
+    (property "Value" "120pF C0G 50V 1%"
+      (at 152.4 120.65 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))))
+    (property "Footprint" "Fieldnote:C_0603"
+      (at 152.4 124.46 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "MPN" "CC0603FRNPO9BN121"
+      (at 152.4 124.46 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (pin "1"
+      (uuid "c6f393fe-5673-5742-a571-7b682946cb46"))
+    (pin "2"
+      (uuid "b5a1ca35-ae08-5054-b2ad-928abc0b026a"))
+    (instances
+      (project "obsidian"
+        (path "/c19f84e3-1111-52a6-8b83-a6ce3dacd17e/d05d4249-e1e1-5fb0-b08f-6b56a4d72666"
+          (reference "C27")
+          (unit 1)))))
+  (symbol
+    (lib_id "OBSIDIAN:R")
+    (at 266.7 124.46 90)
+    (unit 1)
+    (body_style 1)
+    (exclude_from_sim no)
+    (in_bom yes)
+    (on_board yes)
+    (in_pos_files yes)
+    (dnp no)
+    (uuid "814484f4-169b-55ee-a47c-ff75632ffb7f")
+    (property "Reference" "R23"
+      (at 266.7 128.27 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))))
+    (property "Value" "1.0R 1% 0.5W"
+      (at 266.7 120.65 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))))
+    (property "Footprint" "Fieldnote:R_0805"
+      (at 266.7 124.46 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "MPN" "CRCW08051R00FKEAHP"
+      (at 266.7 124.46 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (pin "1"
+      (uuid "04a14d49-b459-5db9-8f3a-402e272264c4"))
+    (pin "2"
+      (uuid "a134f5eb-4129-51c6-8398-43fe7ba68b19"))
+    (instances
+      (project "obsidian"
+        (path "/c19f84e3-1111-52a6-8b83-a6ce3dacd17e/d05d4249-e1e1-5fb0-b08f-6b56a4d72666"
+          (reference "R23")
+          (unit 1)))))
+  (wire
+    (pts
+      (xy 38.1 124.46)
+      (xy 64.77 124.46))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "68ad2d7d-f11e-5f1b-b4c3-db2637331dad"))
+  (wire
+    (pts
+      (xy 72.39 124.46)
+      (xy 101.6 124.46))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "9d3f5203-2487-5c91-b475-6a3166335f39"))
+  (wire
+    (pts
+      (xy 101.6 124.46)
+      (xy 119.38 124.46))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "15902799-c020-55e6-a6b8-1213d97c2d19"))
+  (wire
+    (pts
+      (xy 119.38 124.46)
+      (xy 148.59 124.46))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "16ce9063-e404-5bdc-a9eb-73ac59b57d55"))
+  (symbol
+    (lib_id "OBSIDIAN:C")
+    (at 101.6 113.03 0)
+    (mirror x)
+    (unit 1)
+    (body_style 1)
+    (exclude_from_sim no)
+    (in_bom yes)
+    (on_board yes)
+    (in_pos_files yes)
+    (dnp no)
+    (uuid "d8f106ab-ef72-5140-b19c-697448641b6f")
+    (property "Reference" "C25"
+      (at 104.632 112.03 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (justify left)))
+    (property "Value" "330pF C0G 50V 1%"
+      (at 104.632 114.03 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (justify left)))
+    (property "Footprint" "Fieldnote:C_0603"
+      (at 101.6 113.03 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "MPN" "CC0603FRNPO9BN331"
+      (at 101.6 113.03 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (pin "1"
+      (uuid "7c9d51fb-3196-54d5-ab1b-3ef68d08ffaf"))
+    (pin "2"
+      (uuid "5e7b5c43-1945-5e9b-8374-b0f3301f36d3"))
+    (instances
+      (project "obsidian"
+        (path "/c19f84e3-1111-52a6-8b83-a6ce3dacd17e/d05d4249-e1e1-5fb0-b08f-6b56a4d72666"
+          (reference "C25")
+          (unit 1)))))
+  (symbol
+    (lib_id "OBSIDIAN:C")
+    (at 182.88 113.03 0)
+    (mirror x)
+    (unit 1)
+    (body_style 1)
+    (exclude_from_sim no)
+    (in_bom yes)
+    (on_board yes)
+    (in_pos_files yes)
+    (dnp no)
+    (uuid "184654b4-6e59-5f11-99a3-da3438394be4")
+    (property "Reference" "C29"
+      (at 185.912 112.03 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (justify left)))
+    (property "Value" "330pF C0G 50V 1%"
+      (at 185.912 114.03 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (justify left)))
+    (property "Footprint" "Fieldnote:C_0603"
+      (at 182.88 113.03 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "MPN" "CC0603FRNPO9BN331"
+      (at 182.88 113.03 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (pin "1"
+      (uuid "0f36aa3d-c1ca-5da0-9ced-c032f8d572f3"))
+    (pin "2"
+      (uuid "eb62eb21-921f-504a-9e6b-d2eb9a561dfa"))
+    (instances
+      (project "obsidian"
+        (path "/c19f84e3-1111-52a6-8b83-a6ce3dacd17e/d05d4249-e1e1-5fb0-b08f-6b56a4d72666"
+          (reference "C29")
+          (unit 1)))))
+  (symbol
+    (lib_id "OBSIDIAN:C")
+    (at 223.52 113.03 0)
+    (mirror x)
+    (unit 1)
+    (body_style 1)
+    (exclude_from_sim no)
+    (in_bom yes)
+    (on_board yes)
+    (in_pos_files yes)
+    (dnp no)
+    (uuid "822253cb-39bd-5616-af09-701f09eed241")
+    (property "Reference" "C35"
+      (at 226.552 112.03 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (justify left)))
+    (property "Value" "13pF C0G 50V 1%"
+      (at 226.552 114.03 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (justify left)))
+    (property "Footprint" "Fieldnote:C_0603"
+      (at 223.52 113.03 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "MPN" "CC0603FRNPO9BN130"
+      (at 223.52 113.03 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (pin "1"
+      (uuid "3d1d6199-851f-598c-8bed-caee01de10c7"))
+    (pin "2"
+      (uuid "3017ac7f-da05-5266-a935-b2b7a7401945"))
+    (instances
+      (project "obsidian"
+        (path "/c19f84e3-1111-52a6-8b83-a6ce3dacd17e/d05d4249-e1e1-5fb0-b08f-6b56a4d72666"
+          (reference "C35")
+          (unit 1)))))
+  (wire
+    (pts
+      (xy 101.6 124.46)
+      (xy 101.6 116.84))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "92369128-9ae7-541d-b8da-69ba7f17658c"))
+  (wire
+    (pts
+      (xy 101.6 109.22)
+      (xy 101.6 101.6))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "1c9a2ad7-ca31-5479-bd13-bcc70be10bd2"))
+  (wire
+    (pts
+      (xy 156.21 124.46)
+      (xy 162.56 124.46))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "bc6990a8-6e24-5fbc-8025-cd9dc144a9ea"))
+  (wire
+    (pts
+      (xy 162.56 124.46)
+      (xy 182.88 124.46))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "85b968aa-1f5c-5209-b046-e86c02e6c79c"))
+  (wire
+    (pts
+      (xy 182.88 124.46)
+      (xy 223.52 124.46))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "d7c8cb63-fe48-5f47-93c4-13eb8888a1c7"))
+  (wire
+    (pts
+      (xy 223.52 124.46)
+      (xy 262.89 124.46))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "5effaaab-861d-578d-9dfd-18801d7f984f"))
+  (wire
+    (pts
+      (xy 182.88 124.46)
+      (xy 182.88 116.84))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "a7448bfa-5fa6-59b4-baee-06b005d92ba4"))
+  (wire
+    (pts
+      (xy 182.88 109.22)
+      (xy 182.88 101.6))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "90fd210f-0933-5ab0-b819-3f79320d3165"))
+  (wire
+    (pts
+      (xy 223.52 124.46)
+      (xy 223.52 116.84))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "a62f5973-8016-5b52-abc6-f890fb9d46bd"))
+  (wire
+    (pts
+      (xy 223.52 109.22)
+      (xy 223.52 101.6))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "432afe82-fa87-5c92-b8c1-475e709f6884"))
+  (wire
+    (pts
+      (xy 162.56 124.46)
+      (xy 162.56 129.54))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "a0eb4d49-d086-5d54-a370-aeeb4dbbe419"))
+  (global_label "RF2_MATCH"
+    (shape passive)
+    (at 162.56 129.54 0)
+    (fields_autoplaced yes)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left))
+    (uuid "0078c40f-cbeb-53c9-8016-47b331993030")
+    (property "Intersheetrefs" "${INTERSHEET_REFS}"
+      (at 162.56 129.54 0)
+      (hide yes)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))))
+  (wire
+    (pts
+      (xy 270.51 124.46)
+      (xy 294.64 124.46))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "c91266b4-7ce0-52f0-abfe-5637daec4bc9"))
+  (wire
+    (pts
+      (xy 294.64 124.46)
+      (xy 320.04 124.46))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "fe69cfb0-7d8a-5eec-8fd0-1bc112ee5e89"))
+  (symbol
+    (lib_id "OBSIDIAN:TestPoint")
+    (at 294.64 128.27 0)
+    (mirror x)
+    (unit 1)
+    (body_style 1)
+    (exclude_from_sim no)
+    (in_bom no)
+    (on_board yes)
+    (in_pos_files yes)
+    (dnp no)
+    (uuid "6583779a-e6ea-5067-abd7-4afaffdeddf6")
+    (property "Reference" "TP12"
+      (at 296.402 130.572 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (justify left)))
+    (property "Value" "ANT_B"
+      (at 296.402 132.572 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (justify left)))
+    (property "Footprint" "Fieldnote:TestPoint"
+      (at 294.64 128.27 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "MPN" ""
+      (at 294.64 128.27 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (pin "1"
+      (uuid "2f086bc3-dac1-51a8-b5a7-3abd10de9919"))
+    (instances
+      (project "obsidian"
+        (path "/c19f84e3-1111-52a6-8b83-a6ce3dacd17e/d05d4249-e1e1-5fb0-b08f-6b56a4d72666"
+          (reference "TP12")
+          (unit 1)))))
+  (wire
+    (pts
+      (xy 294.64 124.46)
+      (xy 294.64 128.27))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "773dc7dd-785e-5d0a-8061-a3c34c623029"))
+  (wire
+    (pts
+      (xy 119.38 124.46)
+      (xy 119.38 129.54))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "24d19d1a-e71c-5267-88d8-58e3bf372e8e"))
+  (wire
+    (pts
+      (xy 119.38 129.54)
+      (xy 119.38 165.1))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "7f165e84-e9eb-512d-a9b8-fe5c98b1b357"))
+  (global_label "RF2_FILTER"
+    (shape passive)
+    (at 119.38 129.54 0)
+    (fields_autoplaced yes)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left))
+    (uuid "ead00c20-435c-5550-bf30-8cdffc3770a6")
+    (property "Intersheetrefs" "${INTERSHEET_REFS}"
+      (at 119.38 129.54 0)
+      (hide yes)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))))
+  (symbol
+    (lib_id "OBSIDIAN:R")
+    (at 78.74 165.1 270)
+    (unit 1)
+    (body_style 1)
+    (exclude_from_sim no)
+    (in_bom yes)
+    (on_board yes)
+    (in_pos_files yes)
+    (dnp no)
+    (uuid "5e4bb74f-6f45-596c-92a9-2fe99a49d899")
+    (property "Reference" "R25"
+      (at 78.74 161.29 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))))
+    (property "Value" "2.2k 1%"
+      (at 78.74 159.258 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))))
+    (property "Footprint" "Fieldnote:R_0603"
+      (at 78.74 165.1 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "MPN" "RC0603FR-072K2L"
+      (at 78.74 165.1 90)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (pin "1"
+      (uuid "0699cb52-deee-57c3-9b05-da3e7d797a4a"))
+    (pin "2"
+      (uuid "af596702-21d8-5061-b363-635c084eadc9"))
+    (instances
+      (project "obsidian"
+        (path "/c19f84e3-1111-52a6-8b83-a6ce3dacd17e/d05d4249-e1e1-5fb0-b08f-6b56a4d72666"
+          (reference "R25")
+          (unit 1)))))
+  (wire
+    (pts
+      (xy 119.38 165.1)
+      (xy 82.55 165.1))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "27953dc8-2c3c-5564-9087-56c019ba8a06"))
+  (wire
+    (pts
+      (xy 74.93 165.1)
+      (xy 38.1 165.1))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "601fc06b-b6dd-597d-8e16-434cf06734b0"))
+  (global_label "RF_RXN_COUPLED"
+    (shape output)
+    (at 38.1 165.1 180)
+    (fields_autoplaced yes)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify right))
+    (uuid "3b7c6d89-5352-5f90-93dd-8c4e9bce6e28")
+    (property "Intersheetrefs" "${INTERSHEET_REFS}"
+      (at 38.1 165.1 0)
+      (hide yes)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))))
+  (text "to C37 1 nF on sheet pn7160,"
+    (exclude_from_sim no)
+    (at 21.59 167.132 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "9392021c-b8fc-599a-9c4b-0859e575ac53"))
+  (text "then U2 pin 15 (RXN)"
+    (exclude_from_sim no)
+    (at 21.59 169.164 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "087d0d82-06c9-5602-92a6-3ab734bb723d"))
+  (wire
+    (pts
+      (xy 101.6 101.6)
+      (xy 96.52 101.6))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "43eb22e6-c519-5a1e-8e18-a029419fe7fe"))
+  (symbol
+    (lib_id "OBSIDIAN:GND")
+    (at 96.52 101.6 0)
+    (unit 1)
+    (body_style 1)
+    (exclude_from_sim no)
+    (in_bom yes)
+    (on_board yes)
+    (in_pos_files yes)
+    (dnp no)
+    (uuid "e074f5a5-0539-544d-9979-893bbba2b6eb")
+    (property "Reference" "#PWRNFC001"
+      (at 96.52 101.6 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "Value" "GND"
+      (at 96.52 105.41 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))))
+    (property "Footprint" ""
+      (at 96.52 101.6 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "Datasheet" ""
+      (at 96.52 101.6 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "Description" ""
+      (at 96.52 101.6 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (pin "1"
+      (uuid "776c5c74-be94-526c-94be-4dd44d09a69b"))
+    (instances
+      (project "obsidian"
+        (path "/c19f84e3-1111-52a6-8b83-a6ce3dacd17e/d05d4249-e1e1-5fb0-b08f-6b56a4d72666"
+          (reference "#PWRNFC001")
+          (unit 1)))))
+  (wire
+    (pts
+      (xy 182.88 101.6)
+      (xy 203.2 101.6))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "a32ffd70-9380-5f65-a889-1bc89a2698e8"))
+  (wire
+    (pts
+      (xy 203.2 101.6)
+      (xy 223.52 101.6))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "03f972f0-1ba6-5056-839f-e6b829968ddd"))
+  (symbol
+    (lib_id "OBSIDIAN:GND")
+    (at 203.2 101.6 0)
+    (unit 1)
+    (body_style 1)
+    (exclude_from_sim no)
+    (in_bom yes)
+    (on_board yes)
+    (in_pos_files yes)
+    (dnp no)
+    (uuid "b332694c-9726-59b4-b720-741f2f299e67")
+    (property "Reference" "#PWRNFC002"
+      (at 203.2 101.6 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "Value" "GND"
+      (at 203.2 105.41 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))))
+    (property "Footprint" ""
+      (at 203.2 101.6 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "Datasheet" ""
+      (at 203.2 101.6 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "Description" ""
+      (at 203.2 101.6 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (pin "1"
+      (uuid "eb72d191-7e12-5d49-a58e-c900439ca030"))
+    (instances
+      (project "obsidian"
+        (path "/c19f84e3-1111-52a6-8b83-a6ce3dacd17e/d05d4249-e1e1-5fb0-b08f-6b56a4d72666"
+          (reference "#PWRNFC002")
+          (unit 1)))))
+  (symbol
+    (lib_id "OBSIDIAN:PCB_Loop_3T")
+    (at 320.04 101.6 0)
+    (unit 1)
+    (body_style 1)
+    (exclude_from_sim no)
+    (in_bom no)
+    (on_board yes)
+    (in_pos_files yes)
+    (dnp no)
+    (uuid "9fe482a7-5eae-5338-a38f-fcb8425dc96b")
+    (property "Reference" "ANT1"
+      (at 330.946 100.6 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (justify left)))
+    (property "Value" "3-turn PCB NFC loop"
+      (at 330.946 102.6 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (justify left)))
+    (property "Footprint" "Fieldnote:NFC_Loop"
+      (at 320.04 101.6 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "MPN" "PCB copper"
+      (at 320.04 101.6 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (pin "1"
+      (uuid "e8885f81-b5d4-5696-8191-2871d6fb947c"))
+    (pin "2"
+      (uuid "6cf6b305-e1c8-5259-b8b9-8478fe9a776f"))
+    (instances
+      (project "obsidian"
+        (path "/c19f84e3-1111-52a6-8b83-a6ce3dacd17e/d05d4249-e1e1-5fb0-b08f-6b56a4d72666"
+          (reference "ANT1")
+          (unit 1)))))
+  (wire
+    (pts
+      (xy 320.04 78.74)
+      (xy 320.04 82.55))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "e5e011aa-f064-5def-9bbe-62469037fa4f"))
+  (wire
+    (pts
+      (xy 320.04 82.55)
+      (xy 320.04 92.71))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "a8de205d-8837-5c3c-8dc3-86000f201a9c"))
+  (wire
+    (pts
+      (xy 320.04 124.46)
+      (xy 320.04 120.65))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "e8972dec-d503-5d59-8d60-52f19483d01a"))
+  (wire
+    (pts
+      (xy 320.04 120.65)
+      (xy 320.04 110.49))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "2da70dff-e4d9-520b-a531-f70cadafdc42"))
+  (global_label "ANT_A"
+    (shape passive)
+    (at 320.04 82.55 0)
+    (fields_autoplaced yes)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left))
+    (uuid "5b13e270-68cd-5bc9-bcae-b51d668c947d")
+    (property "Intersheetrefs" "${INTERSHEET_REFS}"
+      (at 320.04 82.55 0)
+      (hide yes)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))))
+  (global_label "ANT_B"
+    (shape passive)
+    (at 320.04 120.65 0)
+    (fields_autoplaced yes)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left))
+    (uuid "8149d09d-a95e-5a52-8c27-526de7ca9348")
+    (property "Intersheetrefs" "${INTERSHEET_REFS}"
+      (at 320.04 120.65 0)
+      (hide yes)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))))
+  (symbol
+    (lib_id "OBSIDIAN:TestPoint")
+    (at 294.64 100.33 0)
+    (unit 1)
+    (body_style 1)
+    (exclude_from_sim no)
+    (in_bom no)
+    (on_board yes)
+    (in_pos_files yes)
+    (dnp no)
+    (uuid "998988d4-9209-5799-9fa7-0928dec6266e")
+    (property "Reference" "TP13"
+      (at 296.402 96.028 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (justify left)))
+    (property "Value" "GND"
+      (at 296.402 98.028 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (justify left)))
+    (property "Footprint" "Fieldnote:TestPoint"
+      (at 294.64 100.33 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "MPN" ""
+      (at 294.64 100.33 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (pin "1"
+      (uuid "57daa5bc-9cfd-59a7-9758-6d0ecfb53bb5"))
+    (instances
+      (project "obsidian"
+        (path "/c19f84e3-1111-52a6-8b83-a6ce3dacd17e/d05d4249-e1e1-5fb0-b08f-6b56a4d72666"
+          (reference "TP13")
+          (unit 1)))))
+  (wire
+    (pts
+      (xy 294.64 100.33)
+      (xy 294.64 102.87))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "caf8aa57-c82c-5413-a602-971c5cf39c7a"))
+  (symbol
+    (lib_id "OBSIDIAN:GND")
+    (at 294.64 102.87 0)
+    (unit 1)
+    (body_style 1)
+    (exclude_from_sim no)
+    (in_bom yes)
+    (on_board yes)
+    (in_pos_files yes)
+    (dnp no)
+    (uuid "705a1882-08f5-5f75-a760-889050903597")
+    (property "Reference" "#PWRNFC003"
+      (at 294.64 102.87 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "Value" "GND"
+      (at 294.64 106.68 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))))
+    (property "Footprint" ""
+      (at 294.64 102.87 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "Datasheet" ""
+      (at 294.64 102.87 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "Description" ""
+      (at 294.64 102.87 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (pin "1"
+      (uuid "e36b726b-554e-5ad8-b414-de2e2da06ba8"))
+    (instances
+      (project "obsidian"
+        (path "/c19f84e3-1111-52a6-8b83-a6ce3dacd17e/d05d4249-e1e1-5fb0-b08f-6b56a4d72666"
+          (reference "#PWRNFC003")
+          (unit 1)))))
+  (text "Receive taps (AN13219, for coils near or above 800 mm²; ANT1 is 911 mm²): R24 / R25 2.2 kΩ and C31 / C37 1 nF"
+    (exclude_from_sim no)
+    (at 124.46 35.306 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "3b0ee440-46ce-53bd-b729-5a212e78de24"))
+  (text "from the EMC node. About 4.8 V peak there (model); 6.3 to 6.9 V with the coil L low, 2 to 4.8 V with it high,"
+    (exclude_from_sim no)
+    (at 124.46 37.338 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "39a1b784-ad17-5a44-81c7-97dfaac9814b"))
+  (text "which tells the self-test on which side of the driver-current peak the coil sits."
+    (exclude_from_sim no)
+    (at 124.46 39.37 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "db2c24d6-3689-5950-afa4-e9a0408814cf"))
+  (text "EMC low-pass L0 / C0"
+    (exclude_from_sim no)
+    (at 48.26 50.8 0)
+    (effects
+      (font
+        (size 1.27 1.27)
+        (bold yes))
+      (justify left top))
+    (uuid "6bd4e33a-9dd9-5938-8726-41dd1f1caae7"))
+  (text "L1 / L2 160 nH 5 %, wire-wound, 400 mA or more"
+    (exclude_from_sim no)
+    (at 48.26 52.832 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "542e1dfc-9701-5d4e-8308-d9e09a193c97"))
+  (text "C24 / C25 330 pF C0G 1 %"
+    (exclude_from_sim no)
+    (at 48.26 54.864 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "1b49562f-20f9-5884-bc31-954995ea6f47"))
+  (text "corner 1 / (2π √(L0 C0)) ≈ 21.9 MHz"
+    (exclude_from_sim no)
+    (at 48.26 56.896 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "356fe43a-8aa4-5949-9824-e18052599954"))
+  (text "Series C1"
+    (exclude_from_sim no)
+    (at 139.7 50.8 0)
+    (effects
+      (font
+        (size 1.27 1.27)
+        (bold yes))
+      (justify left top))
+    (uuid "923e0ce4-f2cf-543b-8991-e6221f614457"))
+  (text "C26 / C27 120 pF C0G 1 %"
+    (exclude_from_sim no)
+    (at 139.7 52.832 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "279a7095-5768-599c-bb08-895765f1041b"))
+  (text "sets |Z|"
+    (exclude_from_sim no)
+    (at 139.7 54.864 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "f2170c0a-8636-574b-97e8-6f8d16c59680"))
+  (text "Shunt C2 with parallel trim"
+    (exclude_from_sim no)
+    (at 177.8 50.8 0)
+    (effects
+      (font
+        (size 1.27 1.27)
+        (bold yes))
+      (justify left top))
+    (uuid "2f845925-9a89-519a-8e94-e3efb4e72acd"))
+  (text "C28 / C29 330 pF, C34 / C35 13 pF, C0G 1 %"
+    (exclude_from_sim no)
+    (at 177.8 52.832 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "f2e431a8-e1dc-5edd-b9d3-5c3df4b0cefa"))
+  (text "sets Im Z"
+    (exclude_from_sim no)
+    (at 177.8 54.864 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "f8ccd49b-4d5c-5586-bb5d-8bab22a17bef"))
+  (text "13 pF trim: the only value changed in v0.5.5;"
+    (exclude_from_sim no)
+    (at 177.8 56.896 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "fd0b1a93-0a9b-5738-aa18-137fc903c0e9"))
+  (text "spares 10 / 12 / 15 / 18 pF fit the same 0603 pads"
+    (exclude_from_sim no)
+    (at 177.8 58.928 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "2054ef77-f930-5f7a-a14f-1840d712d0eb"))
+  (text "Damping RQ"
+    (exclude_from_sim no)
+    (at 256.54 50.8 0)
+    (effects
+      (font
+        (size 1.27 1.27)
+        (bold yes))
+      (justify left top))
+    (uuid "000f809a-9ad1-59db-94fa-2c24cd1b4ae7"))
+  (text "R22 / R23 1.0 Ω 1 %, 0.5 W"
+    (exclude_from_sim no)
+    (at 256.54 52.832 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "a82e4e27-7e14-50fe-b2f0-60e60773e278"))
+  (text "sets Q; NXP keeps Q 15 to 20"
+    (exclude_from_sim no)
+    (at 256.54 54.864 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "b23e5412-d6db-5043-8a9e-c943a984e8ce"))
+  (text "Q = 19.0 (calculated)"
+    (exclude_from_sim no)
+    (at 256.54 56.896 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "ebcb357e-ed04-5169-a632-695eeae0b906"))
+  (text "Stress at the study design point (15 pF trim,"
+    (exclude_from_sim no)
+    (at 48.26 132.08 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "4bfb67bb-97ac-59a3-93c5-27e9be902eda"))
+  (text "543.6 nH), fundamental only; the v0.5.5 match"
+    (exclude_from_sim no)
+    (at 48.26 134.112 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "eef7766e-7ff8-5435-a4c3-2fcb67ac7ef9"))
+  (text "carries 0.3 % less coil current, so a little lower."
+    (exclude_from_sim no)
+    (at 48.26 136.144 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "b857667c-41ac-5cd2-9549-9131d44781f5"))
+  (text "19.7 V peak across C26 / C27"
+    (exclude_from_sim no)
+    (at 139.7 132.08 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "ad8c68d0-bed5-5654-afa8-82e1b15d3d60"))
+  (text "(50 V parts)"
+    (exclude_from_sim no)
+    (at 139.7 134.112 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "178e3de3-a216-593b-adec-aa0df32484bb"))
+  (text "16.0 V peak from the match node to GND"
+    (exclude_from_sim no)
+    (at 177.8 132.08 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "537bd313-6d2b-560d-8345-4c06fe301251"))
+  (text "(C2 and trim, 50 V parts)"
+    (exclude_from_sim no)
+    (at 177.8 134.112 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "0d15626f-14ef-50ac-a281-9b7d27e6095b"))
+  (text "0.23 W each; 0.28 W in the"
+    (exclude_from_sim no)
+    (at 256.54 132.08 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "7bba1809-5bbc-533a-96e2-46467468356a"))
+  (text "worst 13 pF build (0.5 W parts)"
+    (exclude_from_sim no)
+    (at 256.54 134.112 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "96fa8203-1678-5dac-be65-77e6a5f86d73"))
+  (text "Mirrored ladder: TX1 leg on top, TX2 leg below."
+    (exclude_from_sim no)
+    (at 20.32 92.71 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "b32bfba3-fdf4-5049-b74a-99a216db2a7b"))
+  (text "The shunts of both legs return to GND between"
+    (exclude_from_sim no)
+    (at 20.32 94.742 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "bd2a6a03-b28d-599d-a3f7-f456db4de3ab"))
+  (text "them; the coil closes the loop from ANT_A to ANT_B."
+    (exclude_from_sim no)
+    (at 20.32 96.774 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "5f73daac-412d-5f95-9662-f72b090bdb7d"))
+  (text "Asymmetric match: a card or phone near the coil"
+    (exclude_from_sim no)
+    (at 20.32 98.806 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "c95b8bbc-2f1e-5fa7-a3b1-81dc30980c11"))
+  (text "raises Z, so it can only lower the driver current."
+    (exclude_from_sim no)
+    (at 20.32 100.838 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "1044a07b-b449-5128-9778-7758d171ff64"))
+  (text "Symmetric tuning would need DPC; not used."
+    (exclude_from_sim no)
+    (at 20.32 102.87 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "40f20d6c-9c3f-5b56-bb70-03386d359586"))
+  (text "3 turns on F.Cu, 30.2 x 31.8 mm, 911 mm²"
+    (exclude_from_sim no)
+    (at 330.946 104.648 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "74d9f962-fbef-50f8-ae42-30ff1357db74"))
+  (text "L = 546.8 nH, R = 0.452 Ω at 13.56 MHz"
+    (exclude_from_sim no)
+    (at 330.946 106.68 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "e42664d8-af72-58b5-8cf9-41ec20eae297"))
+  (text "(FastHenry, applied value)"
+    (exclude_from_sim no)
+    (at 330.946 108.712 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "6d63e5c8-fb7b-5904-93b6-160a36eba022"))
+  (text "self-capacitance about 2.3 pF (1.5 to 5 pF, estimate)"
+    (exclude_from_sim no)
+    (at 330.946 110.744 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "5afe51df-d956-58a9-a3ff-cdbb7cf50ce2"))
+  (text "keep 20 to 25 mm from any metal, or add a"
+    (exclude_from_sim no)
+    (at 330.946 112.776 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "93175a72-9e3c-515b-9b16-5392cbba13a6"))
+  (text "ferrite sheet and a measured variant BOM"
+    (exclude_from_sim no)
+    (at 330.946 114.808 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "097d9204-b8df-549a-b82e-cae1970dec50"))
+  (text "Operating point, v0.5.5 with 13 pF trim (calculated)"
+    (exclude_from_sim no)
+    (at 330.946 27.94 0)
+    (effects
+      (font
+        (size 1.27 1.27)
+        (bold yes))
+      (justify left top))
+    (uuid "5171d6ae-0e52-5089-927d-354d0fb848d4"))
+  (text "Z from TX1 to TX2: 11.29 + j0.09 Ω (U2 unpowered)"
+    (exclude_from_sim no)
+    (at 330.946 29.972 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "7fefacd8-eb0d-56cc-a7b3-f17e502850d4"))
+  (text "driver current 204 mA typical, 213 mA fast driver"
+    (exclude_from_sim no)
+    (at 330.946 32.004 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "c0e3dd95-d085-505e-97b6-9145d676c794"))
+  (text "highest over any coil error: 235.5 / 245.1 mA"
+    (exclude_from_sim no)
+    (at 330.946 34.036 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "761023f2-3b81-55f7-803f-b80d19913b60"))
+  (text "(typical / fast), against the 250 mA limit"
+    (exclude_from_sim no)
+    (at 330.946 36.068 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "8ebe5bff-9f65-534c-9d52-b65df8f768dc"))
+  (text "coil current 479 mA rms, Q = 19.0"
+    (exclude_from_sim no)
+    (at 330.946 38.1 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "9ebf98e1-40d9-5e13-b7f6-4ee9b03f0cb1"))
+  (text "transfer peak 13.46 MHz, transfer Q 17.7: the 13.56 MHz"
+    (exclude_from_sim no)
+    (at 330.946 40.132 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "43b52acb-38ed-5927-9dd6-b71129e53f4e"))
+  (text "carrier sits 100 kHz above it, inside the 760 kHz half-power band"
+    (exclude_from_sim no)
+    (at 330.946 42.164 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "6cc4cc29-b247-518e-a12b-7a4dfdce0470"))
+  (text "31.5 V peak from ANT_A to ANT_B"
+    (exclude_from_sim no)
+    (at 330.946 132.08 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "e6cc91ae-44f6-5664-8aa3-65a063ed8358"))
+  (text "(no part across the coil)"
+    (exclude_from_sim no)
+    (at 330.946 134.112 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "343a4a15-0bb8-5603-bd80-e72f6ec112c9"))
+  (text "ANT1 (board copper) and TP11 to TP13"
+    (exclude_from_sim no)
+    (at 330.946 139.7 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "766f8c04-d8e6-5498-b501-86b2a7616a48"))
+  (text "(bare pads) are not BOM lines"
+    (exclude_from_sim no)
+    (at 330.946 141.732 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "c28b95ca-4175-59f0-99fa-02490e2049e2"))
+  (rectangle
+    (start 15.24 185.42)
+    (end 78.74 220.98)
+    (stroke
+      (width 0.2)
+      (type dash)
+      (color 120 120 120 1))
+    (fill
+      (type none))
+    (uuid "13fb6f55-b3f1-5a9e-9016-519ec082e36d"))
+  (text "VDD_VMID decoupling"
+    (exclude_from_sim no)
+    (at 16.51 186.69 0)
+    (effects
+      (font
+        (size 2 2)
+        (bold yes))
+      (justify left top))
+    (uuid "cc25a926-c5b4-5b5c-82e7-a575a039f4e0"))
+  (symbol
+    (lib_id "OBSIDIAN:C")
+    (at 55.88 205.74 0)
+    (unit 1)
+    (body_style 1)
+    (exclude_from_sim no)
+    (in_bom yes)
+    (on_board yes)
+    (in_pos_files yes)
+    (dnp no)
+    (uuid "d5573b0b-0b71-5b25-bfdf-2291c023d71b")
+    (property "Reference" "C30"
+      (at 58.912 204.74 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (justify left)))
+    (property "Value" "100nF 50V X7R"
+      (at 58.912 206.74 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (justify left)))
+    (property "Footprint" "Fieldnote:C_0603"
+      (at 55.88 205.74 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "MPN" "CC0603KRX7R9BB104"
+      (at 55.88 205.74 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (pin "1"
+      (uuid "603c5554-2c6a-5869-b1e9-ab717bf6dd1d"))
+    (pin "2"
+      (uuid "dfca6c0f-28be-5316-ac14-2d0f4417acfa"))
+    (instances
+      (project "obsidian"
+        (path "/c19f84e3-1111-52a6-8b83-a6ce3dacd17e/d05d4249-e1e1-5fb0-b08f-6b56a4d72666"
+          (reference "C30")
+          (unit 1)))))
+  (global_label "NFC_VMID"
+    (shape passive)
+    (at 38.1 199.39 180)
+    (fields_autoplaced yes)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify right))
+    (uuid "f43dacb1-0315-54ef-8662-4c064343af44")
+    (property "Intersheetrefs" "${INTERSHEET_REFS}"
+      (at 38.1 199.39 0)
+      (hide yes)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))))
+  (wire
+    (pts
+      (xy 38.1 199.39)
+      (xy 55.88 199.39))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "2f958bf2-7ed6-5f7b-ad49-35d337b8a625"))
+  (wire
+    (pts
+      (xy 55.88 199.39)
+      (xy 55.88 201.93))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "2f407e74-6270-5784-bb52-c346d8739cd6"))
+  (wire
+    (pts
+      (xy 55.88 209.55)
+      (xy 55.88 214.63))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "a358615a-d0a8-511e-aee2-92c8c4530a97"))
+  (symbol
+    (lib_id "OBSIDIAN:GND")
+    (at 55.88 214.63 0)
+    (unit 1)
+    (body_style 1)
+    (exclude_from_sim no)
+    (in_bom yes)
+    (on_board yes)
+    (in_pos_files yes)
+    (dnp no)
+    (uuid "bd827887-074d-5aea-8851-aa180fec225e")
+    (property "Reference" "#PWRNFC004"
+      (at 55.88 214.63 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "Value" "GND"
+      (at 55.88 218.44 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27))))
+    (property "Footprint" ""
+      (at 55.88 214.63 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "Datasheet" ""
+      (at 55.88 214.63 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (property "Description" ""
+      (at 55.88 214.63 0)
+      (show_name no)
+      (do_not_autoplace no)
+      (effects
+        (font
+          (size 1.27 1.27)))
+      (hide yes))
+    (pin "1"
+      (uuid "41f2ba41-245d-58e6-be67-7bb3c3b00913"))
+    (instances
+      (project "obsidian"
+        (path "/c19f84e3-1111-52a6-8b83-a6ce3dacd17e/d05d4249-e1e1-5fb0-b08f-6b56a4d72666"
+          (reference "#PWRNFC004")
+          (unit 1)))))
+  (text "U2 pin 17 (VDD_VMID)"
+    (exclude_from_sim no)
+    (at 21.59 194.818 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "d3794217-7920-53b3-be4c-d556a6f7e0e7"))
+  (rectangle
+    (start 83.82 185.42)
+    (end 248.92 220.98)
+    (stroke
+      (width 0.2)
+      (type dash)
+      (color 120 120 120 1))
+    (fill
+      (type none))
+    (uuid "e92123d6-0083-54d8-b36c-f466b7da018f"))
+  (text "Trim rework C34 / C35 (v0.5.5 coil, calculated)"
+    (exclude_from_sim no)
+    (at 85.09 186.69 0)
+    (effects
+      (font
+        (size 2 2)
+        (bold yes))
+      (justify left top))
+    (uuid "d3c81908-4eb6-52d8-b4d6-26b82eb15e13"))
+  (text "C34 / C35"
+    (exclude_from_sim no)
+    (at 86.36 194.31 0)
+    (effects
+      (font
+        (size 1.27 1.27)
+        (bold yes))
+      (justify left top))
+    (uuid "669bc70b-edf2-5b78-8fc2-710e928fa4ca"))
+  (text "Z TX1 to TX2"
+    (exclude_from_sim no)
+    (at 109.22 194.31 0)
+    (effects
+      (font
+        (size 1.27 1.27)
+        (bold yes))
+      (justify left top))
+    (uuid "22282ff2-a57c-583c-b053-b7a4aa02e968"))
+  (text "driver current"
+    (exclude_from_sim no)
+    (at 132.08 194.31 0)
+    (effects
+      (font
+        (size 1.27 1.27)
+        (bold yes))
+      (justify left top))
+    (uuid "dddf72d3-5b6e-5bd4-a10d-82281cd40298"))
+  (text "peak over coil error"
+    (exclude_from_sim no)
+    (at 157.48 194.31 0)
+    (effects
+      (font
+        (size 1.27 1.27)
+        (bold yes))
+      (justify left top))
+    (uuid "b6eee7c3-9a5c-5f47-960d-59dabe950e37"))
+  (text "coil current"
+    (exclude_from_sim no)
+    (at 185.42 194.31 0)
+    (effects
+      (font
+        (size 1.27 1.27)
+        (bold yes))
+      (justify left top))
+    (uuid "fa3bcca4-8543-5302-8be2-f4842a91a022"))
+  (text "(Ω)"
+    (exclude_from_sim no)
+    (at 109.22 196.342 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "8a1b9d78-4dd3-5068-8c24-985777795a4f"))
+  (text "typ / fast (mA)"
+    (exclude_from_sim no)
+    (at 132.08 196.342 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "7e12fede-ad0d-5baa-8d0b-abc127d7399b"))
+  (text "typ / fast (mA)"
+    (exclude_from_sim no)
+    (at 157.48 196.342 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "a239616b-2ae4-564c-a6e1-57ab428fd666"))
+  (text "(mA rms)"
+    (exclude_from_sim no)
+    (at 185.42 196.342 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "e72dabea-76e7-5403-8a93-a5474f8c1f0b"))
+  (text "10 pF"
+    (exclude_from_sim no)
+    (at 86.36 198.374 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "8d655cfa-74ad-5228-b083-73553aa513da"))
+  (text "10.42 - j0.72"
+    (exclude_from_sim no)
+    (at 109.22 198.374 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "66da15e0-b9c7-58bf-9e9f-af9592297657"))
+  (text "218 / 228"
+    (exclude_from_sim no)
+    (at 132.08 198.374 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "71edea59-3264-5f2d-b2f9-0b0706e00ff2"))
+  (text "237.7 / 247.5"
+    (exclude_from_sim no)
+    (at 157.48 198.374 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "f182a8f4-af69-5a9c-876a-94f6be8eb32c"))
+  (text "491"
+    (exclude_from_sim no)
+    (at 185.42 198.374 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "56671252-b4da-5480-be86-31cb17975dd6"))
+  (text "12 pF"
+    (exclude_from_sim no)
+    (at 86.36 200.406 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "2cd7e15d-8ff9-5248-a74e-50e9ae54b364"))
+  (text "10.99 - j0.19"
+    (exclude_from_sim no)
+    (at 109.22 200.406 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "880677e8-412c-5950-b6b7-4648b691d746"))
+  (text "209 / 218"
+    (exclude_from_sim no)
+    (at 132.08 200.406 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "55575978-d436-5563-b701-aca7a74fac69"))
+  (text "236.2 / 245.9"
+    (exclude_from_sim no)
+    (at 157.48 200.406 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "fa9a62d4-fa70-5548-8704-425bdbeb9ca1"))
+  (text "484"
+    (exclude_from_sim no)
+    (at 185.42 200.406 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "eff16042-7780-5b3f-ae03-6a794a74168f"))
+  (text "13 pF fitted"
+    (exclude_from_sim no)
+    (at 86.36 202.438 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "86e10f59-3a4f-5871-9419-36b255456799"))
+  (text "11.29 + j0.09"
+    (exclude_from_sim no)
+    (at 109.22 202.438 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "5a01c254-d8e3-5695-af05-44b4fd0eb697"))
+  (text "204 / 213"
+    (exclude_from_sim no)
+    (at 132.08 202.438 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "be908537-f982-504f-9fee-c314560b98c3"))
+  (text "235.5 / 245.1"
+    (exclude_from_sim no)
+    (at 157.48 202.438 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "74afb94d-4eb0-5f19-ab41-e4cbafbbc4d5"))
+  (text "479"
+    (exclude_from_sim no)
+    (at 185.42 202.438 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "513b6ef6-0847-5ddb-bdc8-65a937546423"))
+  (text "15 pF"
+    (exclude_from_sim no)
+    (at 86.36 204.47 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "55714301-2bc5-5445-9234-4d804c38425b"))
+  (text "11.93 + j0.64"
+    (exclude_from_sim no)
+    (at 109.22 204.47 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "2146333f-adfd-5022-b11d-5ebc21a5b68e"))
+  (text "194 / 202"
+    (exclude_from_sim no)
+    (at 132.08 204.47 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "a272b300-9392-59c6-91ad-d70ce5d542f2"))
+  (text "234.1 / 243.5"
+    (exclude_from_sim no)
+    (at 157.48 204.47 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "174a59be-acf2-59e6-9919-8d78a78a39a1"))
+  (text "470"
+    (exclude_from_sim no)
+    (at 185.42 204.47 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "29128163-9c23-5d26-b378-f34394db6abb"))
+  (text "18 pF"
+    (exclude_from_sim no)
+    (at 86.36 206.502 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "e9b10b67-b359-506f-912c-7c63cc030da3"))
+  (text "13.00 + j1.51"
+    (exclude_from_sim no)
+    (at 109.22 206.502 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "3ebbdfdf-cbed-5589-9cc4-d676871fb890"))
+  (text "179 / 185"
+    (exclude_from_sim no)
+    (at 132.08 206.502 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "b5c7433a-a33d-5e9b-bf38-52de71a3dffd"))
+  (text "232.0 / 241.2"
+    (exclude_from_sim no)
+    (at 157.48 206.502 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "c863dfd2-819f-5b06-8ee5-c9d1602ff0ff"))
+  (text "454"
+    (exclude_from_sim no)
+    (at 185.42 206.502 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "e4758bd3-7f95-5fb7-8a5f-39279c2d7242"))
+  (text "A smaller trim helps when the coil L comes out high, a larger one when it comes out low:"
+    (exclude_from_sim no)
+    (at 86.36 210.058 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "34da6a7e-5f28-5164-b85f-c3d2c3a43934"))
+  (text "18 pF offsets about 1 % of low L, 10 pF about 0.6 % of high L. 10 and 18 pF still have to be sourced."
+    (exclude_from_sim no)
+    (at 86.36 212.09 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "ed8eeb5a-c7db-54f1-bdd8-8048b0b75d91"))
+  (rectangle
+    (start 254 185.42)
+    (end 403.86 220.98)
+    (stroke
+      (width 0.2)
+      (type dash)
+      (color 120 120 120 1))
+    (fill
+      (type none))
+    (uuid "ee7d4e00-5837-5a7e-8fa0-3472a45253de"))
+  (text "Antenna self-test at every boot (typical driver)"
+    (exclude_from_sim no)
+    (at 255.27 186.69 0)
+    (effects
+      (font
+        (size 2 2)
+        (bold yes))
+      (justify left top))
+    (uuid "587feee6-1390-5a00-8e60-4ee8b3d49465"))
+  (text "driver current"
+    (exclude_from_sim no)
+    (at 256.54 194.31 0)
+    (effects
+      (font
+        (size 1.27 1.27)
+        (bold yes))
+      (justify left top))
+    (uuid "c856f247-ff3e-555f-b041-130f81f7b328"))
+  (text "reading"
+    (exclude_from_sim no)
+    (at 279.4 194.31 0)
+    (effects
+      (font
+        (size 1.27 1.27)
+        (bold yes))
+      (justify left top))
+    (uuid "a48684e8-d2e1-54fc-ad89-c681aa5d6fef"))
+  (text "action"
+    (exclude_from_sim no)
+    (at 302.26 194.31 0)
+    (effects
+      (font
+        (size 1.27 1.27)
+        (bold yes))
+      (justify left top))
+    (uuid "0851ec37-1f4e-5b30-93c2-b16e4c699c73"))
+  (text "150 to 245 mA"
+    (exclude_from_sim no)
+    (at 256.54 196.342 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "f6e94370-bfa0-59c4-a3f7-673d9849c7a8"))
+  (text "OK"
+    (exclude_from_sim no)
+    (at 279.4 196.342 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "3f9bb187-7ed8-526b-8257-a810e31cb87e"))
+  (text "none"
+    (exclude_from_sim no)
+    (at 302.26 196.342 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "cbfd55e7-d79e-5cd9-8ccd-5ca0d2e3b74e"))
+  (text "245 to 250 mA"
+    (exclude_from_sim no)
+    (at 256.54 198.374 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "8bd40028-5225-51e9-a1ab-8275b39577b0"))
+  (text "borderline"
+    (exclude_from_sim no)
+    (at 279.4 198.374 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "ec08731d-6eab-5732-b323-4cfeae53aead"))
+  (text "possible with correct parts; TXLDO to 3.0 V"
+    (exclude_from_sim no)
+    (at 302.26 198.374 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "fb6717dd-81c3-50ce-b017-aefbea71b783"))
+  (text "above 250 mA"
+    (exclude_from_sim no)
+    (at 256.54 200.406 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "e66c7a37-1ab9-59dc-a35a-9590df8692db"))
+  (text "overload"
+    (exclude_from_sim no)
+    (at 279.4 200.406 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "571ab95c-62db-572d-ab5f-6b89842bb0b4"))
+  (text "points to a wrong part; TXLDO to 3.0 V"
+    (exclude_from_sim no)
+    (at 302.26 200.406 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "9aac881f-e2b1-5fcd-a7d4-2dd937559b67"))
+  (text "110 to 150 mA"
+    (exclude_from_sim no)
+    (at 256.54 202.438 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "a5a2f305-ca76-5151-8da7-dd0233558cf6"))
+  (text "detuned"
+    (exclude_from_sim no)
+    (at 279.4 202.438 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "f964ac88-552a-555e-a45a-7f8f0d5b9314"))
+  (text "5 to 15 % less range; re-tune at next rework"
+    (exclude_from_sim no)
+    (at 302.26 202.438 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "96175ac5-cf1a-517d-b86a-bb7064933075"))
+  (text "below 110 mA"
+    (exclude_from_sim no)
+    (at 256.54 204.47 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "8949540c-e5c0-55ef-beab-8bd312553d90"))
+  (text "severely detuned"
+    (exclude_from_sim no)
+    (at 279.4 204.47 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "5e517d8d-aa14-560f-818a-1d7a843e8604"))
+  (text "metal mounting or wrong parts"
+    (exclude_from_sim no)
+    (at 302.26 204.47 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "dd505279-e9c2-5aed-9afc-3d423773fadf"))
+  (text "Outside the OK band on board 1: change C34 / C35 on their pads (table left)."
+    (exclude_from_sim no)
+    (at 256.54 207.518 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "80cb56c0-4f9f-5b93-8350-48ba0bfef39c"))
+  (text "TXLDO at 3.0 V gives about 9 % less driver current."
+    (exclude_from_sim no)
+    (at 256.54 209.55 0)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify left top))
+    (uuid "a8a513a6-f295-50bb-9f44-9bd9a64ebba2"))
+  (junction
+    (at 101.6 78.74)
+    (diameter 0.9144)
+    (color 0 0 0 0)
+    (uuid "544117a9-3304-5407-bbb9-d7b4243bc8c7"))
+  (junction
+    (at 119.38 78.74)
+    (diameter 0.9144)
+    (color 0 0 0 0)
+    (uuid "98ef4e20-5cbd-5d89-b3ce-5dc5fc967e0d"))
+  (junction
+    (at 101.6 101.6)
+    (diameter 0.9144)
+    (color 0 0 0 0)
+    (uuid "cd7be986-7dff-5884-b893-d0c8c3982972"))
+  (junction
+    (at 162.56 78.74)
+    (diameter 0.9144)
+    (color 0 0 0 0)
+    (uuid "417ceac4-2a71-5ffa-a536-a3b25842f1ab"))
+  (junction
+    (at 182.88 78.74)
+    (diameter 0.9144)
+    (color 0 0 0 0)
+    (uuid "98562389-3d90-547b-b0e6-b79f243c7cf7"))
+  (junction
+    (at 223.52 78.74)
+    (diameter 0.9144)
+    (color 0 0 0 0)
+    (uuid "490880c8-13d1-5c50-ac05-ab9b19fb5840"))
+  (junction
+    (at 182.88 101.6)
+    (diameter 0.9144)
+    (color 0 0 0 0)
+    (uuid "578367bd-e1f0-5081-84ef-9349f60bc1e6"))
+  (junction
+    (at 223.52 101.6)
+    (diameter 0.9144)
+    (color 0 0 0 0)
+    (uuid "79ae4e0c-74e6-5810-b68a-2ba0dc783696"))
+  (junction
+    (at 294.64 78.74)
+    (diameter 0.9144)
+    (color 0 0 0 0)
+    (uuid "86a902f2-85f2-588e-b227-2315ea3d12a0"))
+  (junction
+    (at 60.96 38.1)
+    (diameter 0.9144)
+    (color 0 0 0 0)
+    (uuid "691af5b5-0b92-5ddf-9fca-78b0b7f9c011"))
+  (junction
+    (at 101.6 124.46)
+    (diameter 0.9144)
+    (color 0 0 0 0)
+    (uuid "14fdfbcc-b9e4-5363-99bd-1c21bcca7990"))
+  (junction
+    (at 119.38 124.46)
+    (diameter 0.9144)
+    (color 0 0 0 0)
+    (uuid "1f2f0cac-efdf-5063-9083-c0f199791d21"))
+  (junction
+    (at 162.56 124.46)
+    (diameter 0.9144)
+    (color 0 0 0 0)
+    (uuid "a5ac776a-8b8f-5e7d-8076-7e912f66ff22"))
+  (junction
+    (at 182.88 124.46)
+    (diameter 0.9144)
+    (color 0 0 0 0)
+    (uuid "c4446257-a72b-516e-bcee-bcc19ca5cbee"))
+  (junction
+    (at 223.52 124.46)
+    (diameter 0.9144)
+    (color 0 0 0 0)
+    (uuid "89dc0f39-b4d0-5a46-af2f-6bfddb445e2a"))
+  (junction
+    (at 294.64 124.46)
+    (diameter 0.9144)
+    (color 0 0 0 0)
+    (uuid "0da9452c-cafa-5284-affb-00d96aec67d0"))
+  (embedded_fonts no))

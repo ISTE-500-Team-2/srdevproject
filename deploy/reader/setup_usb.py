@@ -1,4 +1,12 @@
-"""USB onboarding for verified Fieldnote C3 firmware. Never invent an access grant.
+"""USB onboarding for verified C3 reader firmware. Never invent an access grant.
+
+Two firmware families are accepted, each identified from its own startup output
+before anything is written:
+  - the retained Fieldnote 1.7.1-c3-* build (``FIELDNOTE version=...``), and
+  - ARBOR mini firmware 1.9.1 (``ARBOR version=... board=mini``), whose serial
+    dialogue is taken from firmware/arbor_reader/arbor_reader.ino and provision.py.
+Big (classic ESP32) ARBOR readers are refused: the Pi calls those readers
+instead of being polled by them, which this flow does not set up.
 
 All backups and process output stay private on the Pi. No firmware image,
 bootloader or partition table is written; failed provisioning restores only the
@@ -17,6 +25,30 @@ import time
 
 import serial
 from serial.tools import list_ports
+
+
+# ARBOR firmware versions whose serial dialogue and gateway poll this code follows.
+# Add a version only after checking its arbor_reader.ino against this file.
+ARBOR_MINI_VERSIONS = frozenset({'1.9.1'})
+ARBOR_BANNER = re.compile(r'ARBOR version=(\S+) board=(\S+) chip=(\S+) sda=(\d+) scl=(\d+)')
+# Printed by ARBOR firmware after start-up; the command opens the Wi-Fi prompt.
+ARBOR_PROMPT = 'PROVISION_AVAILABLE command=ARBOR WIFI'
+ARBOR_WIFI_COMMAND = 'ARBOR WIFI'
+# Lines that end an ARBOR Wi-Fi attempt without a usable, saved connection.
+ARBOR_WIFI_FAILURES = ('WIFI_FAILED', 'WIFI_INPUT_INVALID', 'WIFI_INPUT_TIMEOUT',
+                       'WIFI_CREDENTIALS_SAVE_FAILED', 'WIFI_STORAGE_INPUT_INVALID', 'WIFI_STORAGE_OPEN_FAILED')
+
+
+def supported_firmware(version):
+    return isinstance(version, str) and (version.startswith('1.7.1-c3-') or version in ARBOR_MINI_VERSIONS)
+
+
+def arbor_wifi_lines_ok(ssid, password):
+    # The firmware reads one line each. An SSID equal to the command or starting
+    # with '{' would be taken as a command or controller JSON (provision.py).
+    return (0 < len(ssid.encode()) <= 32 and len(password.encode()) <= 64
+            and ssid != ARBOR_WIFI_COMMAND and not ssid.startswith('{')
+            and not any(c in ssid + password for c in '\n\r\0'))
 
 
 class SetupError(Exception):
@@ -164,27 +196,57 @@ class USBProvisioner:
         (self.root / 'original-nvs.private.bin').write_bytes(data[offset:offset+size])
         (self.root / 'original-nvs.private.bin').chmod(0o600)
 
+    def next_line(self, port):
+        """One stripped line ('' on timeout). Reopens the same by-id port if USB re-enumerated."""
+        if self.cancelled.is_set():
+            raise SetupError('cancelled')
+        try:
+            return port, port.readline().decode('utf-8', errors='replace').strip()
+        except (serial.SerialException, OSError):
+            port.close()
+            time.sleep(.5)
+            try:
+                return self.open(), ''
+            except (serial.SerialException, OSError):
+                return port, ''
+
+    @staticmethod
+    def identify(state, family, version, board, chip, pins):
+        if family == 'fieldnote':
+            supported = version.startswith('1.7.1-c3-') and chip == 'ESP32-C3' and pins == ('0', '1')
+        else:
+            supported = version in ARBOR_MINI_VERSIONS and board == 'mini' and chip == 'ESP32-C3' and pins in (None, ('0', '1'))
+        if not supported or state['family'] not in (None, family) or state['version'] not in (None, version):
+            raise SetupError('unsupported_firmware')
+        state.update(family=family, version=version, chip=chip)
+
     def read_boot(self, port, timeout=45):
         deadline = time.monotonic() + timeout
-        state = {'version': None, 'chip': None, 'ip': None, 'pn532': False, 'readyForWifi': False}
+        state = {'version': None, 'chip': None, 'ip': None, 'pn532': False, 'readyForWifi': False,
+                 'family': None, 'arborPrompt': False, 'savedWifi': None, 'wifiReady': False}
         while time.monotonic() < deadline:
-            if self.cancelled.is_set():
-                raise SetupError('cancelled')
-            try:
-                line = port.readline().decode('utf-8', errors='replace').strip()
-            except (serial.SerialException, OSError):
-                port.close()
-                time.sleep(.5)
-                try:
-                    port = self.open()
-                except (serial.SerialException, OSError):
-                    continue
-                continue
+            port, line = self.next_line(port)
             match = re.fullmatch(r'FIELDNOTE version=(\S+) chip=(\S+) sda=(\d+) scl=(\d+)', line)
+            arbor = ARBOR_BANNER.fullmatch(line)
             if match:
-                state.update(version=match[1], chip=match[2])
-                if not state['version'].startswith('1.7.1-c3-') or state['chip'] != 'ESP32-C3' or match.groups()[2:] != ('0', '1'):
-                    raise SetupError('unsupported_firmware')
+                self.identify(state, 'fieldnote', match[1], None, match[2], match.groups()[2:])
+            elif arbor:
+                self.identify(state, 'arbor', arbor[1], arbor[2], arbor[3], arbor.groups()[3:])
+            elif line == ARBOR_PROMPT and state['family'] != 'fieldnote':
+                state['arborPrompt'] = True
+            elif line in ('WIFI_CREDENTIALS_FOUND', 'WIFI_CREDENTIALS_NOT_FOUND') and (state['arborPrompt'] or state['family'] == 'arbor'):
+                # ARBOR start-up is complete; its Wi-Fi is driven by explicit commands.
+                state['savedWifi'] = line == 'WIFI_CREDENTIALS_FOUND'
+                return port, state
+            elif line.startswith('{"type":"reader_session"') and state['family'] != 'fieldnote':
+                # ARBOR prints its session at start-up. Only a matching one identifies;
+                # anything else leaves the reader unidentified (and so refused).
+                try:
+                    session = json.loads(line)
+                except ValueError:
+                    continue
+                if session.get('version') in ARBOR_MINI_VERSIONS and session.get('board') == 'mini':
+                    self.identify(state, 'arbor', session['version'], 'mini', 'ESP32-C3', None)
             elif line.startswith('IP='):
                 from ipaddress import ip_address
                 try:
@@ -197,10 +259,120 @@ class USBProvisioner:
                 state['readyForWifi'] = True
                 return port, state
             elif line == 'NFC_WEB_READY':
+                state['wifiReady'] = True
                 return port, state
             elif line.startswith('WIFI_FAILED '):
                 state['wifiFailed'] = True
         raise SetupError('wifi_failed')
+
+    def ask_session(self, port, state):
+        """Identify ARBOR firmware whose start-up banner was lost while USB re-enumerated.
+
+        Sent only after the ARBOR-only prompt line: `hello` is a read-only query
+        that the firmware answers with its version and board, and a line starting
+        with '{' is never taken as an SSID by it.
+        """
+        if state['version'] is not None or not state['arborPrompt']:
+            return port
+        self.check()
+        port.write(b'{"type":"hello"}\n')
+        port.flush()
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            port, line = self.next_line(port)
+            try:
+                value = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(value, dict) and value.get('type') == 'reader_session':
+                self.identify(state, 'arbor', str(value.get('version')), value.get('board'), 'ESP32-C3', None)
+                return port
+        raise SetupError('unsupported_firmware')
+
+    def send_link_key(self, port, link_key):
+        self.stage('pairing')
+        self.check()
+        self.changed = True
+        port.write((json.dumps({'type': 'provision_controller_key', 'key': link_key}) + '\n').encode())
+        port.flush()
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            port, line = self.next_line(port)
+            try:
+                value = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(value, dict) and value.get('type') == 'controller_key_configured':
+                if value.get('configured') is True:
+                    return port
+                raise SetupError('pairing_failed')
+        raise SetupError('pairing_failed')
+
+    def wait_arbor_wifi(self, port, state, provisioned, timeout=50):
+        """Follow ARBOR's Wi-Fi output to a fresh IP= and NFC_WEB_READY.
+
+        For new details, nothing counts until the firmware has started THIS attempt
+        (WIFI_CONNECTING): a saved network may connect while the prompt is open.
+        The firmware saves new details only once they connect (WIFI_CREDENTIALS_SAVED,
+        then WIFI_CONNECTED); on WIFI_FAILED it goes back to the saved network itself.
+        """
+        started, connected, address = not provisioned, False, None
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            port, line = self.next_line(port)
+            if line.startswith('PN532_READY '):
+                state['pn532'] = True
+            elif line in ('WIFI_INPUT_INVALID', 'WIFI_INPUT_TIMEOUT') or (started and line.startswith(ARBOR_WIFI_FAILURES)):
+                raise SetupError('wifi_failed')
+            elif provisioned and line == 'WIFI_CONNECTING':
+                started = True
+            elif started and line == ('WIFI_CONNECTED' if provisioned else 'WIFI_STORED_CONNECTED'):
+                connected = True
+            elif not provisioned and line == 'WIFI_RECONNECTED':
+                connected = True
+            elif connected and line.startswith('IP='):
+                from ipaddress import ip_address
+                try:
+                    address = str(ip_address(line[3:]))
+                except ValueError:
+                    raise SetupError('verification_failed')
+            elif connected and address and line == 'NFC_WEB_READY':
+                state['ip'] = address
+                return port
+        raise SetupError('wifi_failed')
+
+    def configure_arbor(self, port, state, ssid, password, link_key, reuse_saved):
+        self.stage('connecting')
+        if reuse_saved:
+            if state['savedWifi'] is False:
+                raise SetupError('wifi_failed')
+            if not (state['wifiReady'] and state['ip']):
+                port = self.wait_arbor_wifi(port, state, provisioned=False)
+        else:
+            if not arbor_wifi_lines_ok(ssid, password):
+                raise SetupError('wifi_failed')
+            self.check()
+            # 1.9.1 changes a working network too, so no "already connected" refusal.
+            port.write((ARBOR_WIFI_COMMAND + '\n').encode())
+            port.flush()
+            deadline = time.monotonic() + 5
+            while True:
+                if time.monotonic() >= deadline:
+                    raise SetupError('wifi_failed')
+                port, line = self.next_line(port)
+                if line.startswith('PN532_READY '):
+                    state['pn532'] = True
+                elif line == 'READY_FOR_WIFI':
+                    break
+            self.check()
+            self.changed = True
+            port.write((ssid + '\n' + password + '\n').encode())
+            port.flush()
+            port = self.wait_arbor_wifi(port, state, provisioned=True)
+        # PN532 readiness is proven afterwards by the signed poll's reader_ready
+        # (verification); its PN532_READY line can be printed before the port opens.
+        self.send_link_key(port, link_key)
+        return {'ip': state['ip'], 'firmware': state['version'], 'readerReady': state['pn532']}
 
     def configure(self, ssid, password, link_key, reuse_saved=False):
         port = None
@@ -208,6 +380,7 @@ class USBProvisioner:
             # Positively identify supported application firmware before entering ROM.
             self.reset()
             port, initial = self.read_boot(self.open())
+            port = self.ask_session(port, initial)
             port.close()
             if initial['chip'] != 'ESP32-C3' or initial['version'] is None:
                 raise SetupError('unsupported_firmware')
@@ -216,9 +389,12 @@ class USBProvisioner:
             # esptool's checked backup resets into the existing application.
             port = self.open()
             port, state = self.read_boot(port)
-            if state['version'] is None:
+            port = self.ask_session(port, state)
+            if state['version'] is None or (state['family'], state['version']) != (initial['family'], initial['version']):
                 # A missed startup marker must not authorize a write to unknown firmware.
                 raise SetupError('unsupported_firmware')
+            if state['family'] == 'arbor':
+                return self.configure_arbor(port, state, ssid, password, link_key, reuse_saved)
             self.stage('connecting')
             if state['readyForWifi']:
                 if reuse_saved or not ssid:
@@ -236,21 +412,8 @@ class USBProvisioner:
                 raise SetupError('wifi_already_connected')
             if not state['ip'] or not state['pn532']:
                 raise SetupError('verification_failed')
-            self.stage('pairing')
-            self.check()
-            self.changed = True
-            port.write((json.dumps({'type': 'provision_controller_key', 'key': link_key}) + '\n').encode())
-            port.flush()
-            deadline = time.monotonic() + 5
-            while time.monotonic() < deadline:
-                self.check()
-                try:
-                    value = json.loads(port.readline())
-                except (ValueError, UnicodeDecodeError):
-                    continue
-                if value.get('type') == 'controller_key_configured' and value.get('configured') is True:
-                    return {'ip': state['ip'], 'firmware': state['version'], 'readerReady': state['pn532']}
-            raise SetupError('pairing_failed')
+            self.send_link_key(port, link_key)
+            return {'ip': state['ip'], 'firmware': state['version'], 'readerReady': state['pn532']}
         finally:
             if self.port is not None:
                 self.port.close()

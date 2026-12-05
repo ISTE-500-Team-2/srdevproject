@@ -1,120 +1,71 @@
-# Collaboratory MVC implementation
+# Collaboratory MVC structure
 
-This branch integrates the team's React frontend with Express 5 and PostgreSQL 16. It is a working architectural slice, not completion of the entire sponsor MVP. It does not depend on Figma MCP or public GCCIS DNS.
-
-For the primary membership/staff extension, read [TEAM-HANDOFF.md](TEAM-HANDOFF.md), the [work log](IMPLEMENTATION-LOG.md), and [current verification](PRIMARY-VERIFICATION.md).
+ARBOR is a React frontend and an Express 5 + TypeScript API over PostgreSQL 16. This page describes how the backend code is layered and the booking rules the original MVC slice introduced. For the full API, sign-in, permissions, configuration and operations, read the [Backend guide](BACKEND-GUIDE.md). To run the code, read [Get Started](GET-STARTED.md).
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  V[React views and AuthContext] -->|same-origin JSON API| R[Express routes and middleware]
-  R --> C[Controllers: auth, equipment, reservations, member]
-  C --> S[Access and reservation services]
+  V[React pages and AuthContext] -->|same-origin JSON API| R[Express routes and middleware]
+  R --> C[Controllers]
+  R --> F[Feature modules with their own routers]
+  C --> S[Services]
   C --> M[Models]
   S --> M
+  F --> D
   M -->|parameterized SQL| D[(PostgreSQL 16)]
 ```
 
-- **View:** `frontend/src/pages`, components, typed API contracts and request hooks. No SQL, database credentials, or trusted roles live in the browser.
-- **Controller:** `backend/src/controllers` converts validated HTTP input into service/model calls and response DTOs. Routes declare authentication and mutation protections.
-- **Model:** `backend/src/models` owns persistence and query logic. `backend/src/db.ts` owns connections and transactions.
-- **Services:** `AccessService` and `ReservationService` coordinate business rules and multi-model transactions. Concurrent bookings lock equipment before checking availability; a database exclusion constraint also rejects overlapping writes.
+- **View:** `frontend/src/pages`, components, typed API contracts and request hooks. No SQL, database credentials or trusted roles live in the browser.
+- **Routes:** `backend/src/routes.ts` wires every `/api` endpoint and mounts the feature modules. Routes declare authentication, permission and CSRF checks.
+- **Controllers:** `backend/src/controllers` has eight: Auth, Equipment, Member, NotificationPreferences, Reservation, Room, Staff and WaiverRecords. They turn validated HTTP input into service or model calls and response objects.
+- **Services:** `backend/src/services` holds business rules that span several models, including `AccessService`, `ReservationService`, `StaffService`, `RecoveryService`, `SignInChangeService` and the waiver services. Concurrent bookings lock the equipment or room row before checking availability; a database exclusion constraint also rejects overlapping writes.
+- **Models:** `backend/src/models` (and `models/staff/`) own persistence and queries. `backend/src/db.ts` owns connections and transactions.
+- **Feature modules:** newer features define their own router and run SQL directly instead of using the controller/service/model layers. Examples: `billing/` (Stripe memberships, day passes, equipment checkout, refunds), `studios/` (studio rentals and the Stripe webhook), `confirmation/` (sign-up confirmation, password reset, email change), `notifications/` (email outbox and delivery webhooks), `trainingClasses.ts`, `classManagement.ts`, `certifications.ts`, `minorSupervision.ts`, and the reader modules (`deviceAccess.ts`, `readerSetup.ts`, `readerManagement.ts`, `accessCards.ts`, `readerHealth.ts`). See [Backend guide §2](BACKEND-GUIDE.md#2-source-layout).
 
-## Implemented slice
+## What the original slice added
 
-- Registration and password verification; signed JWT authentication restored after refresh.
-- Server-derived member/staff roles. Typing `admin` in an email or changing local storage never grants privileges.
-- Equipment catalog loaded from PostgreSQL, including current eligibility explanations.
-- Create, list and cancel your own equipment reservations. Changes persist after reload and application restart.
-- Membership/day-pass, certification, waiver and equipment-state checks at booking time.
-- Current waiver versions, explicit agreement and persisted signature timestamp.
-- Certification records, profile-name/phone updates, membership/day-pass access status.
-- Web check-in validates access and current waivers, then records the user, timestamp and location.
+These features came with the first MVC branch and still work the same way:
 
-- Staff plan creation/edit/archive, dated membership/day-pass issuance and manual renewals, facility access changes, member profile management and administrator-controlled staff roles.
-- Payment-history records/transitions, full-length policy publishing, and transaction-linked audit history. See the handoff for assumptions and limits.
+- Sign-in with server-derived roles. Typing `admin` in an email or changing local storage never grants privileges.
+- Equipment catalog from PostgreSQL, with eligibility explanations.
+- Create, list and cancel your own reservations, with membership/day-pass, certification, waiver and equipment-status checks at booking time.
+- Waiver signing against the current version, with a stored signature time.
+- Web check-in, which validates access and current waivers, then records the user, time and location.
 
-## Intentionally not complete
-
-- Class registration and admin charts remain **clearly labeled design previews**. Sample enrollment/revenue is not live operational data.
-- Studio leasing, payment processing/automated billing, self-service online purchases, email notifications, password reset, physical readers, and production operational tooling are not implemented. Staff membership issuance and external-payment record keeping are implemented; they do not move money.
-- Registration creates an account, **not** a paid membership. Staff can now grant dated access from the Staff workspace; the one-click demo identities have seeded access.
-- Figma MCP is a separate outstanding integration. Designs originate from the team's exported mockups.
+Everything added since (staff workspace, Stripe test-mode payments, email, password reset, classes, studio rentals, reports, card readers) is described in the [Backend guide](BACKEND-GUIDE.md).
 
 ## Data compatibility and rules
 
-`database/migrations/001_mvc.sql` is additive. It preserves existing identifiers, adds sequence defaults, session storage, equipment display fields, waiver activation flags, indexes, and overlap protection. The runner is transactional, serializes migrations, and records immutable checksums.
+`database/migrations/001_mvc.sql` is additive. It preserves existing identifiers and adds sequence defaults, session storage, equipment display fields, waiver activation flags, indexes and overlap protection. The migration runner is transactional, serializes migrations and records checksums; see [Backend guide §10](BACKEND-GUIDE.md#10-postgresql).
 
-The team schema uses timestamp-without-time-zone columns. This application writes and reads those timestamps explicitly as **UTC**. Day-pass validity is evaluated by calendar day in `APP_TIME_ZONE` (default `America/New_York`). Browser reservation inputs and displayed times use the user's local timezone, which is displayed beside the inputs. Intervals are half-open: a booking may start exactly when another ends.
+The team schema uses timestamp-without-time-zone columns. The application writes and reads them as **UTC**. Day-pass validity is evaluated by calendar day in `APP_TIME_ZONE` (default `America/New_York`). Intervals are half-open: a booking may start exactly when another ends.
 
-Current assumptions to review with the sponsor:
+Booking rules:
 
-- Active membership or a valid day pass must cover the entire reservation. Maximum duration is 24 hours (UI options: 1, 2, 3, 5 hours).
-- Equipment status `available` permits reservations. Other status values deny booking. Status values used by the application are lower-case.
+- An active membership or a valid day pass must cover the entire reservation.
+- Reservations are whole hours, 1 to 24.
+- Only equipment or rooms with status `available` can be booked. Status values are lower-case.
 - An equipment certification must remain current through the reservation end.
-- If equipment requires waivers, all current required policies must be signed. Check-in always requires those policies. Latest currently-effective version per policy name is selected; a new version requires new agreement.
-- Equipment prices are informational; **no payment or invoice is created**.
-- Web check-in is self-reported; it does not prove physical presence or control a door.
-- The seeded waiver text is a **development fixture**, not the sponsor's legal agreement.
+- If equipment requires waivers, all current required policies must be signed. Check-in always requires them. The latest effective version of each policy is the current one; a new version needs a new signature.
+- Instructors cannot create reservations (see [Roles and permissions](rbac.md)).
+- Equipment with an hourly rate is paid through Stripe Checkout in test mode, or recorded as a front-desk payment when Stripe is off or staff book it. See [Equipment reservation payments](equipment-payments.md).
+- Web check-in is self-reported; it does not prove physical presence. Card readers are a separate path ([Hardware guide](HARDWARE-GUIDE.md)).
+- Sample waiver text in development databases is a fixture, not the studio's legal agreement.
 
-Before migrating a populated database, take a backup and reconcile existing status names and timestamp semantics. Existing duplicate case-insensitive emails, duplicate signed waivers, invalid reservation windows, or overlapping active reservations cause the migration to fail and roll back. Do not delete or rewrite records automatically to make it pass. Legacy plaintext seed passwords are not accepted by the new login endpoint. No migration has been applied to the existing team services as part of this branch's demo.
+Before migrating a populated database, take a backup and reconcile existing status names and timestamp semantics. Duplicate case-insensitive emails, duplicate signed waivers, invalid reservation windows or overlapping active reservations make migration 001 fail and roll back. Do not delete or rewrite records to make it pass. Plaintext passwords stored in the database never authenticate.
 
-## API
+## API conventions
 
-All responses use `{ "data": ... }`, except logout (204). Errors use `{ "error": { "code": ..., "message": ... } }`.
+Responses use `{ "data": ... }`, or `204` with no body. Errors use `{ "error": { "code": ..., "message": ... } }`. The full route table is in [Backend guide §3](BACKEND-GUIDE.md#3-api-organization). Sign-in tokens are described in [JWT authentication](JWT-AUTH.md).
 
-- `GET /api/health`, `GET /api/config`
-- `POST /api/auth/register`, `/api/auth/login`; `GET /api/auth/session`; `POST /api/auth/logout`
-- `GET /api/equipment`
-- `GET /api/reservations`; `POST /api/reservations` with equipmentId/startTime/endTime; `POST /api/reservations/:id/cancel`
-- `GET /api/me/overview`, `/api/me/certifications`, `/api/me/waivers`
-- `PATCH /api/me/profile`; `POST /api/me/waivers/:id/sign` with accepted=true; `POST /api/me/check-ins` with location
+`ENABLE_DEMO_LOGIN=true` adds the one-click demo accounts for local development. It is off by default, refused when `NODE_ENV=production`, and refused when real email is on.
 
-Authentication follows the team architecture: bcrypt-12 passwords, 15-minute HS256 access JWTs with user ID and role claims held in browser memory, and 30-day rotating refresh tokens in HttpOnly cookies (Secure in production). JSON writes and refresh enforce CSRF/origin checks. Token hashes and refresh families in PostgreSQL provide immediate logout/replay revocation; current account status and roles are still loaded per request. Existing scrypt passwords upgrade after successful login where bcrypt's byte limit permits. Apply additive migration 004; users must sign in once after upgrade. See [JWT authentication and key setup](JWT-AUTH.md) for configurable lifetimes, compatibility and limitations.
+## Running and testing
 
-`ENABLE_DEMO_LOGIN=true` adds an isolated-development shortcut. It is off by default and rejected when `NODE_ENV=production`. The demo Compose file is deliberately not a production configuration.
-
-## Development startup
-
-Requirements: Docker/Compose, or Node 24 LTS (24.22.1 or newer) plus an isolated PostgreSQL 16 server. Node 24 is used by the container build.
-
-From the repository root:
-
-```sh
-docker compose -f compose.mvc.yml up --build -d
-```
-
-Open **http://localhost:8081**. Choose **Member demo**, reserve the 3D Printer for a future time within the next 30 days, then reload the page. Cancel the booking, review/sign the sample waiver and check in from Home. Admin demo opens the operational Staff workspace; the separate Analytics preview tab remains sample data.
-
-The Compose project is `arbor-mvc`; its database and volume are separate from the migrated dev/staging/production stack. Only loopback ports 8081 (app) and 25432 (database) are published. Development-only trust authentication is limited to this synthetic-data instance; do not expose these ports or use this Compose configuration with real data. Repeated startup preserves its database and the private signing key in the mvc-auth volume. `docker compose -f compose.mvc.yml down` stops the demo without deleting its data volume.
-
-For hot reload, start only the database service and then:
-
-```sh
-npm ci --prefix backend
-npm ci --prefix frontend
-PGHOST=127.0.0.1 PGPORT=25432 PGUSER=arbor_mvc PGDATABASE=arbor_mvc_dev npm run setup:demo --prefix backend
-PGHOST=127.0.0.1 PGPORT=25432 PGUSER=arbor_mvc PGDATABASE=arbor_mvc_dev ENABLE_DEMO_LOGIN=true npm run dev --prefix backend
-```
-
-In another terminal, `npm run dev --prefix frontend`, then open http://localhost:5173. Vite proxies `/api` to the API on 8080. Use a real credential store/deployment environment for production; do not copy development authentication settings.
-
-## Production path (not deployed by this work)
-
-Build the image, supply the database connection through the deployment's protected configuration, set `NODE_ENV=production`, `APP_ORIGIN` to the HTTPS origin and `APP_TIME_ZONE`. Mount a provisioned signing key through the deployment’s secret manager and point `JWT_SECRET_FILE` to that file; production fails closed without a key of at least 32 random bytes. Never put key material in source, command arguments or logs. Run the additive migration explicitly against a verified backup/reconciled schema, then start the app. Secure cookies require HTTPS. `TRUST_PROXY` is the number of proxies in front of the app (0 to 10, or a comma-separated list of proxy addresses/subnets); it defaults to `1`, right for the bundled Caddy or the RLES edge, which each name the visitor in `X-Forwarded-For` (see docs/prewarmed-production-releases.md). Set `0` only if browsers reach the app directly; any other value stops startup. Sign-in, sign-up and password-reset limits count per account, and also per visitor address when that address is public; a private, loopback or missing address is treated as unknown, so a proxy that hides visitors can never put the whole site under one budget. Keep the database private and the demo endpoint disabled. Do not use `setup:demo` or the destructive legacy DDL on an existing deployment. The image listens on 8080 for the assigned GCCIS forwarding path; the isolated review demo does not occupy that port on the VM.
-
-## Verification
-
-```sh
-npm run check --prefix backend
-npm run check --prefix frontend
-PGHOST=127.0.0.1 PGPORT=25432 PGUSER=arbor_mvc PGDATABASE=arbor_mvc_dev npm run test:integration --prefix backend
-PGHOST=127.0.0.1 PGPORT=25432 PGUSER=arbor_mvc PGDATABASE=arbor_mvc_dev npm run test:integration --prefix frontend
-```
-
-Integration suites create fresh, uniquely named `_mvc_test` databases, then drop only those databases on completion. They never reset an existing database. The PostgreSQL test user needs permission to create databases and the `btree_gist` extension.
-
-Backend integration tests cover signed-JWT issuance and validation, invalid signatures/claims, logout/re-login revocation, signing-key rotation, registry expiry, registration/session recovery, profile persistence, logout, authorization/CSRF/Origin failures, reservation reload and ownership, concurrent conflict rejection, adjacent intervals, direct-SQL overlap protection, access eligibility, waiver agreement, check-in logging, day-pass boundaries and migration rerun preservation. The frontend integration test drives real React components in jsdom through Express HTTP handlers into real PostgreSQL, including a complete remount to verify session/booking persistence. It is **not browser visual QA**.
+- **Local development:** `npm run dev`. See [Get Started §3](GET-STARTED.md#3-run-the-site-on-your-computer) and [Run the app locally](LOCAL-DEVELOPMENT.md).
+- **Self-contained Docker demo:** `docker compose -f compose.mvc.yml up --build --wait`, then open http://localhost:8081. Its database is published on 127.0.0.1:25432 with trust authentication, so use it only with synthetic data. `docker compose -f compose.mvc.yml down` stops it and keeps its data and signing-key volumes.
+- **Tests:** `npm run verify`. See [Get Started §4](GET-STARTED.md#4-check-your-work). Integration suites create uniquely named `_mvc_test` databases and drop only those.
+- **Production:** [Backend guide §13](BACKEND-GUIDE.md#13-the-teams-rit-server-rles) covers the RLES server used during the project; [AWS deployment](AWS-DEPLOYMENT.md) covers the studio's own hosting.
 
 Primary implementation references: [Express 5 routing](https://expressjs.com/en/guide/migrating-5/), [node-postgres transactions](https://node-postgres.com/features/transactions), [PostgreSQL range constraints](https://www.postgresql.org/docs/16/rangetypes.html).

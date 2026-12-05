@@ -49,19 +49,21 @@ export function KeptResults({
  */
 export function useResultsPaging(read: Read) {
   const results = useRef<HTMLDivElement>(null);
-  // The control that turned the page, until the new page settles.
-  const turnedFrom = useRef<Element | null | undefined>(undefined);
+  // The control that turned the page and the results on screen then, until the new page settles.
+  const turnedFrom = useRef<{ from: Element | null; data: unknown } | undefined>(undefined);
   useEffect(() => {
-    if (turnedFrom.current === undefined || read.stale) return;
-    const from = turnedFrom.current;
+    const turned = turnedFrom.current;
+    // The results the page was turned from are not the new page. React can still owe this effect
+    // for their arrival when a quick click turns the page, so wait for different results.
+    if (turned === undefined || read.stale || read.data === turned.data) return;
     turnedFrom.current = undefined;
     if (read.data === null) return;
     const now = document.activeElement;
-    if (now && now !== document.body && now !== from) return;
+    if (now && now !== document.body && now !== turned.from) return;
     results.current?.focus({ preventScroll: true });
   }, [read.stale, read.data]);
   const turn = (change: () => void) => {
-    turnedFrom.current = document.activeElement;
+    turnedFrom.current = { from: document.activeElement, data: read.data };
     change();
     const box = results.current;
     if (box && box.getBoundingClientRect().top < 0) box.scrollIntoView({ block: "start", behavior: "instant" });

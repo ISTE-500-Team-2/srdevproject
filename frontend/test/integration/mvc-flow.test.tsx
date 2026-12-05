@@ -16,6 +16,7 @@ import { api, setAccessToken, setCsrfToken } from '../../src/lib/api';
 import { createBrowserBridge } from '../../../backend/test/helpers/browserBridge';
 import { confirmationToken } from '../../../backend/test/helpers/confirmation';
 import { equipmentWaiverName, waiverAcceptance } from '../../../backend/test/helpers/waiver';
+import { calendarDayName, clickCalendarDay } from '../../src/testing/calendar';
 
 let bridge: Awaited<ReturnType<typeof createBrowserBridge>>;
 beforeAll(async () => {
@@ -208,13 +209,8 @@ test('React → Express controllers/models → PostgreSQL: login, save, refresh,
       String(start.getDate()).padStart(2, '0'),
     ].join('-') + 'T14:00';
   void local;
-  // Calendar date, then start time. Advance when the requested date crosses a month boundary.
-  if (!within(dialog).queryByRole('button',{name:start.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'})})) fireEvent.click(within(dialog).getByRole('button',{name:'Next month'}));
-  fireEvent.click(
-    within(dialog).getByRole('button', {
-      name: start.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }),
-    }),
-  );
+  // Calendar date (on next month's page when it crosses a month boundary), then start time.
+  clickCalendarDay(within(dialog), calendarDayName(start));
   fireEvent.change(within(dialog).getByLabelText('Start time'), {
     target: { value: "14:00" },
   });

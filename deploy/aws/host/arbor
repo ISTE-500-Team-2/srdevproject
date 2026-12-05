@@ -1,0 +1,231 @@
+#!/usr/bin/env bash
+# ARBOR operator tool for the AWS EC2 host. Installed to /usr/local/bin/arbor by
+# the CloudFormation launch template (it ships inside the app image at /app/ops).
+# Run as root (sudo) from an SSM Session Manager shell.
+set -euo pipefail
+
+STACK_ENV=/etc/arbor/stack.env
+RUN_DIR=/run/arbor
+SECRETS_DIR=$RUN_DIR/secrets
+APP_ENV=$RUN_DIR/app.env
+CA=$SECRETS_DIR/rds-ca.pem
+PG_IMAGE=public.ecr.aws/docker/library/postgres:16.14-bookworm
+
+[[ -r $STACK_ENV ]] || { echo "Missing $STACK_ENV; this is not an ARBOR AWS host." >&2; exit 1; }
+# shellcheck source=/dev/null
+. "$STACK_ENV"
+IMAGE="$IMAGE_REPO:${ARBOR_IMAGE_TAG_OVERRIDE:-$IMAGE_TAG}"
+export AWS_REGION AWS_DEFAULT_REGION=$AWS_REGION
+
+log() { printf '[arbor] %s\n' "$*" >&2; }
+die() { log "STOP: $*"; exit 1; }
+secret() { aws secretsmanager get-secret-value --secret-id "$1" --query SecretString --output text; }
+need_root() { [[ $EUID -eq 0 ]] || die 'run with sudo'; }
+
+ecr_login() {
+  aws ecr get-login-password | docker login --username AWS --password-stdin "${IMAGE_REPO%%/*}" >/dev/null
+}
+
+# Secrets are read from Secrets Manager on every start and kept only in tmpfs (/run).
+render_env() {
+  need_root
+  install -d -m 0711 "$RUN_DIR"
+  install -d -m 0750 -g 1000 "$SECRETS_DIR"
+  local db jwt card integrations tmp
+  db=$(secret "$DB_SECRET_ARN")
+  jwt=$(secret "$JWT_SECRET_ARN")
+  card=$(secret "$CARD_KEY_SECRET_ARN")
+  integrations=$(secret "$INTEGRATIONS_SECRET_ARN")
+  [[ ${#jwt} -ge 32 ]] || die 'JWT secret is shorter than 32 characters'
+  [[ ${#card} -ge 32 ]] || die 'card hash secret is shorter than 32 characters'
+  umask 077
+  printf '%s' "$jwt" > "$SECRETS_DIR/jwt.key"
+  chgrp 1000 "$SECRETS_DIR/jwt.key"; chmod 0440 "$SECRETS_DIR/jwt.key"
+  if [[ ! -s $CA ]]; then
+    curl -fsS --retry 5 -o "$CA.tmp" "https://truststore.pki.rds.amazonaws.com/$AWS_REGION/$AWS_REGION-bundle.pem"
+    mv "$CA.tmp" "$CA"
+  fi
+  chmod 0444 "$CA"
+  tmp=$(mktemp "$RUN_DIR/app.env.XXXXXX")
+  {
+    echo NODE_ENV=production
+    echo HOST=0.0.0.0
+    echo PORT=8080
+    echo "APP_ORIGIN=$APP_ORIGIN"
+    echo "APP_TIME_ZONE=$APP_TIME_ZONE"
+    # CloudFront, then the load balancer, sit in front of the app.
+    echo TRUST_PROXY=2
+    echo "PGHOST=$DB_HOST"
+    echo "PGPORT=$DB_PORT"
+    echo "PGDATABASE=$DB_NAME"
+    echo "PGUSER=$(jq -r .username <<<"$db")"
+    echo "PGPASSWORD=$(jq -r .password <<<"$db")"
+    echo PGSSLMODE=verify-full
+    echo NODE_EXTRA_CA_CERTS=/run/arbor/rds-ca.pem
+    echo JWT_SECRET_FILE=/run/arbor/jwt.key
+    echo "ACCESS_CARD_HASH_KEY=$card"
+    echo "EMAIL_ENABLED=$EMAIL_ENABLED"
+    echo "EMAIL_PROVIDER=${EMAIL_PROVIDER:-sendgrid}"
+    echo "EMAIL_FROM=$EMAIL_FROM"
+    echo "EMAIL_REPLY_TO=$EMAIL_REPLY_TO"
+    echo "EMAIL_FROM_NAME=$EMAIL_FROM_NAME"
+    echo "EMAIL_POSTAL_ADDRESS=$EMAIL_POSTAL_ADDRESS"
+    echo "STUDIO_CONTACT_EMAIL=$STUDIO_CONTACT_EMAIL"
+    [[ -z ${STUDIO_CONTACT_PHONE:-} ]] || echo "STUDIO_CONTACT_PHONE=$STUDIO_CONTACT_PHONE"
+    # Optional integrations: blank values are left out so the app treats them as off.
+    jq -r 'to_entries[] | select((.value|tostring) != "") |
+      select(.key | test("^(SENDGRID_API_KEY|SENDGRID_WEBHOOK_PUBLIC_KEY|BREVO_API_KEY|BREVO_WEBHOOK_TOKEN|STRIPE_TEST_SECRET_KEY|STRIPE_STUDIO_WEBHOOK_SECRET|ACCESS_SETUP_GATEWAYS_JSON|ACCESS_READERS_JSON)$")) |
+      "\(.key)=\(.value|if type=="string" then . else tojson end)"' <<<"$integrations"
+  } > "$tmp"
+  mv "$tmp" "$APP_ENV"
+  chmod 0600 "$APP_ENV"
+}
+
+app_run() { # one-off command in the app image with the app's settings
+  docker run --rm -i --env-file "$APP_ENV" -v "$SECRETS_DIR:/run/arbor:ro" "$IMAGE" "$@"
+}
+
+pg() { # psql/pg_restore/pg_dump against RDS with full certificate verification
+  local db
+  db=$(secret "$DB_SECRET_ARN")
+  local tty=()
+  [[ -t 0 && -t 1 ]] && tty=(-t)  # an interactive shell gets a prompt; piped input still works
+  docker run --rm -i "${tty[@]}" --network host \
+    -e PGHOST="$DB_HOST" -e PGPORT="$DB_PORT" -e PGDATABASE="$DB_NAME" \
+    -e PGUSER="$(jq -r .username <<<"$db")" -e PGPASSWORD="$(jq -r .password <<<"$db")" \
+    -e PGSSLMODE=verify-full -e PGSSLROOTCERT=/ca.pem -v "$CA:/ca.pem:ro" \
+    -v /var/tmp/arbor:/work "$PG_IMAGE" "$@"
+}
+
+table_count() { pg psql -Atc "SELECT count(*) FROM pg_tables WHERE schemaname='public'" </dev/null; }
+
+snapshot() {
+  local id
+  id="arbor-${1:-manual}-$(date -u +%Y%m%d-%H%M%S)"
+  log "Creating RDS snapshot $id"
+  aws rds create-db-snapshot --db-instance-identifier "$DB_INSTANCE_ID" --db-snapshot-identifier "$id" >/dev/null
+  aws rds wait db-snapshot-available --db-snapshot-identifier "$id"
+  log "Snapshot $id is available"
+}
+
+migrate() {
+  render_env
+  ecr_login; docker pull -q "$IMAGE" >/dev/null
+  snapshot pre-migrate
+  log "Applying migrations with $IMAGE"
+  app_run node backend/dist/scripts/migrate.js
+  app_run node backend/dist/scripts/verify-migrations.js
+}
+
+initialize_new() {
+  [[ $(table_count) == 0 ]] || die 'the database already has tables; nothing changed'
+  log 'Creating the base schema on the empty database'
+  docker run --rm --entrypoint cat "$IMAGE" /app/ddl/collaboratory-db-create.sql | pg psql -v ON_ERROR_STOP=1 -q
+  app_run node backend/dist/scripts/migrate.js
+  log 'New database initialized. No sample accounts were loaded.'
+}
+
+restore_new() {
+  local uri=$1 file=/var/tmp/arbor/restore.dump
+  [[ $(table_count) == 0 ]] || die 'the database already has tables; nothing restored'
+  install -d -m 0700 /var/tmp/arbor
+  # The dump holds member data: never leave it on disk, even when a step fails.
+  trap 'shred -u /var/tmp/arbor/restore.dump 2>/dev/null; rm -f /var/tmp/arbor/restore.dump /var/tmp/arbor/restore.list' EXIT
+  log "Downloading $uri"
+  aws s3 cp --only-show-errors "$uri" "$file"
+  log 'Restoring into the empty database'
+  # A dump made with -n public leaves out extensions; the booking overlap rules need btree_gist.
+  pg psql -v ON_ERROR_STOP=1 -qc 'CREATE EXTENSION IF NOT EXISTS btree_gist' </dev/null
+  # Every new database already has the public schema (owned by the database
+  # owner on RDS), so leave out the dump's own CREATE/COMMENT for it. One
+  # transaction: a failed restore leaves the database empty, ready to retry.
+  # shellcheck disable=SC2016  # $PGDATABASE expands inside the container, not here
+  pg sh -c 'pg_restore --list /work/restore.dump |
+      grep -vE "^[0-9]+; [0-9]+ [0-9]+ (SCHEMA - public|COMMENT - SCHEMA public) " > /work/restore.list &&
+    pg_restore --use-list=/work/restore.list --no-owner --no-privileges --exit-on-error --single-transaction \
+      -d "$PGDATABASE" /work/restore.dump'
+  app_run node backend/dist/scripts/migrate.js
+  log 'Restore finished. Check the records before inviting members.'
+}
+
+install_service() {
+  cat > /etc/systemd/system/arbor.service <<UNIT
+[Unit]
+Description=ARBOR web application
+After=docker.service network-online.target
+Requires=docker.service
+[Service]
+ExecStartPre=/usr/local/bin/arbor render-env
+ExecStartPre=-/usr/bin/docker rm -f arbor
+ExecStart=/usr/bin/docker run --name arbor --rm --env-file $APP_ENV -v $SECRETS_DIR:/run/arbor:ro -p 8080:8080 \\
+  --log-driver awslogs --log-opt awslogs-region=$AWS_REGION --log-opt awslogs-group=$LOG_GROUP \\
+  --log-opt awslogs-stream=app-%H --stop-timeout 20 $IMAGE
+ExecStop=/usr/bin/docker stop arbor
+Restart=always
+RestartSec=5
+[Install]
+WantedBy=multi-user.target
+UNIT
+  systemctl daemon-reload
+}
+
+wait_healthy() {
+
+  for _ in $(seq 1 60); do
+    curl -fsS -m 3 http://127.0.0.1:8080/api/health >/dev/null 2>&1 && { log 'Health check passed'; return 0; }
+    sleep 3
+  done
+  journalctl -u arbor -n 40 --no-pager >&2 || true
+  return 1
+}
+
+bootstrap() { # first boot of every instance (called from user-data)
+  need_root
+  render_env
+  ecr_login
+  docker pull -q "$IMAGE" >/dev/null
+  docker pull -q "$PG_IMAGE" >/dev/null
+  if [[ $(table_count) == 0 ]]; then
+    case "$DATABASE_SETUP" in
+      new) initialize_new ;;
+      restore) [[ -n ${RESTORE_DUMP_URI:-} ]] || die 'DatabaseSetup is restore but no dump key was given'; restore_new "$RESTORE_DUMP_URI" ;;
+      *) die "unknown DatabaseSetup $DATABASE_SETUP" ;;
+    esac
+  fi
+  # Never start new code on a schema that is missing its migrations: fail the
+  # rollout instead, and CloudFormation keeps the previous instance.
+  app_run node backend/dist/scripts/verify-migrations.js ||
+    die "the database is unreachable (see the error above) or this release has migrations that are not applied yet; for migrations run 'sudo arbor migrate $IMAGE_TAG' on the running instance first"
+  install_service
+  systemctl enable --now arbor
+  wait_healthy
+}
+
+case "${1:-help}" in
+  render-env) render_env ;;
+  bootstrap) bootstrap ;;
+  migrate) need_root; [[ -n ${2:-} ]] && ARBOR_IMAGE_TAG_OVERRIDE=$2; IMAGE="$IMAGE_REPO:${ARBOR_IMAGE_TAG_OVERRIDE:-$IMAGE_TAG}"; migrate ;;
+  check-migrations) # exit 0 when every migration in that release is already applied
+    need_root; [[ -n ${2:-} ]] && ARBOR_IMAGE_TAG_OVERRIDE=$2; IMAGE="$IMAGE_REPO:${ARBOR_IMAGE_TAG_OVERRIDE:-$IMAGE_TAG}"
+    render_env; ecr_login; docker pull -q "$IMAGE" >/dev/null; app_run node backend/dist/scripts/verify-migrations.js ;;
+  backup|snapshot) need_root; snapshot manual ;;
+  promote-owner)
+    need_root; [[ -n ${2:-} ]] || die 'usage: arbor promote-owner EMAIL'
+    docker run --rm --entrypoint cat "$IMAGE" /app/ops/first-admin.sql | pg psql -v ON_ERROR_STOP=1 -v owner_email="$2" ;;
+  psql) need_root; shift; pg psql "$@" ;;
+  status) systemctl --no-pager status arbor | head -12; curl -fsS -m 3 http://127.0.0.1:8080/api/health; echo; echo "Image: $IMAGE" ;;
+  logs) journalctl -u arbor -n "${2:-100}" --no-pager; echo "That's the service's own start and stop messages. The app's output (errors, email, payments) is in CloudWatch log group $LOG_GROUP; from your computer: npm run aws -- server logs" ;;
+  restart) need_root; systemctl restart arbor && wait_healthy ;;
+  *) cat <<'HELP'
+Usage: sudo arbor COMMAND
+  status                 service state, health and running image
+  logs [N]               last N lines of app logs (all logs are in CloudWatch)
+  restart                restart the app and wait for its health check
+  migrate [IMAGE_TAG]    snapshot the database, then apply migrations from that release
+  check-migrations [TAG] exit 0 if that release's migrations are all applied
+  backup                 take a manual RDS snapshot and wait for it
+  promote-owner EMAIL    make the first confirmed account an administrator
+  psql [ARGS]            open psql on the database (verified TLS)
+HELP
+  ;;
+esac

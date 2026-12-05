@@ -1,4 +1,5 @@
 import {fireEvent,screen} from '@testing-library/react';
+import {calendarDayName,clickCalendarDay} from '../../src/testing/calendar';
 
 type Scope = {queryByRole:typeof screen.queryByRole;getByRole:typeof screen.getByRole;getByLabelText:typeof screen.getByLabelText};
 
@@ -8,8 +9,6 @@ type Scope = {queryByRole:typeof screen.queryByRole;getByRole:typeof screen.getB
  * it, then types the start's local HH:MM into the "Start time" input.
  */
 export const pickStart=(scope:Scope,start:Date)=>{
-  const name=start.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'});
-  for(let i=0;i<12 && !scope.queryByRole('button',{name,exact:true});i++) fireEvent.click(scope.getByRole('button',{name:'Next month'}));
-  fireEvent.click(scope.getByRole('button',{name,exact:true}));
+  clickCalendarDay(scope,calendarDayName(start));
   fireEvent.change(scope.getByLabelText('Start time'),{target:{value:`${String(start.getHours()).padStart(2,"0")}:${String(start.getMinutes()).padStart(2,"0")}`}});
 };

@@ -36,7 +36,9 @@ COPY --from=backend-build /app/backend/dist ./backend/dist
 COPY --from=frontend-build /app/frontend/dist ./frontend/dist
 COPY database ./database
 COPY ddl/collaboratory-db-create.sql ./ddl/collaboratory-db-create.sql
-RUN chmod -R a+rX /app/backend/dist /app/frontend/dist /app/database /app/ddl
+# Operator tooling for the AWS host (installed from the image; not run by the app).
+COPY deploy/aws/host/arbor docs/hosting/first-admin.sql ./ops/
+RUN chmod -R a+rX /app/backend/dist /app/frontend/dist /app/database /app/ddl /app/ops
 RUN mkdir -p /app/.local && chown node:node /app/.local && chmod 700 /app/.local
 USER node
 EXPOSE 8080

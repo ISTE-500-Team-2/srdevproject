@@ -33,5 +33,7 @@ export default defineConfig({
   },
   test: {
     setupFiles: ['./src/test-setup.ts'],
+    // Room for the 5-second waits in test-setup.ts on a loaded machine.
+    testTimeout: 15000,
   },
 });

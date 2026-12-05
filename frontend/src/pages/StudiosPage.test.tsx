@@ -386,6 +386,8 @@ test("a failed first load says so and retries on its own, without a refresh butt
   expect(screen.getByRole("status").textContent).toBe("Loading studios…");
   await screen.findByText(/Couldn’t load studios: Server unavailable\./);
   expect(screen.queryByRole("button", { name: /refresh|retry/i })).toBeNull();
+  // Let the page finish its effects (its focus listener) before the window regains focus.
+  await act(async () => {});
   fail = false;
   act(() => {
     window.dispatchEvent(new Event("focus"));

@@ -1,0 +1,158 @@
+(footprint "LED_WS2812B_2020"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(descr "Worldsemi WS2812B-2020-V6 addressable RGB LED, 2.2 x 2.0 mm; land per datasheet p.2; JLC/EasyEDA orientation (pin 1 DO top-left). Pin 1 DO, 2 GND, 3 DI, 4 VDD.")
+	(tags "WS2812B 2020 addressable LED")
+	(property "Reference" "REF**"
+		(at 0 -1.75 0)
+		(layer "F.SilkS")
+		(uuid "693e821f-e83e-4fc3-b0b5-f2fccccab0ac")
+		(effects
+			(font
+				(size 0.8 0.8)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "LED_WS2812B_2020"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "83240641-4b74-4e25-98e0-f9321ebc6e7a")
+		(effects
+			(font
+				(size 0.5 0.5)
+				(thickness 0.08)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "27995988-6522-4b0c-9dbd-a37cb64b54e9")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "52651060-7318-4ff1-80fd-60e31d661d3b")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(attr smd)
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start -0.45 -1.02)
+		(end 0.45 -1.02)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "2e686fc1-b7b7-435f-b9eb-5e8c4d314c9f")
+	)
+	(fp_line
+		(start -0.45 1.02)
+		(end 0.45 1.02)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "7593434a-9366-425d-a63c-86df0c7c5d31")
+	)
+	(fp_circle
+		(center -1.45 -1.05)
+		(end -1.38 -1.05)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(fill yes)
+		(layer "F.SilkS")
+		(uuid "139829b5-f3b6-487e-9e16-76c5796d16da")
+	)
+	(fp_rect
+		(start -1.5 -1.15)
+		(end 1.5 1.15)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.CrtYd")
+		(uuid "1cf123c5-dd7b-4d76-b0a3-201895540abd")
+	)
+	(fp_line
+		(start -0.6 -1)
+		(end -0.6 1)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "c6871118-a68d-4072-a719-5e6b85d5844e")
+	)
+	(fp_rect
+		(start -1.1 -1)
+		(end 1.1 1)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.Fab")
+		(uuid "5f826d6a-c8aa-4995-ac4f-c7c3847f746a")
+	)
+	(pad "1" smd roundrect
+		(at -0.915 -0.55)
+		(size 0.7 0.7)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.1)
+		(uuid "da66fdc0-c5b6-47d7-9e9c-b6e813b083a5")
+	)
+	(pad "2" smd roundrect
+		(at -0.915 0.55)
+		(size 0.7 0.7)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.1)
+		(uuid "ca26a6f0-0078-4472-b6ce-05e9be8aedb4")
+	)
+	(pad "3" smd roundrect
+		(at 0.915 0.55)
+		(size 0.7 0.7)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.1)
+		(uuid "939ff939-af84-4a1a-a7a5-671d636b505b")
+	)
+	(pad "4" smd roundrect
+		(at 0.915 -0.55)
+		(size 0.7 0.7)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.1)
+		(uuid "67480ae3-a008-4456-bae3-fc6de906f66e")
+	)
+	(embedded_fonts no)
+	(model "${KIPRJMOD}/3dmodels/LED_WS2812B-2020-V6_2.2x2.0mm.step"
+		(offset
+			(xyz 0 0 0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+)

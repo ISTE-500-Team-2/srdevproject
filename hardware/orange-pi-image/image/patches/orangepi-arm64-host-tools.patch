@@ -1,0 +1,6 @@
+diff --git a/external/config/sources/families/sun60iw2.conf b/external/config/sources/families/sun60iw2.conf
+--- a/external/config/sources/families/sun60iw2.conf
++++ b/external/config/sources/families/sun60iw2.conf
+@@ -161 +161 @@
+-	if [[ ${BRANCH} =~ legacy|current && $(dpkg --print-architecture) == amd64 ]]; then
++	if [[ ${BRANCH} =~ legacy|current && $(dpkg --print-architecture) =~ amd64|arm64 ]]; then

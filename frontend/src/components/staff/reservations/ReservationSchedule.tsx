@@ -207,7 +207,7 @@ export function ReservationSchedule({
         )
       ) : null}
       <div className="today-panel-foot res-schedule__foot">
-        <span>Studio and room bookings are managed in Studios.</span>
+        <span>Studio rentals are managed in Studios. Room bookings are under List.</span>
         <Link className="today-link" to="/admin/studios">
           Open Studios
           <ChevronRight aria-hidden="true" />

@@ -47,6 +47,8 @@ existing [architecture guide](MVC.md) covers the broader structure, and
 
 ## Verification
 
+`npm run verify` at the repository root runs all of the checks below, including the
+integration tests against a throwaway database (see [Get Started](GET-STARTED.md#4-check-your-work)).
 Backend and frontend `npm run check` run their unit checks/builds;
 `npm run test:integration` exercises real PostgreSQL workflows with isolated test
 databases. Deployment and reader regression commands are recorded in

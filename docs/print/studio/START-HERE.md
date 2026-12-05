@@ -1,0 +1,173 @@
+# ARBOR: Start Here
+
+ARBOR is your studio's member website and staff workspace. Members see your memberships and day passes (bought at the front desk; see the limits below), sign waivers, book equipment, rooms and studios, and sign up for classes. Staff manage members, plans, payments, training and check-ins, and every staff change is logged.
+
+## What's in this folder
+
+| Document | For | What it covers |
+|---|---|---|
+| **1 Start Here** (this guide) | You | What you're getting, what to decide, what to do in what order, costs and limits |
+| **2 Setting Up ARBOR on AWS** | Whoever sets up the website | Putting ARBOR on your own Amazon Web Services account, releasing updates, backups and recovery |
+| **3 ARBOR Database Overview** | You and whoever runs the website | What information ARBOR keeps and how it's protected |
+| **4 ARBOR Hardware Guide** | Whoever sets up the card readers | Setting up the gateway and the reader we give you, adding more readers, and fixing reader problems |
+| **5 Obsidian Board** (folder) | Whoever orders Obsidian boards | Our own reader circuit board: ordering instructions, design report, schematic, assembly drawing and a picture of the board. The hardware guide, section 10, explains how to order and set it up |
+| **{{package}}** | Whoever sets up the website and card readers | The complete ARBOR source code, version **{{version}}**, including the card reader software |
+
+Your technical contact can check the source code file arrived undamaged with this checksum:
+
+`{{sha256}}`
+
+## Where ARBOR runs today
+
+While we built and tested ARBOR, a demonstration copy ran on a server at RIT. It only ever held our test and demonstration accounts, so there's nothing to copy across: your site starts fresh, and members and staff sign up on it once it's ready. That server is ours and shuts down on **December 12, 2026**. Your site doesn't depend on it, so you can set it up whenever you're ready. We planned from the start to run ARBOR on your own Amazon Web Services (AWS) account, and document 2 explains how to set it up there.
+
+Along with this folder (the guides and the source code), we give you one finished card reader and the gateway computer it works with, an Orange Pi with a blank memory card. Your technical contact sets them up and connects them to your site (see *Card readers* below).
+
+## Who should do the setup
+
+We recommend having an **AI coding agent** do the setup (for example Claude Code), run by someone comfortable typing commands and using the AWS console. We built the setup for this: the agent runs the technical steps and stops whenever a person has to act or decide. A technician can follow the manual steps in document 2 instead.
+
+Either way, you own every account, and nobody needs your own passwords. Document 2 explains how to give limited access instead.
+
+## What you need to do
+
+### Setting up the website
+
+1. **Name who will look after the website.** This is a technician, or someone comfortable running an AI coding agent for you. They do the setup, the monthly updates, any card readers, and anything that breaks, so budget for their time or the agent's subscription. Passwords and keys never go by email or chat.
+2. **Open the AWS account** (20 minutes, then a day or two of waiting). At aws.amazon.com, open a new account for the studio, used only for ARBOR. You'll need a credit or debit card and a phone. Choose the **paid plan**: the free plan closes the account after six months. Turn on two-step sign-in (AWS calls it MFA) and set a monthly budget alert of about $75. Do this a few days before setup starts, because AWS sometimes takes a day or two to unlock a new account for building websites.
+3. **Give the setup person an administrator sign-in** (10 minutes). Make one for whoever does the setup (document 2, section 4); don't share your own.
+   - Keep it, with two-step sign-in on, for as long as that person looks after the website. They need it to make a new key for each monthly update and when an alarm arrives. With an AI agent, they also use it to give the agent limited access, practice a backup restore and delete the test setup.
+   - When they stop looking after the website, delete it. If you have card readers, also have them pass the gateway's sign-in details and the private copy of its setup to the next contact, privately, and have the next contact remove the old SSH key from the gateway. If you delete it earlier, you'll have to sign in to AWS yourself and make them a new one each time (document 2, section 4).
+   - When setup finishes, delete the agent's access key (document 2, section 2).
+4. **Choose the email addresses.** Choose the address emails come from; someone at the studio needs to read that mailbox. Use an address at a domain you own, and have the login for wherever that domain's settings (DNS) are managed. With a Yahoo or Gmail address, Brevo has to send from an address of its own on your behalf, and more messages land in spam. Also choose an address for outage alarms. Also give your technical contact the email address and phone number members should use to reach the studio (shown on each member's profile page). Confirm the name emails come from (filled in as The Crafty Studio) and the postal address printed at the foot of every email (filled in as 1449 Wiseburg Road, White Hall, Maryland 21161).
+5. **Choose the web address.** Either a new address on your own domain (such as arbor.yourstudio.com), which needs the same DNS login, or, to start with, the address AWS provides. Changing it later means updating the email and reader settings too.
+6. **List your rooms.** Give your technical contact each room's name, where it is, and how many people it holds; they add them, because there's no screen for adding rooms. Studios are a fixed list of eight; adding or renaming one is also their job.
+7. **Open an email account** with **Brevo** (30 minutes). It's free for up to 300 emails a day. New members confirm their email address before they can sign in, so sign-up doesn't work until email does. Open it together with your technical contact, or let them sign in at your computer, so they can finish document 2, section 9.
+8. **Do one complete test setup first** (an afternoon). Check that a sign-up email arrives and practice restoring a backup, then delete the test and set up the real site (document 2, section 16). Deleting the test removes its email settings and keys, so the real site's email is set up again (document 2, section 9) before anyone can confirm an account.
+
+### Once the website is up
+
+1. **Confirm the alarm emails** (5 minutes). Click **Confirm subscription** in the email AWS sends to the alarm address; do it within 48 hours, because the link expires and no outage alarms arrive until you do. If you miss it, ask whoever set the site up to send it again (document 2, section 2). Keep the settings file whoever set it up hands you (`.local/aws/settings.json`, document 2, section 2). It records the choices made for your site, such as its web address and email addresses, and holds no passwords or keys.
+2. **Get your administrator account.** Once email works, sign up on the new site; whoever set it up makes your account the administrator. Sign out and back in.
+3. **Give your staff their roles** (10 minutes). Each person signs up and confirms their email first. Then in the staff workspace go to **Members**, open them, next to **Roles** choose **Change**, select their roles and the primary one, give a reason and choose **Save roles**.
+   - Front-desk workers get **Staff**. Staff can change plans and prices under **Billing → Plans**, each certification's training fee and requirements under **Certifications & waivers → Certifications**, and can revoke a member's training, so give it only to people you trust with prices.
+   - Only an **Administrator** can:
+     - change anyone's roles;
+     - change studio rates and policies;
+     - take unsafe equipment out of service;
+     - add or edit machines, or hide one from members without removing it;
+     - publish waivers and the terms of service;
+     - send password-reset emails and service notices;
+     - sell to, check in, enroll or revoke a card for, or change anything on a Staff or Administrator account;
+     - add, set up or switch back on a card reader (staff can enroll cards and switch a reader off).
+
+     Give that role to anyone besides you who should do those. Staff and Administrator accounts see only the staff schedule under **Classes**, so anyone with those roles who wants to take a class needs a separate member account.
+   - Teachers get **Instructor**. An account with that role can't book machines, rooms or studios, so a teacher who also books needs a separate member account. The same block applies in the staff workspace: an account with Instructor can't make, move or cancel members' bookings, even if it's also Staff or Administrator. So a front-desk worker who also teaches needs two accounts with different email addresses, one with Staff and one with Instructor. Don't add it to your own administrator account (you can't change your own roles anyway). If you teach yourself, sign up a second account with a different email address and give it the Instructor role. Pick it as the instructor when you schedule; you can still record attendance from your administrator account.
+4. **Plan for an emergency.** Decide who can approve and carry out an emergency restore of the website. A restore needs administrator access in AWS, so make sure that person can get it quickly and knows where the source package and settings file are kept. A release is one version of ARBOR, delivered as a source package like the one in this folder. An older backup can only be restored with the release it was taken under, so keep the source package of every release whose backups you keep.
+
+### Before inviting members
+
+1. **Review the starting values** (an afternoon). Check the prices, plans, policies and waiver wording in the staff workspace: **Billing → Plans** for plans and prices, **Certifications & waivers** for waivers and training, and **Classes**, **Equipment** and **Studios** for what can be booked. They're values we used during the project, such as a Monthly membership at $95 and a Day pass at $25, and only you can approve them. If a card reader will sit at a machine, keep that machine, and tell your technical contact so they assign the reader to it when they add it, then test it with a member who has a current booking on that machine. Under **Equipment**, remove every machine you don't have (open it, **Edit equipment**, **Remove equipment**, after cancelling or moving its upcoming bookings under **Reservations**), and check the names, locations, rates and training requirements of the ones you keep. Taking a machine out of service later doesn't cancel its bookings either: check **Reservations** for upcoming ones on it, cancel or move them, and tell those members.
+2. **Replace the terms of service and review the equipment waiver** (an hour, plus your lawyer). Every member has to sign the terms before they can check in, get a day pass, or book a machine marked as needing a waiver (for those, both signatures have to stay valid through the booking), and they're already switched on. The terms still have a note to have a lawyer review them, a contact address to check, and wording about automatic card renewal, which doesn't apply because ARBOR doesn't take card payments.
+   - Tell your lawyer first: the wording has to be plain text of no more than 16,000 characters (the current terms are about 10,300).
+   - Under **Certifications & waivers → Waivers & policies**, choose **Publish new version** on the terms of service and put in your wording.
+   - Check **New version** and **Takes effect** (tomorrow morning unless you change it), fill in **Approval reference** and **Reason for the change log**, and select **Publish version**. Members who signed the old one are asked to sign the new one.
+   - The Specialized Equipment waiver (your Word file, also in the source package as `docs/assets/Waiver Language2.docx`) also has a note in section 9 to have a lawyer review it, and the same 16,000-character plain-text limit. Have your lawyer review it too; you load it in the next step.
+   - Don't invite members until your version has taken effect, and check that a test member sees the new wording.
+3. **Make things bookable** (an hour):
+   - **Studios:** set and confirm each one's rate and cancellation policy under **Studios**. Only members with an active monthly membership can rent one. To test a rental, use a test member who has signed the current terms and been given a monthly membership that has already started; on the real site, cancel the test hold afterwards.
+   - **Equipment waiver:** the site starts without one, and the lathes and CNCs can't be booked without one. Under **Waivers & policies**, choose **New waiver**, then **Upload document**, and load your lawyer-reviewed Specialized Equipment waiver (starting from your Word file, also in the source package as `docs/assets/Waiver Language2.docx`, with the review note in section 9 removed). Check the wording it reads in, name it (for example *Specialized Equipment*), set **Required for** to **Equipment marked as requiring a waiver**, check **New version** and **Takes effect**, fill in **Approval reference** and **Reason for the change log**, and select **Publish version**.
+   - **Training:** the lathes and CNCs also need training recorded on each member's record (see *At the front desk*).
+   - **Check it:** once both waivers have taken effect, sign in as a test member and sign both. Then give that member a membership or day pass covering the booking (see *At the front desk*), record their training, and check they can book a machine.
+4. **To offer classes** (an hour). Classes start out as descriptions only.
+   - For certification training, first check **One-time training fee ($)** for each certification under **Certifications & waivers → Certifications**: each starts at $20, so change it to your price (0 for free training). If it's left blank, first-time members can't enroll. Schedule at least the certification's required training time.
+   - Have your rooms added and your teachers given the Instructor role, then schedule real sessions under **Classes** and try enrolling with a member account before you advertise dates.
+   - A member can only enroll with a membership or day pass that covers the class time, on top of any class fee. So when you advertise, tell class-only visitors to create and confirm an account and sign the current terms first; staff then sell them a day pass for the class date, and they register before the session starts.
+   - ARBOR charges a fee only for certification training; collect and track any workshop fee yourself.
+5. **If members under 18 will use the studio** (15 minutes). Each needs their own account (with an email address different from the adult's) and a sponsoring adult linked to it. Have staff try it once before opening.
+   - **Changing sponsors:** a minor's bookings and class registrations stay tied to the sponsor recorded when they were made. So before changing a sponsor, check the minor's upcoming bookings and registrations. After changing the sponsor, cancel and rebook those reservations, or withdraw and re-enroll in those classes (check availability and refund terms before giving up a place). For a rental already paid or a class already underway, ask your technical contact before changing the sponsor. To change it, check the minor out first, then on their member record choose **Change** next to **Sponsoring adult** and save the new sponsor. Check the new adult in before checking the minor back in.
+   - **The minor's own access:** the minor also needs their own membership or day pass and their own signature on the current terms.
+   - **Dates of birth:** ARBOR applies these rules when a member's date of birth shows they're under 18.
+   - **Linking:** either the adult sends a request from their own profile, entering the minor's account email and date of birth, and the minor accepts it on their home page after signing in; or staff open the minor under **Members**, choose **Link one** next to **Sponsoring adult**, pick the **Adult account**, confirm in person that the adult agrees, enter a reason and choose **Save sponsoring adult**.
+   - **Classes:** for the minor to enroll, the adult needs an active account.
+   - **Visits and bookings:** for check-in and machine, room or studio bookings, the adult also needs a current membership or day pass and the current terms signed, has to check in first, and has to stay in the same building. Checking the adult out also checks out the minors with them.
+
+### Card readers (optional)
+
+Card readers are optional. Staff can always check members in at the desk (see *At the front desk*), so you can open without them and add them whenever you like.
+
+A member taps their card on a reader, and it lights up to say whether they're allowed in. Readers talk to the website through a gateway, a small Orange Pi computer that stays on all the time. We give you one finished reader and the gateway. Your technical contact sets up the gateway, then adds the reader, by following document 4, the hardware guide (sections 6 and 7). For more readers, they buy the parts (section 2) and build them the same way. An AI coding agent can do most of the computer work, with someone on hand to plug things in and use your router's settings. A reader can be built on an ESP32 board, or on the Obsidian board, a circuit board we designed for ARBOR (section 10 of the same guide; its documents are in folder 5).
+
+Decide where each reader goes. A reader can check members in at the entrance, or sit at one machine, room or rented studio. At a machine or room, it shows green only for a member with a booking there at that time; at a studio, only for the member with a current paid rental of it. You choose where when the reader is added in the website. Then have these ready:
+
+- Wi-Fi where the readers go: 2.4 GHz with a password and internet access (a 5 GHz-only network, a guest network with a sign-in page, or one that asks for a username won't work). The readers and gateway must be on the same network and able to reach each other: ask whoever set up your Wi-Fi to let devices on it see each other;
+- the login to your router, to give the gateway and each reader a fixed address;
+- a power outlet near the gateway, and an Ethernet port there (or good Wi-Fi);
+- a screen with an HDMI cable and a USB keyboard for the gateway's first start;
+- a power outlet near each reader, with a USB charger, and good Wi-Fi where the reader will be mounted;
+- an Administrator signed in to the website while readers are added (you, or your technical contact's own account with that role), and a member with a current membership or day pass, the current terms signed and a card, for the test taps;
+- cards or fobs for members (any standard NFC key card or fob, such as MIFARE or NTAG).
+
+You'll type the Wi-Fi password into the setup yourself; nobody needs it in a message.
+
+When a reader is working, have your technical contact show you an allowed tap, a refused tap, and the reader recovering after being unplugged. Have them keep a private copy of the gateway's setup (its reader folders, keys and service files) where they can reach it if the gateway ever fails.
+
+## At the front desk
+
+ARBOR doesn't take card payments in this version, so staff take payments at the desk and record them:
+
+- **Accounts:** every customer needs their own account first: they sign up on the website with their own email address (sign-up asks for their date of birth and a phone number) and confirm it by opening the confirmation email within 24 hours and entering the password they chose. Until then they don't appear under **Members**. Ask each new member to check their date of birth before submitting: once it's on file, neither they nor staff can change it, and a wrong one switches the under-18 rules on or off. If one is wrong, ask your technical contact to correct it (document 2, section 7). Staff can't create an account for someone, and two people (a parent and a child, for example) can't share one email address.
+- **Memberships and day passes:** the member signs the current terms of service in their own account first; ARBOR won't issue a day pass until they have, and a membership sold before they sign won't let them check in. Then open the member under **Members**, choose **Sell or record a payment**, pick the **Access plan** and the start time or pass date, and wait for the member's price to show before taking the money. Enter the payment method and a reason, and choose **Record payment and issue access**. A membership sold this way doesn't renew by itself; when it's about to end, the member's record offers **Renew**.
+- **Studio rentals:** each rental lasts one calendar month, and the member's monthly membership has to be active when they place the hold. They give staff the booking reference shown under **Your rentals**. A rental the member chooses to pay for at the front desk is held for 30 minutes. So in practice a studio can only be booked while the member is at the desk, or paying staff some other way within those 30 minutes. Check the time left on the hold before taking the money, then record it under **Studios** (**Record payment**, with the receipt number) before the hold ends. If the hold lapses after you've taken payment, use that receipt only if the member books the same rental again at the same price; otherwise give the money back. Once it lapses the payment can't be recorded, so check the studio is still free and have the member book again.
+- **Machine bookings and training classes** with a fee are confirmed straight away and show as **Pending** under **Billing → Payments**. Decide when staff collect the fee: a confirmed booking or enrollment can still be unpaid. Take the money at the desk, then on the payment's row choose **Update**, set **New status** to **Paid at the desk**, fill in the method and reason, and choose **Save**.
+- **Cancelling a class session:** if the studio cancels a session, first open its **Roster** under **Classes** and note whom to contact. Then open the session's menu (the three dots), choose **Cancel class…** (only possible before its start time), enter a reason, and press and hold **Hold to cancel class**. ARBOR doesn't email anyone, so contact everyone on the roster yourself and refund any fees already paid. If the start time has passed, contact the roster yourself, mark unpaid fees **Void (no longer owed)** under **Billing → Payments**, and record any refunds there.
+- **Training:** the lathes and CNCs also need training on each member's record. An administrator records it under **Certifications & waivers → Certifications → Member training records**; someone with the Instructor role does the same from **Manage training records** on their own Certifications & waivers page. The Staff role alone can't record training, and nobody can record their own.
+  - When a training class runs, its instructor or an administrator records attendance once it has started. Attendance doesn't put the training on the member's record.
+  - After the class, open **Member training records** and, for each person who attended, choose **Record training** (or **Renew** for a current record, **Record new training** for a lapsed one).
+  - If you require the training fee to be paid first, check **Billing → Payments** before approving: approval goes through even with the fee unpaid, which leaves the balance due.
+  - Under **Training source** choose **Equipment training** or **External training verified in person**, and enter the actual training date and time, the completed minutes (at least the certification's required minutes), a verification reference and a reason, confirm you ran or checked it in person, and choose **Approve training**.
+- **Opening hours:** ARBOR doesn't know your opening hours or closed days: members can book a machine or room for any hour of any day, for up to 24 hours. Put your hours in your terms of service and tell members; staff cancel out-of-hours bookings under **Reservations**.
+- **Cancellations:**
+  - **Classes:** members can withdraw until the class starts. An unpaid class fee is then dropped; a paid one stays, so if your policy refunds it, give it back and mark it **Refunded at the desk** under **Billing → Payments**. A member with an unpaid training fee can't register for another class for that certification, so after a no-show mark the fee **Void (no longer owed)**.
+  - **Machines and rooms:** members can cancel online up to 24 hours ahead; after that, staff cancel under **Reservations** while the booking is still active. Room bookings are under **List** there (or search the member's name); the opening schedule shows machines only. Staff can also book a machine for a member (**New reservation**); a room booking can only be cancelled there, so to change one, cancel it and have the member book the new time.
+- **Refunds:** give money back the same way it was paid, after checking the original payment and receipt. **Refunded at the desk** is only for desk payments, with the original payment method kept.
+  - **Studio rentals:** the renter cancels it under **Studios → Your rentals**, or staff do it with **View as** on the member's record. A staff, instructor or administrator renter cancels from their own account. If the renter's account is restricted, ask your technical contact. Refund only the amount ARBOR shows: **Full refund before start** applies only before the start date, and **No refunds** returns nothing. Then choose **Record refund** under **Studios** and enter the refund reference.
+  - **Day passes cancelled by the member:** members can cancel a pass up to 3 days before its date. If they paid at the desk, ARBOR tells them to ask staff for the refund but doesn't record one: give the money back and mark the payment **Refunded at the desk**. The pass is already cancelled.
+  - **Other desk payments:** give the money back and mark the payment **Refunded at the desk** under **Billing → Payments**. Changing a payment doesn't change what it paid for, so if the booking or access is still active and should end, end it separately: cancel a booking under **Reservations**; for a membership or day pass, open the member under **Members**, choose **Change membership access** (or **Change status** on a day pass) and select **End access now**.
+- **Cards:** under **Reader access → Member cards**, find the member and choose a reader marked **Online** in the **Reader** list, at a quiet moment (while the scan runs, up to 2 minutes, that reader doesn't let other members in). Offline readers can't be chosen; plug one in if none is online. Select **Start card scan**, tap the card, fill in **Card label** and **Assignment reason**, and select **Assign card** before the scan expires.
+- **Lost cards:** under **Reader access → Member cards**, find the card, select **Revoke** followed by its label, enter a reason (such as *Card reported lost*) and confirm; then enroll a replacement for the same member.
+- **Check-in:** without card readers, or whenever a reader is down, staff check members in themselves. Open the member under **Members** and choose **Check in**. The same rules apply as at a reader: an active account, a membership or day pass valid now, and the current terms signed. That includes staff, teachers and you: before any of you check in or tap a card, sign the terms and have an administrator give your account a membership (choose **Waived (zero amount)** if you don't charge staff). Plan what staff do if the website itself is down.
+- **Check-out:** a tap at an entrance reader starts a visit but never ends it, so even with readers, members check out on their home page when they leave, or staff use **Check out** on their member record.
+
+## What it costs
+
+About **$55 a month** at Amazon's current prices with the recommended setup, plus a few cents for each update. Check Amazon's pricing calculator before you commit; the budget alert (*Setting up the website*, step 2) will warn you early, but it only emails you and doesn't stop charges.
+
+- **Optional:** a second standby copy of the database adds about $14 a month. It takes over if the main database fails; the website itself still runs on one server, so it can be offline for a few minutes while AWS replaces it.
+- **Not included:** your technical contact or AI agent, backups kept from before updates or made by hand (up to about $2 a month each until someone deletes them), the test setup (a few dollars) and any domain registration.
+- **Before February 28, 2029:** the database software has to be moved to a newer version (a developer's job, document 2, section 14), or AWS starts charging about $146 a month more for it (about $292 with the standby copy).
+
+## Keeping it running
+
+| If | What happens |
+|---|---|
+| The web server fails | AWS replaces it automatically |
+| An update causes a problem | Your technical contact can switch back to the previous release with one command. Database changes from the update stay applied; if recovery also needs a database restore, agree first how to handle bookings and payments made after that backup |
+| Records are lost or damaged | The database is backed up every day, and you can restore it to any minute in the last 14 days. A backup is also taken before every update that changes the database |
+| Something stops working, or an alarm email arrives | Your technical contact checks the site (document 2, section 15), with their administrator sign-in or a new access key for the agent. Our team isn't on call after the handoff, so name your own technical contact (a person, or someone who runs an AI agent for you) before you launch |
+| A reader blinks yellow or stops reading | First check the gateway (the small Orange Pi computer, which has to stay on all the time) is plugged in and the studio Wi-Fi is working. Then unplug the reader for 5 seconds. If that doesn't fix it, your technical contact follows the troubleshooting section of the hardware guide (document 4, section 9). Readers refuse every card while the website or the studio's internet is down. If a reader or the gateway fails for good, the studio buys new parts (hardware guide, section 2) and your technical contact builds and sets up the replacement, while staff check members in at the desk |
+| You want a bug fixed, a feature added (such as online card payments), or ARBOR's own software brought up to date | That needs a developer you hire. The source package is everything they need. Monthly updates patch the server only, so plan a developer visit about once a year |
+| The **card key** is lost | Every card and reader has to be set up again. The card key is a secret stored in AWS that ties member cards and readers to ARBOR; database backups don't include it. At launch, have your technical contact save a copy in the studio's private recovery files, apart from the database backups, and keep it for as long as you keep backups. Removing the AWS setup deletes it immediately, so copy it first (document 2, section 16) |
+
+Document 2 covers each of these in detail.
+
+## Limits of this version
+
+- **Online card payments aren't part of this version.** Stripe stays switched off. Members pay at the front desk, and staff record each payment in ARBOR so their membership, booking or class shows as paid (see *At the front desk*).
+- **Card readers show the result with lights.** Steady red means ready, green means allowed, three red flashes mean refused, and blinking yellow means a fault.
+- **Waivers and certifications last one year.** The 365-day period is fixed in this version.
+- **Some booking and cancellation rules are fixed.** Members can cancel a day pass from their own account up to 3 days before its date, and a desk-issued membership before it starts (it then never starts) or while it's running (it then ends on its end date or 30 days after cancelling, whichever comes first); staff handle any refund separately. Classes hold at most 15 people. Machines and rooms are booked in whole hours. A machine needs 15 minutes between any two bookings, even by different members; a room needs 15 minutes between the same member's bookings. Make sure your terms of service don't promise anything different.
+
+## Version
+
+ARBOR **{{version}}**, built {{date}}.

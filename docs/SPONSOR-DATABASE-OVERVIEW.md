@@ -2,142 +2,142 @@
 
 **Prepared for:** The Collaboratory  
 **Prepared by:** Team ARBOR · RIT Senior Development Project  
-**Date:** November 18, 2026  
-**Status:** Sponsor review draft
+**Date:** November 28, 2026
 
-## 1. Purpose and business value
+## 1. What the database is for
 
-ARBOR's database provides the shared record system behind The Collaboratory's member website and staff workspace. It connects member accounts, memberships, payments, reservations, training, signed waivers, and access activity so staff can manage daily operations using related information in one application.
+ARBOR keeps its records in one database: member accounts, memberships and day passes, payments, reservations, training, signed waivers and card taps. Because these records are linked, staff see a member's whole history in one place.
 
-For example, a member's equipment reservation is connected to their account and the selected machine. The application checks the member's applicable membership or pass, required waiver, training, account restrictions, and reservation conditions before allowing the relevant booking or access action. These decisions use database records rather than relying on information entered in the browser alone.
+Before ARBOR approves a booking or a card tap, its server checks the rules for that booking or reader in the database: the member's account status, their membership or pass, and, where the machine or reader needs them, signed waivers and training. Machines check waivers only if they're marked as needing one, and booking a studio rental needs an active monthly membership but doesn't check waivers. A studio's reader needs a current membership or day pass, the signed terms, and a current paid rental for that studio.
 
-### What the database contributes
+The database also:
 
-- **Consistent member records:** Staff can connect a person's membership, booking, payment, and compliance history through a common account.
-- **Safer scheduling:** Database rules prevent overlapping active reservations for the same equipment or room, including requests submitted at the same time.
-- **Traceable decisions:** Staff changes and access activity create records that support follow-up, reporting, and review.
-- **Continuity:** Persistent storage and documented backup and recovery procedures support operation beyond the student project.
+- refuses two overlapping bookings for the same machine or room, even when both requests arrive at the same moment;
+- keeps a log of every staff change and every card tap, so you can look back at who did what;
+- is backed up every day on AWS. You still need to test a restore (section 4).
 
-### How it fits into ARBOR
+ARBOR uses **PostgreSQL 16**. On AWS it runs as an Amazon RDS database with encrypted storage, on a private network with no route to the internet. Only ARBOR's own server can connect to it, and that connection is encrypted, and ARBOR confirms it has reached the real database. ARBOR can also run on a single server, but that setup isn't covered here.
 
-**Member or staff browser → ARBOR application → PostgreSQL database**
-
-Authenticated reader requests also reach the application, which evaluates the relevant database records and records access activity. Within one configured application environment, website and reader routes use the same database connection pool. Physical reader operation requires separate site acceptance.
-
-The project uses **PostgreSQL 16**, a relational database that stores linked records in tables. The backend manages database access, permissions, and business rules. The sponsor hosting template keeps the database on a private container network and stores its data in a persistent Docker volume. Browsers communicate with the application through HTTPS. [1, 2]
+The card reader talks to the same ARBOR server as the website, so a tap is checked against the same records a staff member sees. Once a reader is set up at the studio, sign it off there on its own (section 8 of the hardware guide lists the checks).
 
 <!-- pagebreak -->
 
-## 2. Information stored and how it connects
+## 2. What it stores
 
-The original schema defines the core business records. Versioned migrations extend that foundation for the application's later workflows. Reviewing the original creation script alone does not describe the complete current design. [3, 4]
-
-| Information area | Representative tables | Purpose for The Collaboratory |
+| Area | What it holds | Main tables |
 | --- | --- | --- |
-| Member accounts and permissions | `user`, `role`, `user_role`, `permission`, `role_permission` | Connect identity and account status with the actions a person may perform. |
-| Memberships and day passes | `membership_tiers`, `user_membership`, `day_pass` | Define offers and record the access periods issued to each member. |
-| Payments and billing | `payment`, `app_membership_billing`, `app_membership_invoice` | Retain amounts, statuses, staff or provider references, and links to memberships or billing periods. |
-| Facilities and scheduling | `building`, `room`, `equipment`, `reservation`, `app_studio_rental` | Identify resources and connect members to equipment, room, and studio bookings. |
-| Waivers and signed copies | `waiver`, `user_waiver`, `app_signed_waiver_copy` | Preserve policy versions, signature records, and available signed-document copies. |
-| Certifications and training | `certifications`, `user_certifications`, `app_training_class`, `app_training_enrollment` | Record requirements, approvals, renewal dates, scheduled classes, and enrollment outcomes. |
-| Visits and reader activity | `check_in`, `app_facility_visit`, `app_access_reader`, `app_device_access_event` | Support check-in history, reader configuration, and access-decision review. |
-| Accountability and communications | `app_staff_audit`, `app_notification_outbox`, `app_migration` | Track changes, queued notifications, and the schema updates applied to an installation. |
+| Accounts and permissions | Who each person is, whether their account is active, and what their role lets them do | `user`, `role`, `user_role`, `permission`, `role_permission` |
+| Memberships and day passes | The plans you offer, and each member's membership or pass and its dates | `membership_tiers`, `user_membership`, `day_pass` |
+| Payments | Amounts, status, who took the payment, and which membership or billing period it was for | `payment`, `app_membership_billing`, `app_membership_invoice` |
+| Spaces and bookings | Buildings, rooms, studios and equipment, and every booking | `building`, `room`, `equipment`, `reservation`, `app_studio_rental` |
+| Waivers | Each version of a waiver, who signed which version, and a copy of what they signed | `waiver`, `user_waiver`, `app_signed_waiver_copy` |
+| Training | Certifications, who holds them and until when, classes and who enrolled | `certifications`, `user_certifications`, `app_training_class`, `app_training_enrollment` |
+| Visits and readers | Check-ins, the card readers and every decision a reader asked for | `check_in`, `app_facility_visit`, `app_access_reader`, `app_device_access_event` |
+| History and email | The staff change log, emails waiting to go out, and which database updates have been applied | `app_staff_audit`, `app_notification_outbox`, `app_migration` |
 
-### Main relationships
+### How the records connect
 
-One member can have multiple memberships, payments, reservations, signatures, and check-ins. A reservation links a member to an equipment item or room. A signed-waiver record links the member to a particular policy version. A certification assignment links the member to a training requirement; classes and enrollment records support the training workflow.
+![One account links to many memberships, payments, reservations, and waiver signatures.](assets/database-account-map.svg)
 
-Shared definitions, such as membership plans and certification types, are stored separately from individual member assignments. This reduces repeated data and supports consistent updates. Issued plans also retain snapshots so later pricing changes do not silently rewrite the terms recorded for an earlier issuance. Selected snapshots and document payloads use PostgreSQL's JSONB format alongside the relational tables. [3, 4]
+Each member account can have any number of memberships, payments, reservations and waiver signatures. A payment can point to the membership it paid for, a reservation points to a machine or room, and a waiver signature points to the exact version of the waiver that was signed. Members also have check-ins and certifications, and class enrollments record the training they've taken.
 
-Staff reports use these linked records to review memberships, payments, usage, and missing or expiring waivers and certifications. Reports reflect the data and filters available in the application; they depend on staff keeping source records accurate.
-
-<!-- pagebreak -->
-
-## 3. Reliability, security, and accountability
-
-### Preventing inconsistent records
-
-**Linked-record checks.** Primary keys identify records, and foreign keys connect them to valid related records. Unique constraints prevent duplicates where required, including case-insensitive account email addresses and repeated assignments of the same role to the same user.
-
-**Reservation protection.** PostgreSQL exclusion constraints reject overlapping pending or confirmed reservations for the same equipment or room. Valid-time checks reject an end time that is not after the start time. These protections apply at the database level, including when two booking requests arrive together.
-
-**Complete transactions.** Related writes commit together or roll back on failure. For example, membership issuance can save its entitlement, payment record, and audit information as one operation, avoiding a partially completed result.
-
-**Protection against retries and conflicting edits.** Request identifiers and stored payment-provider event identifiers help prevent duplicate processing. Revision fields let the application detect an outdated staff edit instead of silently overwriting a newer change. These controls apply to the workflows that implement them. [4, 5]
-
-### Protecting access and sensitive information
-
-The application checks authenticated identity, permissions, and record ownership. Members receive access to their own permitted records; staff functions require the applicable privileges. Authorization reloads role assignments from the database, so a role change does not depend solely on older sign-in claims. New account passwords are stored as bcrypt hashes. Queries use bound parameters in the reviewed database workflows. [5, 6]
-
-The sponsor hosting template does not publish the database port to the internet. Database and application secrets are supplied through protected configuration files. Backups contain sensitive member information and require restricted storage and access. Hosting configuration, backup encryption, and operating procedures must be verified on the sponsor's installation. [2]
-
-### Preserving a useful history
-
-Application audit entries record business actions, and database triggers capture change metadata on covered tables without copying credentials or full row payloads into those automatic entries. Audit-table triggers reject ordinary updates, deletions, and truncation. These controls support accountability; they do not prevent a privileged database operator from changing the database's protections.
-
-Waiver versions and member signatures are retained separately. A dedicated signed-copy table preserves available signing-time document payloads independently of notification cleanup. Earlier signatures without a stored copy require individual review; the existence of a signature row does not establish that its original document can be reconstructed. [4]
+Plans and certification types are defined once and shared. When a member gets a plan, ARBOR keeps a copy of its terms and price at that moment, so changing a price later doesn't change what an existing member agreed to.
 
 <!-- pagebreak -->
 
-## 4. Installation, maintenance, and data preservation
+## 3. Keeping records accurate and private
 
-### Controlled schema changes
+### Correct records
 
-Schema changes are delivered through versioned SQL migration files. The migration runner applies pending files in filename order, records a SHA-256 checksum for each file, and rejects changes to an already applied migration. A database lock prevents simultaneous migration runs, and the migration work runs in a transaction. This provides a repeatable record of an installation's schema history. [5]
+- Every record that points to another (a booking to a member, a payment to a membership) must point to one that exists.
+- An email address can belong to only one account, whatever its capitalization.
+- A booking's end has to be after its start, and two pending or confirmed bookings for the same machine or room can't overlap. The database enforces this itself, so it holds even when two people book at once.
+- Changes that belong together are saved together or not at all. Issuing a membership saves the membership, its payment and the log entry in one step, so you never end up with half of it.
+- If a payment provider sends the same event twice, or a staff member's screen is out of date when they save, ARBOR notices instead of recording it twice or overwriting someone else's newer change.
 
-The legacy creation scripts include destructive statements, and the insert script loads synthetic data. Existing installations must follow the documented migration or recovery path. A new sponsor installation starts without sample member and business records. [1, 2, 3]
+### Privacy and access
 
-### Backups and recovery
+Members can see their own records. Staff screens need the matching permission, and ARBOR rechecks a person's roles on every request, so removing a role takes effect right away. Passwords are scrambled one way (as bcrypt hashes) and never stored as readable text.
 
-The sponsor operations helper creates a PostgreSQL custom-format archive and checks that PostgreSQL can read its archive index. A persistent database volume protects records across ordinary container replacement, but it does not replace a backup.
+On AWS, database passwords and other keys are kept in AWS Secrets Manager, and the database, its backups and the stored keys are all encrypted. Backups hold members' personal details, so only the people who run the website should have access to them.
 
-The handoff procedure calls for private off-server backup copies, protected configuration and secret-file recovery copies, and a restore rehearsal into a separate empty installation. After restoration, the operator should verify linked member records, memberships, payment history, signatures and signed-copy retrieval, permissions, and migration history.
+### The change log
 
-The supplied backup command is manual. Automated scheduling, monitoring, retention, and recovery targets must be assigned and verified before routine operation. The sponsor should agree how much recent data may be lost and how quickly service must be restored; this document does not claim those targets have been established. [2]
+ARBOR logs staff actions. The database also records which tables changed and when, without copying passwords or whole records into the log. Normal use can't edit or delete log entries. An account with full control of the database could still turn that protection off. On AWS, ARBOR's own database account is one of those, so the log guards against mistakes, not against someone who controls the server.
 
-### Keeping environments separate
-
-Local demos, shared school deployments, and the eventual sponsor installation are separate environments. Earlier project inventories identified different datasets behind the public website, NFC demo, and legacy SQL connection. Database names alone do not establish which records are authoritative.
-
-Before any transfer, the team must identify the intended source, inventory records and configuration, rehearse recovery, and review identity and resource mappings. Accounts, access-card identities, payment references, waiver versions, and audit provenance need particular attention. The repository's cutover proposal does not automatically combine datasets or establish that a cutover occurred. [7]
-
-### Ongoing responsibilities
-
-The sponsor should designate a technical operator to maintain backups, review database and application health, monitor storage growth, apply reviewed updates, and document recovery rehearsals. Authorized studio staff should maintain plans, permissions, training approvals, equipment availability, and policies through the application's supported workflows. [2]
+Waiver signatures are kept with a copy of the document as it was signed.
 
 <!-- pagebreak -->
 
-## 5. Verification and sponsor handoff decisions
+## 4. Running and looking after it
 
-### What the project evidence establishes
+### Database updates
 
-Recorded September 8 verification covers transactional issuance, duplicate-request handling, stale-edit rejection, concurrent booking protection, policy-version history, migration reruns, and preservation of records after restart. Recorded October 16 hosting checks include a local archive restore into a separate database with migration history and bootstrap audit preserved. These are dated results for their respective project versions. [8, 9]
+Each ARBOR release can include changes to the database's structure. ARBOR applies the main set of changes together, so if one fails none of that set is saved, and keeps a record of each one with a fingerprint, so an update that was changed after being applied is refused. A few slow changes (building indexes, checking existing rows, and two large data updates) run right after, without blocking the site. On AWS, before applying database changes to a running site, ARBOR takes a database snapshot, and a new release won't start until its database changes are in place.
 
-The November 11 load-testing report records a controlled software run using 500 synthetic members and 45,414 requests, with zero recorded errors, incorrect access grants, verification timeouts, or deadline violations. It also records 390 backend integration tests passing. The test used local Docker and PostgreSQL 16.14 on a host with 16 logical CPUs; it does not establish equivalent performance on the sponsor's server or physical readers. [10]
+If those follow-up changes fail, the main ones stay applied, and running the update again finishes the rest. So after every update, check that the command reported success and that the site works.
 
-This document was prepared from repository code and recorded evidence. Database tests were not rerun, and a live sponsor database was not inspected during its preparation. Current deployment state and acceptance must be verified against the release selected for handoff.
+A brand-new database starts with no member accounts, but it does come with starting plans and prices, studios, equipment, the terms of service (but no equipment waiver), certifications, class templates, and roles and permissions. Review all of these before you open to members. It has no rooms, and there's no screen for adding them: whoever runs the website adds your rooms in the database before rooms can be booked or classes scheduled. Studios are a fixed list of eight; an administrator sets each one's rate and cancellation policy, and adding or renaming a studio is also done in the database. The terms of service members sign is already switched on, with wording you need to review first.
 
-### Decisions and checks before operational acceptance
+### Backups and restores
 
-| Item | Required sponsor or operator outcome |
+On AWS, the database is backed up automatically every day, and you can restore it to any minute in the last 14 days (the **BackupRetentionDays** setting in AWS). ARBOR also takes a snapshot before applying database changes, whenever whoever runs the site takes one by hand (`npm run aws -- server backup`), and when the database is replaced or removed. Those snapshots stay until you delete them. All of them stay in the same AWS account and region unless you copy them elsewhere.
+
+A snapshot taken before a release changed the database can only be restored with that release, so keep the source package of every release whose backups you keep, and note the release with each manual snapshot. A restore builds a new database from a snapshot, and anything written after that snapshot is lost. Afterwards, check that members, memberships, payments, signatures (including opening a signed copy), permissions and the list of applied database updates all look right.
+
+Decide with whoever runs the website how much recent data you could afford to lose and how quickly the site has to be back after a failure. Those targets are yours to set. As set up, you can go back to any minute in the last 14 days. Restoring a saved backup took about 20 minutes in our test. Going back to a chosen minute adds a step first (AWS builds a temporary copy of the database at that minute and saves it as a snapshot), so plan an hour or more for it; whoever sets up the website practices both during the test setup. Whoever runs the website does it in the AWS console. Decide too whether you want copies of backups in another AWS region or account (copies outside AWS need separate export work).
+
+### Starting the studio's database
+
+The RIT server only ever held our test and demonstration accounts, so nothing is copied from it. Your site starts with the new database described under *Database updates* above (*Setting Up ARBOR on AWS*, section 7), and members sign up on it themselves.
+
+### Who does what
+
+Someone at the studio, or someone you hire, needs to look after backups, keep an eye on the site's health and disk space, apply updates and practice restores. Day to day, these are kept up to date through ARBOR's own screens: staff look after plans and prices, an administrator handles roles, equipment, waivers and policies, and an administrator or instructor records training.
+
+<!-- pagebreak -->
+
+## 5. What's been tested and what you need to decide
+
+### What we tested
+
+- **September 8:** we checked that a membership is issued in one step and a repeated request isn't counted twice, that outdated edits are refused and two people can't book the same slot, and that waiver versions are kept. We also checked that database updates can be run again safely and records survive a restart.
+- **October 16:** we restored a database backup into a separate, empty database and checked the update history and audit log came through. There were 19 database updates then; there are 80 now.
+- **November 11:** a load test with 500 made-up members and 45,414 requests, mostly card-reader decisions, had no errors and no wrong access decisions, and all 390 backend integration tests passed. It ran on a 16-core computer.
+- **November 28:** we set ARBOR up in a real AWS account, created a new database, took a snapshot and restored it (records made after the snapshot were gone and earlier ones were intact), then deleted everything.
+
+Before launch, have whoever sets up the website do the test setup, the sign-up email check and the practice restores in **Setting Up ARBOR on AWS** (sections 12 and 16).
+
+### Where the steps are
+
+All of these are in **Setting Up ARBOR on AWS**:
+
+| Task | Section |
 | --- | --- |
-| Records and ownership | Confirm the authoritative source, records to preserve, hosting owner, and authorized operators. |
-| Policies and access | Approve membership terms, prices, permissions, waiver wording, and training requirements. The current annual-compliance migration sets waiver and certification validity to 365 days. |
-| Recovery | Assign backup ownership, frequency, retention, and recovery targets; demonstrate a restore on the intended hosting setup. |
-| Payments | Recognize that staff-recorded payments document external transactions. Stripe is restricted to test mode in this release; database billing records do not establish live card processing. |
-| Final acceptance | Verify migrated records, staff/member permissions, reports, and representative workflows. Accept physical reader behavior separately on site. |
+| Start the studio's database | 7 |
+| Apply an update | 11. A snapshot is taken first; check the result and the site afterwards |
+| Restore a backup | 12. Then check the records listed in section 4 above, and write down what was restored, by whom and when |
 
-### Repository references
+### Before you go live
 
-Paths below identify the implementation and evidence supporting this overview. Dates identify the recorded checks, not a new certification of the current deployment.
+| Item | What to settle |
+| --- | --- |
+| Ownership | Who owns the hosting, and who may run it |
+| Policies | Membership terms, prices, permissions, waiver wording and training requirements. Waivers and certifications last 365 days; changing that needs a software change |
+| Backups | Who looks after them, how long they're kept, whether there are copies in another AWS region or account, and your recovery targets. Do one practice restore on AWS, and note who did it, when, from which snapshot and release, and what they checked |
+| Payments | Online card payments aren't part of this version; members pay at the front desk |
+| Reports | Run a few staff reports and check their totals against your own records |
+| Launch and rollback | Who runs the launch and when, who can call a rollback, and what would trigger one |
+| Staff training | Who trained staff, and who has practiced issuing memberships, recording payments, and checking waivers and training |
+| Support | Who handles updates, backups, restores and staff questions, and how to reach them. Confirm the next maintainer has the source code |
+| Sign-off | Check permissions, reports and everyday tasks. Sign off the card reader separately, at the studio |
 
-1. `README.md` — project scope, architecture, and release limits.
-2. `docs/SPONSOR-HANDOFF.md`; `docs/hosting/compose.yml`; `docs/hosting/arbor.sh` — installation, private networking, backups, and recovery.
-3. `ddl/collaboratory-db-create.sql` — base business tables and relationships.
-4. `database/migrations/` — application extensions, integrity constraints, auditing, annual validity, and signed copies.
-5. `backend/src/db.ts`; `backend/src/scripts/migrate.ts` — transactions and migration control.
-6. `docs/rbac.md`; `backend/src/passwords.ts` — permissions and password hashing.
-7. `docs/UNIFIED-ENVIRONMENT.md` — environment inventory and proposed cutover safeguards.
-8. `docs/PRIMARY-VERIFICATION.md` — September 8, 2026 verification.
-9. `docs/hosting/VALIDATION.md` — October 16, 2026 local hosting validation.
-10. `docs/reviews/load-testing-2026-11-11/README.md` and `results.json` — November 11, 2026 software acceptance results.
+### Where to look in the source code
+
+For whoever maintains ARBOR next, these files hold the details behind this overview:
+
+- `ddl/collaboratory-db-create.sql` and `database/migrations/`: the tables, rules, change log, 365-day validity and signed copies
+- `backend/src/db.ts`, `backend/src/scripts/migrate.ts` and `backend/src/scripts/online-migrations.ts`: saving changes together, and how database updates run
+- `docs/rbac.md` and `backend/src/passwords.ts`: permissions and password hashing
+- `docs/AWS-DEPLOYMENT.md`, `deploy/aws/arbor.yaml` and `deploy/aws/host/arbor`: the AWS database, backups, updates and restores
+- `docs/PRIMARY-VERIFICATION.md` (September 8), `docs/hosting/VALIDATION.md` (October 16) and `docs/reviews/load-testing-2026-11-11/` (November 11): the test results above

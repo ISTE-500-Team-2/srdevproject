@@ -22,7 +22,7 @@ import uuid
 
 from access_client import AccessClient
 from setup_discovery import NetworkDiscovery
-from setup_usb import SetupError, USBProvisioner, private_bytes, private_json, usb_devices, validated_nvs
+from setup_usb import SetupError, USBProvisioner, private_bytes, private_json, supported_firmware, usb_devices, validated_nvs
 from signed_decision import TRANSPORT_FAULTS
 from wireless.reader_bridge import base_url
 
@@ -132,7 +132,7 @@ class Agent:
                     and status.get('pairingProof')==hashlib.sha256(bytes.fromhex(link_key)).hexdigest()):
                     # The TLS gateway attests a fresh, HMAC-verified poll using
                     # THIS pairing key. Works without inbound reader-LAN access.
-                    if not device['firmware'].startswith('1.7.1-c3-'):
+                    if not supported_firmware(device.get('firmware')):
                         raise SetupError('verification_failed')
                     # New reader remains disabled until this real credential and
                     # live PN532 are verified; this creates no access/check-in event.

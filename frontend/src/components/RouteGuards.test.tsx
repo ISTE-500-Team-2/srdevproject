@@ -113,7 +113,7 @@ test('server failure hides protected content and permits retry, not a false logi
   unavailable=false;fireEvent.click(screen.getByRole('button',{name:'Try again'}));await screen.findByText('Private profile');
 });
 test('returning to the tab during an outage retries instead of sending the person to sign in',async()=>{
-  unavailable=true;mount();await screen.findByRole('alert');const before=calls;
+  unavailable=true;mount();await screen.findByRole('alert');await act(async()=>{});const before=calls;
   fireEvent.focus(window);await waitFor(()=>expect(calls).toBe(before+1));
   await screen.findByRole('button',{name:'Try again'});
   expect(screen.queryByText('Sign in')).toBeNull();
@@ -196,6 +196,8 @@ test('a credential check that never answers does not hold up recovery',async()=>
 });
 test('coming back online retries at once',async()=>{
   unavailable=true;mount();await screen.findByRole('alert');
+  // The banner starts listening for 'online' in an effect that can run just after it appears.
+  await act(async()=>{});
   unavailable=false;fireEvent(window,new Event('online'));
   await screen.findByText('Private profile');
 });

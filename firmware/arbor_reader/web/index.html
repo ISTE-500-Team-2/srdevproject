@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Arbor reader · Device admin</title>
+<style>
+:root{font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#172b3a;background:#edf1f5;--line:#ccd5de;--muted:#526677}
+*{box-sizing:border-box}body{margin:0}header{background:#21364b;color:white;padding:15px max(20px,calc((100% - 1000px)/2));display:flex;align-items:baseline;gap:14px}h1{font-size:19px;margin:0}header span{color:#c5d4e1;font-size:13px}main{max-width:1040px;margin:auto;padding:20px}h2,summary{font-size:15px;font-weight:650;margin:0}h2{padding:12px 16px;border-bottom:1px solid var(--line)}.toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px}.toolbar small{color:var(--muted);margin-right:auto}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}section,details.tools{background:white;border:1px solid var(--line);border-radius:5px;min-width:0}table{border-collapse:collapse;width:100%}th,td{padding:7px 16px;text-align:left;border-bottom:1px solid #e7ecf1;vertical-align:top}tr:last-child>*{border:0}th{font-weight:400;color:var(--muted);width:44%}td,code,pre,output{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}td{font-size:13px}.note{margin:0;padding:10px 16px;color:var(--muted);font-size:12px;border-top:1px solid var(--line)}.wide{grid-column:1/-1}.status{font-weight:650}.good{color:#23643e}.warn{color:#875100}.error{color:#a12424}button,select,textarea{font:inherit;border:1px solid #9baebf;border-radius:4px;background:white;color:inherit}button,select{padding:6px 10px}button{cursor:pointer}button:hover:enabled{background:#edf1f5}button:disabled{cursor:default;opacity:.5}:focus-visible{outline:3px solid #3274ad;outline-offset:2px}summary{padding:12px 16px;cursor:pointer}.body{padding:0 16px 16px}.body p{margin:8px 0}.formline{display:flex;align-items:center;gap:10px;flex-wrap:wrap}textarea{display:block;width:100%;padding:8px;resize:vertical;margin:6px 0}.muted{color:var(--muted);font-size:12px}pre{white-space:pre-wrap;font-size:12px;margin:0;max-height:220px;overflow:auto}#message{margin:16px 0 0;padding:10px 12px;border-left:3px solid #9baebf;background:white;overflow-wrap:anywhere}dialog{border:1px solid #9baebf;border-radius:5px;padding:20px;max-width:460px;width:calc(100% - 32px)}dialog::backdrop{background:#172b3a80}dialog h2{padding:0;border:0}dialog pre{padding:10px;background:#edf1f5;margin:12px 0}.actions{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}.primary{background:#21364b;color:white}.primary:hover:enabled{background:#31536e}footer{margin-top:16px;color:var(--muted);font-size:12px}#temperature{font-weight:650}#raw{padding:8px 16px 12px}#tag-details summary{font-size:13px;font-weight:400;padding:8px 16px}
+@media(max-width:760px){main{padding:12px}.grid{grid-template-columns:1fr;gap:12px}header{padding:12px;flex-wrap:wrap;gap:8px}th,td{padding:7px 12px}.toolbar small{flex-basis:100%;order:4}th{width:42%}}
+</style>
+</head>
+<body>
+<header><h1>Arbor reader</h1><span>Device admin</span></header>
+<main>
+<div class="toolbar">
+<span id="connection" class="status">Connecting…</span><small id="updated">No status received</small>
+<label for="interval">Update</label><select id="interval"><option value="10000">10 seconds</option><option value="2000">2 seconds · tag setup</option><option value="30000">30 seconds</option><option value="0">Manual</option></select><button id="refresh" type="button">Refresh now</button>
+</div>
+<div class="grid">
+<section aria-labelledby="device-title"><h2 id="device-title">Device</h2>
+<table><tbody>
+<tr><th scope="row">Access</th><td id="access">—</td></tr>
+<tr><th scope="row">Board / hostname</th><td id="board">—</td></tr>
+<tr><th scope="row">Chip temperature</th><td id="temperature">—</td></tr>
+<tr><th scope="row">Chip / CPU</th><td id="chip">—</td></tr>
+<tr><th scope="row">Firmware</th><td id="version">—</td></tr>
+<tr><th scope="row">Firmware slot</th><td id="slot">—</td></tr>
+<tr><th scope="row">Uptime</th><td id="uptime">—</td></tr>
+<tr><th scope="row">Last reset</th><td id="reset">—</td></tr>
+<tr><th scope="row">Last crash</th><td id="crash">—</td></tr>
+<tr><th scope="row">Free / minimum heap</th><td id="heap">—</td></tr>
+<tr><th scope="row">IP address</th><td id="ip">—</td></tr>
+<tr><th scope="row">Wi-Fi signal</th><td id="wifi">—</td></tr>
+<tr><th scope="row">Saved Wi-Fi</th><td id="saved">—</td></tr>
+<tr><th scope="row">Status requests</th><td id="requests">—</td></tr>
+</tbody></table><p class="note">Internal chip estimate, not room temperature. Sampled on request, at most once every 10 seconds. <span id="temp-age"></span></p></section>
+<section aria-labelledby="reader-title"><h2 id="reader-title">PN532 reader</h2>
+<table><tbody>
+<tr><th scope="row">Status</th><td id="reader">—</td></tr>
+<tr><th scope="row">Reader firmware</th><td id="reader-version">—</td></tr>
+<tr><th scope="row">I²C wiring</th><td id="wiring">—</td></tr>
+<tr><th scope="row">Bus</th><td>0x24 / 100 kHz</td></tr>
+<tr><th scope="row">SDA / SCL idle</th><td id="bus">—</td></tr>
+<tr><th scope="row">Reset pin</th><td id="reset-pin">—</td></tr>
+<tr><th scope="row">Wire check</th><td id="wire-check">—</td></tr>
+<tr><th scope="row">Drop-outs</th><td id="disconnects">—</td></tr>
+<tr><th scope="row">Initialization attempts</th><td id="init">—</td></tr>
+<tr><th scope="row">Retry when absent</th><td id="retry">—</td></tr>
+<tr><th scope="row">Successful / total scans</th><td id="scans">—</td></tr>
+<tr><th scope="row">Last scan duration</th><td id="scan-time">—</td></tr>
+</tbody></table><p class="note">PN532 V3: VCC → 5V, GND → GND; S1 ON, S2 OFF. Disconnect USB before wiring.</p></section>
+<section class="wide" aria-labelledby="tag-title"><h2 id="tag-title">Tag snapshot</h2>
+<table><tbody><tr><th scope="row">Presence / UID</th><td id="tag">—</td></tr><tr><th scope="row">Family / access</th><td id="family">—</td></tr><tr><th scope="row">Record</th><td id="record">—</td></tr></tbody></table>
+<details id="tag-details"><summary>Raw memory and reader message</summary><pre id="raw">No tag scanned.</pre></details></section>
+<details class="tools wide"><summary>Write tag</summary><div class="body">
+<p class="muted">36 UTF-8 bytes maximum. Only supported user-memory pages or blocks are changed; the firmware reads them back to verify. Keep the same tag on the antenna.</p>
+<div class="formline"><label for="kind">Record type</label><select id="kind"><option value="text">Text</option><option value="url">URL</option></select></div>
+<label for="value">Content</label><textarea id="value" rows="2" maxlength="36" placeholder="Text or https:// address"></textarea>
+<div class="formline"><button id="write" type="button" disabled>Review write…</button><output id="bytes" for="value">0 / 36 bytes</output><span id="write-hint" class="muted">A writable tag is required.</span></div>
+</div></details>
+</div>
+<p id="message" role="status">Waiting for device status.</p>
+<footer>Updates pause in hidden tabs. Failed requests back off to 60 seconds. NFC scanning runs independently of this page.</footer>
+</main>
+<dialog id="confirm"><h2>Confirm tag write</h2><p>Target UID: <code id="confirm-uid"></code></p><pre id="confirm-value"></pre><p id="confirm-state" class="muted"></p><div class="actions"><button id="cancel" type="button">Cancel</button><button id="commit" class="primary" type="button">Write and verify</button></div></dialog>
+<script>
+'use strict';
+const el = Object.fromEntries(Array.from(document.querySelectorAll('[id]'), node => [node.id, node]));
+const state = { status: null, online: false, busy: false, inFlight: false, failures: 0, timer: null, abort: null, pending: null };
+const encoder = new TextEncoder();
+const text = (id, value) => { const next = String(value); if (el[id].textContent !== next) el[id].textContent = next; };
+const seconds = ms => Math.floor(ms / 1000);
+function uptime(ms) { const s = seconds(ms); return `${Math.floor(s / 86400)}d ${Math.floor(s / 3600) % 24}h ${Math.floor(s / 60) % 60}m ${s % 60}s`; }
+function message(value, error = false) { text('message', value); el.message.className = error ? 'error' : ''; }
+function draft() { return { kind: el.kind.value, value: el.kind.value === 'url' ? el.value.value.trim() : el.value.value }; }
+const FAULTS = { starting: 'Starting', sda_held_low: 'SDA held low', scl_held_low: 'SCL held low', no_response: 'No response', config_rejected: 'Setup rejected', transport_lost: 'Connection lost', worker_stalled: 'Task stalled', worker_missing: 'Task missing', held_in_reset: 'Held in reset', no_power: 'No power', sda_open: 'SDA wire open', scl_open: 'SCL wire open', i2c_open: 'I²C wires open' };
+function readerLabel(r) { return r.ready ? (r.recovering ? 'Recovering' : 'Ready') : r.needs_power_cycle ? 'Power-cycle needed' : FAULTS[r.fault] || 'Not detected'; }
+function accessLabel(admin) {
+  if (!admin.controller_mode) return 'Workbench';
+  return admin.locked ? 'Locked' : `Maintenance / ${Math.ceil((admin.maintenance_ms || 0) / 60000)} min`;
+}
+function updateWriter() {
+  const item = draft(), bytes = encoder.encode(item.value).length, tag = state.status?.tag;
+  const locked = state.status?.admin?.locked === true;
+  const valid = bytes > 0 && bytes <= 36 && (item.kind !== 'url' || /^https?:\/\/\S+$/i.test(item.value));
+  el.write.disabled = state.busy || !state.online || locked || !tag?.present || !tag?.writable || !valid;
+  text('bytes', `${bytes} / 36 bytes`);
+  text('write-hint', !state.online ? 'Device status unavailable.' : locked ? 'Locked' : !tag?.writable ? 'A writable tag is required.' : !valid ? 'Enter 1–36 UTF-8 bytes; URLs need http:// or https://.' : 'Target: ' + tag.uid);
+  el.commit.disabled = state.busy || !state.online || !state.pending || !tag?.present || !tag?.writable || tag.uid !== state.pending.uid;
+  el.cancel.disabled = state.busy;
+  if (state.pending) text('confirm-state', state.busy ? 'Writing; keep the tag in place.' : el.commit.disabled ? 'Target is no longer available. Cancel and scan again.' : 'This exact UID and content will be sent for verification.');
+}
+function render(s) {
+  state.status = s;
+  state.online = true;
+  const sys = s.system || {}, r = s.pn532 || {}, scan = r.scan || {}, tag = s.tag || {}, admin = s.admin || {}, dev = s.device || {};
+  text('connection', 'Connected'); el.connection.className = 'status good';
+  text('updated', 'Last response ' + new Date().toLocaleTimeString());
+  const t = sys.temperature_c;
+  text('temperature', Number.isFinite(t) ? `${t.toFixed(1)} °C / ${(t * 9 / 5 + 32).toFixed(1)} °F` : 'Unavailable');
+  text('temp-age', Number.isFinite(t) ? `Sample age: ${seconds(sys.temperature_age_ms || 0)}s.` : 'No valid sensor sample.');
+  text('chip', `${sys.chip || '—'} / ${sys.cpu_mhz || '—'} MHz`);
+  text('version', s.version || '—'); text('uptime', uptime(s.uptime_ms || 0));
+  text('access', accessLabel(admin)); el.access.className = admin.locked ? 'warn' : '';
+  text('board', `${dev.board || '—'} / ${dev.hostname || '—'}`);
+  const ota = dev.ota || {};
+  text('slot', ota.slot ? `${ota.slot} / ${ota.in_progress ? 'updating' : ota.pending_verify ? 'pending check' : 'verified'}` : '—');
+  text('reset', dev.reset_reason ? `${dev.reset_reason.replace(/_/g, ' ')} / boot ${dev.boot_count}` : '—');
+  text('crash', dev.last_crash ? `${dev.last_crash.task} / 0x${(dev.last_crash.pc >>> 0).toString(16).padStart(8, '0')} / boot ${dev.last_crash.boot ?? '—'}` : 'None');
+  const kib = n => Number.isFinite(n) ? (n / 1024).toFixed(1) + ' KiB' : '—';
+  text('heap', `${kib(sys.free_heap_bytes)} / ${kib(sys.min_free_heap_bytes)}`);
+  text('ip', s.ip || '—'); text('wifi', `${s.wifi_rssi} dBm`);
+  text('saved', s.wifi_persisted ? `Yes / ${s.wifi_source}` : 'No'); text('requests', sys.status_requests ?? '—');
+  text('reader', readerLabel(r)); el.reader.className = r.ready && !r.recovering ? 'good' : r.ready ? 'warn' : r.needs_power_cycle ? 'error' : 'warn';
+  text('reader-version', r.firmware || '—'); text('wiring', `SDA ${r.sda_pin ?? '—'} / SCL ${r.scl_pin ?? '—'}`);
+  const level = v => v === true ? 'HIGH' : v === false ? 'LOW' : '—';
+  text('bus', `${level(r.sda_idle_high)} / ${level(r.scl_idle_high)}`);
+  const test = r.reset_test;
+  text('reset-pin', !r.reset_pin ? 'Not wired' : `GPIO ${r.reset_gpio} / ${r.hard_resets ?? 0} resets${test ? ` / test ${test.passed ? 'passed' : 'failed'}` : ''}`);
+  const w = r.wiring, wire = v => v ? 'ok' : 'open';
+  text('wire-check', !w ? '—' : !w.trusted ? 'Unavailable' : `SDA ${wire(w.sda_pullup)} / SCL ${wire(w.scl_pullup)}${'rst_pullup' in w ? ` / RST ${wire(w.rst_pullup)}` : ''}`);
+  text('disconnects', `${r.recoveries ?? 0} recovered / ${r.disconnects ?? 0} lost`);
+  text('init', r.init_attempts ?? '—'); text('retry', `${seconds(r.retry_interval_ms || 0)} seconds`);
+  text('scans', `${scan.successes ?? 0} / ${scan.attempts ?? 0}`);
+  text('scan-time', `${scan.last_duration_ms ?? 0} ms${scan.in_progress ? ' / scanning' : ''}`);
+  text('tag', !tag.present ? 'No tag present' : admin.locked ? 'Present / hidden' : `Present / ${tag.uid}`);
+  text('family', tag.present ? `${tag.family} / ${tag.writable ? 'read + write' : 'read only'}` : '—');
+  text('record', tag.present ? `${tag.data_kind}: ${tag.data || '(empty)'}` : '—');
+  text('raw', [tag.message, tag.raw_hex].filter(Boolean).join('\n\n') || 'No tag scanned.');
+  if (!state.busy) message(s.operation?.message || 'No operation recorded.', s.operation?.ok === false);
+  updateWriter();
+}
+function schedule() {
+  clearTimeout(state.timer); state.timer = null;
+  const interval = Number(el.interval.value);
+  if (!document.hidden && interval > 0 && !state.busy) state.timer = setTimeout(poll, Math.min(60000, interval * 2 ** Math.min(state.failures, 5)));
+}
+async function poll() {
+  if (state.inFlight || state.busy || document.hidden) return;
+  clearTimeout(state.timer); state.timer = null;
+  state.inFlight = true; el.refresh.disabled = true;
+  const controller = new AbortController(); state.abort = controller;
+  const timeout = setTimeout(() => controller.abort(), 6000);
+  try {
+    const response = await fetch('/api/status', { cache: 'no-store', signal: controller.signal });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
+    state.failures = 0; render(data);
+  } catch (error) {
+    if (!document.hidden && !state.busy) {
+      state.online = false; state.failures++;
+      text('connection', 'Unreachable'); el.connection.className = 'status error';
+      text('updated', 'Values are stale');
+      message('Status unavailable. Check power and Wi-Fi, then refresh.', true); updateWriter();
+    }
+  } finally {
+    clearTimeout(timeout); state.abort = null; state.inFlight = false; el.refresh.disabled = state.busy; schedule();
+  }
+}
+function reviewWrite() {
+  updateWriter(); if (el.write.disabled) return;
+  state.pending = Object.freeze({ uid: state.status.tag.uid, ...draft(), confirm: true });
+  text('confirm-uid', state.pending.uid); text('confirm-value', state.pending.kind + ': ' + state.pending.value);
+  updateWriter(); el.confirm.showModal();
+}
+async function writeTag() {
+  updateWriter(); if (el.commit.disabled) return;
+  const request = state.pending;
+  state.busy = true; clearTimeout(state.timer); state.abort?.abort(); el.refresh.disabled = true; updateWriter();
+  const deadline = Date.now() + 20000;
+  try {
+    const response = await request6s('/api/write', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request) });
+    const result = await response.json();
+    if (!response.ok || !result.ok) throw new Error(result.message || `HTTP ${response.status}`);
+    message(result.message || 'Write queued; keep the tag in place.');
+    const outcome = await waitForWrite(result.write_id, deadline);
+    if (!outcome.ok) throw new Error(outcome.message || 'The write failed.');
+    el.value.value = ''; el.confirm.close(); state.pending = null;
+    message(outcome.message || 'Write verified.');
+  } catch (error) {
+    message(error.name === 'AbortError' || error.name === 'WriteTimeout' ? 'Write result not confirmed in time. Read the tag before retrying; the write may have completed.' : error.message, true);
+  } finally {
+    state.busy = false; el.refresh.disabled = false; updateWriter(); schedule();
+  }
+}
+// One request, aborted after 6 seconds.
+async function request6s(url, options = {}) {
+  const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), 6000);
+  try { return await fetch(url, { cache: 'no-store', ...options, signal: controller.signal }); }
+  finally { clearTimeout(timeout); }
+}
+// The device writes in the background; follow /api/status until this write finishes.
+async function waitForWrite(id, deadline) {
+  while (Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, 400));
+    try {
+      const response = await request6s('/api/status');
+      if (!response.ok) continue;
+      const s = await response.json(), op = s.operation || {};
+      render(s);
+      if (op.write_id === id && (op.write_state === 'done' || op.write_state === 'failed')) return { ok: op.write_state === 'done', message: op.message };
+      if (op.write_id !== id) throw new Error('The device restarted or replaced this write. Read the tag before retrying.');
+    } catch (error) {
+      // Network drops, slow replies and torn bodies are retried until the deadline.
+      if (!['AbortError', 'TypeError', 'SyntaxError'].includes(error.name)) throw error;
+    }
+  }
+  throw Object.assign(new Error('timeout'), { name: 'WriteTimeout' });
+}
+el.refresh.addEventListener('click', poll);
+el.interval.addEventListener('change', schedule);
+el.value.addEventListener('input', updateWriter);
+el.kind.addEventListener('change', updateWriter);
+el.write.addEventListener('click', reviewWrite);
+el.commit.addEventListener('click', writeTag);
+el.cancel.addEventListener('click', () => { el.confirm.close(); state.pending = null; updateWriter(); });
+el.confirm.addEventListener('cancel', event => { if (state.busy) event.preventDefault(); else { state.pending = null; updateWriter(); } });
+document.addEventListener('visibilitychange', () => {
+  clearTimeout(state.timer); state.timer = null;
+  if (document.hidden) state.abort?.abort();
+  else if (Number(el.interval.value) > 0) { if (state.inFlight) schedule(); else poll(); }
+});
+updateWriter(); poll();
+</script>
+</body>
+</html>

@@ -83,6 +83,7 @@ this conservative rule. No new grant overrides that restriction.
 
 Migration 010 is additive and preserves users, credentials, sessions, role rows,
 and existing permission denies. Fresh demo accounts set their primary role once;
-re-running setup does not restore removed privileges. No shared database changes
-are part of this PR. Studio rental routes must use the same permission middleware
-and transaction-time eligibility checks when integrated.
+re-running setup does not restore removed privileges. Studio rental routes
+(`backend/src/studios/routes.ts`) use the same permission middleware, and creating a
+rental rechecks `reservation:create` and the instructor restriction inside its
+transaction. The full route table is in [Backend guide §3](BACKEND-GUIDE.md#3-api-organization).

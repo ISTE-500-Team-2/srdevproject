@@ -5,6 +5,7 @@ import {MemoryRouter} from 'react-router-dom';
 import App from '../../src/App';
 import {createBrowserBridge} from '../../../backend/test/helpers/browserBridge';
 import {pickStart} from './pickStart';
+import {calendarDayName,clickCalendarDay} from '../../src/testing/calendar';
 let bridge:Awaited<ReturnType<typeof createBrowserBridge>>;
 beforeAll(async()=>{bridge=await createBrowserBridge();await bridge.pool.query('UPDATE equipment SET hourlyrate=0');},120000);
 afterAll(async()=>{cleanup();vi.unstubAllGlobals();await bridge?.close();},30000);
@@ -42,10 +43,7 @@ test('member finds grouped equipment, avoids occupied slots and cooldown, and ca
  expect(initial).toHaveLength(1);expect(initial[0].duration.hours).toBe(2);
  await user.click(await screen.findByRole('button',{name:/^3D Printer/}));
  // Existing occupied slots and their turnaround buffer are removed before submission.
- // Reopened dialogs start on the current month; page ahead when the day is in the next one.
- const day=start.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'});
- for(let i=0;i<12&&!screen.queryByRole('button',{name:day});i++)fireEvent.click(screen.getByRole('button',{name:'Next month'}));
- fireEvent.click(screen.getByRole('button',{name:day}));
+ clickCalendarDay(screen,calendarDayName(start));
  const options=()=>Array.from((screen.getByLabelText('Start time') as HTMLSelectElement).options).map(o=>o.value);
  await waitFor(()=>expect(options()).not.toContain('14:00'));
  expect(options()).not.toContain('16:00');
